@@ -1,17 +1,15 @@
 <!-- NAV -->
 <img src="../../assets/pipeline_01.svg" width="100%" alt="Map of the ten stages. You are at stage 1: input. A carriage carries the data in from the previous stage.">
 
-<p align="center"><a href="../../README.md">&larr; overview</a> &nbsp;&nbsp;&middot;&nbsp;&nbsp; stage 1 of 11 &nbsp;&nbsp;&middot;&nbsp;&nbsp; <a href="../02_tokenizer/"><b>next: tokenizer &rarr;</b></a></p>
+<p align="center"><a href="../../README.md">&larr; overview</a> &nbsp;&nbsp;&middot;&nbsp;&nbsp; stage 1 of 12 &nbsp;&nbsp;&middot;&nbsp;&nbsp; <a href="../02_tokenizer/"><b>next: tokenizer &rarr;</b></a></p>
 <!-- /NAV -->
 
 <!-- DO -->
 <p align="center">
 <a href="https://Normansrule.github.io/transparent-transformer-llm/#1"><img src="https://img.shields.io/badge/🧪%20try%20it%20live-in%20your%20browser-FFB238?style=for-the-badge" alt="🧪 try it live: in your browser"></a>
-<a href="../../notebooks/01_input.ipynb"><img src="https://img.shields.io/badge/📓%20see%20the%20code%20run-notebook-5CC8FF?style=for-the-badge" alt="📓 see the code run: notebook"></a>
-<a href="https://colab.research.google.com/github/Normansrule/transparent-transformer-llm/blob/main/notebooks/01_input.ipynb"><img src="https://img.shields.io/badge/▶%20run%20it%20yourself-Colab-C9A7FF?style=for-the-badge" alt="▶ run it yourself: Colab"></a>
 <a href="../../classroom/exercises/ex01.py"><img src="https://img.shields.io/badge/✍️%20build%20it-exercise%2001-6FE3B4?style=for-the-badge" alt="✍️ build it: exercise 01"></a>
-<a href="https://github.com/Normansrule/transparent-transformer-llm/issues/new?template=ask-the-model.yml"><img src="https://img.shields.io/badge/💬%20ask-the%20model-FF6F61?style=for-the-badge" alt="💬 ask: the model"></a>
-<a href="https://Normansrule.github.io/transparent-transformer-llm/flashcards.html#the-ten-stages"><img src="https://img.shields.io/badge/📇%20flashcards-the%20ten%20stages-9AD0FF?style=for-the-badge" alt="📇 flashcards: the ten stages"></a>
+<a href="../../notebooks/01_input.ipynb"><img src="https://img.shields.io/badge/📓%20the%20code,%20run-notebook-5CC8FF?style=for-the-badge" alt="📓 the code, run: notebook"></a>
+<br><sub>go deeper: <a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/math/03-softmax-and-cross-entropy.md">📐 the math</a> &middot; <a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/angles/01-tokens.md">🔭 other angles</a> &middot; <a href="https://Normansrule.github.io/transparent-transformer-llm/flashcards.html#the-ten-stages">📇 flashcards</a> &middot; <a href="https://colab.research.google.com/github/Normansrule/transparent-transformer-llm/blob/main/notebooks/01_input.ipynb">▶ Colab</a></sub>
 </p>
 <!-- /DO -->
 
@@ -25,6 +23,18 @@
 # Stage 1 &middot; Input
 
 > **The question:** when you type a prompt and press Enter, what does the computer actually receive?
+
+<!-- TLDR -->
+> [!TIP]
+> **In 30 seconds**
+>
+> | goes in | comes out |
+> |---|---|
+> | what you type | a row of bytes: whole numbers from 0 to 255 |
+>
+> **The idea:** a computer can only store numbers, so the first step turns every character into numbers.  
+> **Think of it like** spelling a word out loud, one letter at a time, with a code number for each letter.
+<!-- /TLDR -->
 
 <img src="../../assets/stage_01.svg" width="100%" alt="Animation: the prompt appears character by character, and under each character its byte value">
 

@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Train your own model</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0F2A47;--deep:#0B1E33;--grid:#1B3F66;--panel:#143556;--ink:#DCE9F5;--muted:#7FA3C7;--amber:#FFB238;--coral:#FF6F61;--mint:#6FE3B4;--cyan:#5CC8FF;--violet:#C9A7FF;--sans:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans)}a{color:var(--cyan)}
+.wrap{max-width:1320px;margin:0 auto;padding:22px 20px 70px}
+h1{font-size:clamp(26px,4vw,38px);margin:0 0 4px;line-height:1.1}h2{font-size:17px;margin:0 0 8px}.sub{color:var(--muted);margin:0 0 14px;max-width:100ch}
+.grid{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:16px;align-items:start}@media(max-width:1000px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--grid);border-radius:14px;padding:14px 16px;margin-bottom:14px}
+.card h2 b{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--amber);color:#0B1E33;font-size:13px;margin-right:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+button{font:inherit;font-size:13.5px;color:var(--ink);background:none;border:1px solid var(--muted);border-radius:999px;padding:5px 13px;cursor:pointer}button:hover:not(:disabled){border-color:var(--ink)}
+button.on{background:var(--cyan);border-color:var(--cyan);color:#0B1E33;font-weight:600}button.go{background:var(--amber);border-color:var(--amber);color:#0B1E33;font-weight:700}button:disabled{opacity:.4;cursor:default}
+textarea{width:100%;height:110px;background:var(--deep);color:var(--ink);border:1px solid var(--grid);border-radius:10px;padding:8px;font:13px var(--mono)}
+input[type=text]{width:100%;background:var(--deep);color:var(--ink);border:1px solid var(--grid);border-radius:10px;padding:7px 10px;font:14px var(--sans)}
+.sl{display:grid;grid-template-columns:minmax(0,120px) minmax(0,1fr) 64px;gap:8px;align-items:center;font-size:13.5px;margin:3px 0}.sl output{font:600 13px var(--mono);color:var(--amber);text-align:right}
+input[type=range]{accent-color:var(--amber);width:100%}
+.note{font-size:13px;color:var(--muted)}.warn{color:var(--coral)}.good{color:var(--mint)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px;margin-bottom:12px}.kpi{background:var(--panel);border:1px solid var(--grid);border-radius:12px;padding:8px 12px}.kpi b{display:block;font:700 19px var(--mono)}.kpi span{font-size:11.5px;color:var(--muted)}
+canvas{display:block;width:100%;background:var(--deep);border-radius:10px}
+.pbar{display:grid;grid-template-columns:110px 1fr 70px;gap:8px;align-items:center;font-size:12.5px;margin:2px 0}.pbar i{display:block;height:12px;border-radius:4px;background:var(--cyan)}.pbar span{font-family:var(--mono);text-align:right}
+.eq{background:var(--deep);border-radius:10px;padding:8px 10px;margin:6px 0;overflow-x:auto}.eq .katex{font-size:1em}
+.toks{display:flex;flex-wrap:wrap;gap:3px;margin:6px 0;font:12.5px var(--mono)}.toks span{background:var(--deep);border:1px solid var(--grid);border-radius:6px;padding:1px 5px;white-space:pre}.toks span.t{border-color:var(--mint);color:var(--mint)}
+.bars{display:grid;grid-template-columns:110px 1fr 64px;gap:6px;align-items:center;font:12.5px var(--mono);margin:2px 0}.bars i{display:block;height:12px;border-radius:4px}
+.bars .neg{background:var(--mint)}.bars .pos{background:var(--coral)}
+.sample{background:var(--deep);border-radius:10px;padding:10px 12px;font:13.5px var(--mono);white-space:pre-wrap;min-height:44px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+details summary{cursor:pointer;color:var(--muted);font-size:13px}
+select{font:600 13px var(--mono);color:var(--amber);background:var(--deep);border:1.5px solid var(--grid);border-radius:8px;padding:4px 6px}
+#quiz span[style*="min-width"]{min-width:min(250px,100%)!important}
+.merges{display:flex;flex-wrap:wrap;gap:4px;font:12px var(--mono);margin-top:6px}.merges span{background:var(--deep);border-radius:6px;padding:1px 6px}
+</style></head><body><div class="wrap">
+<h1>🏋️ Train your own model</h1>
+<p class="sub">Pick some text and a model size, press train, and watch a transformer learn from nothing. The tokenizer, model, loss and optimizer are the same as the Python code, checked number for number by <a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/tests/test_trainer_js.py">a test</a>. <a href="app.html">studio</a> · <a href="index.html">classroom</a> · <a href="math.html">📐 math lab</a> · <a href="3d.html">🧊 3D lab</a></p>
+
+<div class="grid">
+<aside>
+ <section class="card"><h2><b>1</b>Text to learn from</h2>
+  <div class="chips"><button class="on" id="srcCorpus">weather corpus</button><button id="srcOwn">my own text</button></div>
+  <div id="ownBox" hidden><textarea id="ownText" placeholder="Paste at least a few thousand characters. Repetitive, simple text learns fastest."></textarea>
+   <div class="note">or open a .txt file: <input type="file" id="ownFile" accept=".txt,text/plain"></div></div>
+  <div class="note" id="srcInfo"></div>
+ </section>
+
+ <section class="card"><h2><b>2</b>Model</h2>
+  <div class="chips" id="presets"></div>
+  <div id="custom">
+   <div class="sl"><span>vocabulary</span><input type="range" id="cV" min="300" max="1024" step="4"><output id="cVo"></output></div>
+   <div class="sl"><span>context (tokens)</span><input type="range" id="cC" min="16" max="128" step="16"><output id="cCo"></output></div>
+   <div class="sl"><span>width d</span><input type="range" id="cD" min="16" max="128" step="16"><output id="cDo"></output></div>
+   <div class="sl"><span>blocks</span><input type="range" id="cL" min="1" max="4" step="1"><output id="cLo"></output></div>
+   <div class="sl"><span>heads</span><input type="range" id="cH" min="1" max="8" step="1"><output id="cHo"></output></div>
+  </div>
+  <div id="pcount"></div>
+  <div class="eq" id="pEq"></div>
+ </section>
+
+ <section class="card"><h2><b>★</b>Try an experiment</h2>
+  <p class="note">One click sets everything up. Predict what will happen, press ▶ train, then check.</p>
+  <div class="chips" id="exps"></div>
+  <div class="note" id="expNote"></div>
+ </section>
+
+ <section class="card"><h2><b>3</b>Training</h2>
+  <div class="sl"><span>steps</span><input type="range" id="tS" min="50" max="3000" step="50"><output id="tSo"></output></div>
+  <div class="sl"><span>batch (windows)</span><input type="range" id="tB" min="2" max="32" step="2"><output id="tBo"></output></div>
+  <div class="sl" id="thRow"><span>threads</span><input type="range" id="tTh" min="1" max="8" step="1"><output id="tTho"></output></div>
+  <div class="sl"><span>peak learning rate</span><input type="range" id="tLr" min="-4" max="-0.5" step="0.05"><output id="tLro"></output></div>
+  <div class="note" style="margin-top:6px">engine:</div>
+  <div class="chips" id="engines"><button class="on" data-e="js">🌐 this browser</button><button data-e="py" hidden>🐍 Python on this computer</button></div>
+  <div class="note" id="engNote"></div>
+  <div class="chips" style="margin-top:10px"><button class="go" id="bTrain">▶ train</button><button id="bPause" disabled>⏸ pause</button><button id="bStop" disabled>■ stop</button></div>
+  <div class="note" id="status"></div>
+  <div class="merges" id="merges"></div>
+ </section>
+</aside>
+
+<main>
+ <div class="kpis" id="kpis"></div>
+ <section class="card"><h2>Loss: how surprised the model is by the next token</h2>
+  <canvas id="cLoss" width="900" height="300"></canvas>
+  <div class="note">Faint line: each training step. Bright line: smoothed. Amber dots: text it never trains on (validation). Dashed line: random guessing, ln V. <span id="ghostNote"></span></div>
+  <div class="two" style="margin-top:10px"><div><div class="note">learning rate (warm-up, then cosine)</div><canvas id="cLr" width="440" height="110"></canvas></div>
+   <div><div class="note">gradient length before clipping (clipped to 1)</div><canvas id="cGn" width="440" height="110"></canvas></div></div>
+ </section>
+
+ <section class="card"><h2>What it writes now</h2>
+  <div class="sample" id="sample">Press ▶ train. Before training, the model writes random tokens.</div>
+  <details><summary>earlier samples</summary><div id="history" class="note"></div></details>
+ </section>
+
+ <section class="card"><h2>One training step, by hand</h2>
+  <p class="note">The real numbers from a recent step, for the last position of the last window in the batch. Every training step does this for every position, then averages.</p>
+  <div class="chips"><button id="bQuiz">✏️ work it out yourself</button><button id="bFresh" hidden>🔄 a newer step</button></div>
+  <div class="two">
+   <div><div class="note">① the context, and the token that really came next (green)</div><div class="toks" id="ctx"></div>
+    <div class="note">② the model's top guesses, as probabilities</div><div id="probs"></div></div>
+   <div><div class="note">③ the loss at this position (a perfect guess, p = 1, would cost 0)</div><div class="eq" id="eqLoss"></div>
+    <div class="note">④ how each score should move: <b>p − 1</b> for the right token, <b>p</b> for the others</div><div id="grads"></div></div>
+  </div>
+  <div class="note" style="margin-top:8px">⑤ backpropagation turns those into a gradient for every weight; here is the AdamW update for the weight with the biggest gradient this step</div>
+  <div class="eq" id="eqAdam"></div>
+  <div id="quiz" hidden></div>
+ </section>
+
+ <section class="card"><h2>Use your model</h2>
+  <div class="two"><div><input type="text" id="prompt" value="The climate of">
+   <div class="sl"><span>temperature</span><input type="range" id="gT" min="0" max="1.5" step="0.05" value="0.7"><output id="gTo">0.70</output></div>
+   <div class="chips"><button class="go" id="bGen" disabled>✍️ write</button><button id="bSave" disabled>💾 save model</button><label class="note">📂 open a saved model <input type="file" id="loadFile" accept=".json"></label></div></div>
+   <div class="sample" id="gen">Train (or open) a model first.</div></div>
+  <p class="note">A saved model opens in Python too: <code>python tools/import_browser_model.py my-model.json --prompt "The climate of"</code></p>
+ </section>
+
+ <section class="card"><h2>Inside your model</h2>
+  <div class="two">
+   <div><div class="note">Attention: for each token (row), how much it reads from each earlier token (column), for the text above.</div>
+    <div class="chips">block <select id="aL"></select> head <select id="aH"></select><button id="bAttn" disabled>🔍 look</button></div>
+    <canvas id="cAttn" width="440" height="440"></canvas></div>
+   <div><div class="note">Embeddings: the tokens whose vectors point the most the same way (cosine similarity).</div>
+    <div class="chips"><input type="text" id="nWord" value=" hot" style="width:140px"><button id="bNb" disabled>🧭 neighbours</button></div>
+    <div id="nbOut" class="note">Train (or open) a model first.</div>
+    <p class="note">Train the quick model for 50 steps and these are noise; after a few hundred, words that appear in the same places (city names, weather words, numbers) start to cluster, and some heads start to look one token back.</p></div>
+  </div>
+ </section>
+</main>
+</div>
+</div>
+<script src="vendor/katex/katex.min.js"></script>
+<script src="trainer.js"></script>
+<script src="corpus.js"></script>
+<script>
+"use strict";
+const $ = s => document.querySelector(s), K = (el, tex) => katex.render(tex, el, { throwOnError: false, displayMode: true });
+const PRESETS = {
+  quick:  { label: "⚡ quick", V: 384, C: 32, D: 32, L: 1, H: 2, steps: 400, B: 8, lr: 3e-3, note: "26,000 numbers: learns spelling and common phrases in about a minute" },
+  small:  { label: "🌱 small", V: 512, C: 48, D: 48, L: 2, H: 4, steps: 800, B: 12, lr: 3e-3, note: "a middle size" },
+  lesson: { label: "🎓 the lesson model", V: 768, C: 64, D: 64, L: 2, H: 4, steps: 1500, B: 16, lr: 3e-3, note: "exactly the model this repository ships: 153,344 numbers" },
+};
+const S = { preset: "quick", src: "corpus", engine: "js", running: false, paused: false, loss: [], val: [], lr: [], gn: [], step: 0, steps: 0, t0: 0, tokens: 0, samples: [], model: null, py: false };
+
+// ------------------------------------------------------------------------------------------ setup panel
+$("#presets").innerHTML = Object.entries(PRESETS).map(([k, p]) => `<button data-p="${k}">${p.label}</button>`).join("") + `<button data-p="custom">🛠 custom</button>`;
+function applyPreset(k) {
+  S.preset = k; document.querySelectorAll("#presets button").forEach(b => b.classList.toggle("on", b.dataset.p === k));
+  const p = PRESETS[k]; if (p) { $("#cV").value = p.V; $("#cC").value = p.C; $("#cD").value = p.D; $("#cL").value = p.L; $("#cH").value = p.H; $("#tS").value = p.steps; $("#tB").value = p.B; $("#tLr").value = Math.log10(p.lr); }
+  $("#custom").style.display = k === "custom" ? "" : "none"; refresh();
+}
+document.querySelectorAll("#presets button").forEach(b => b.onclick = () => { clearExp(); applyPreset(b.dataset.p); });
+function cfg() {
+  const D = +$("#cD").value; let H = +$("#cH").value; while (D % H) H--;
+  return { vocab_size: +$("#cV").value, context_length: +$("#cC").value, d_model: D, n_heads: H, n_layers: +$("#cL").value, d_ff: 4 * D, seed: 1337 };
+}
+const fmt = n => n.toLocaleString("en-US");
+function paramTotal() { const c = cfg(), D = c.d_model, L = c.n_layers, F = c.d_ff; return c.vocab_size * D + c.context_length * D + L * (4 * D * D + 4 * D + 2 * D * F + F + D + 4 * D) + 2 * D; }
+function refresh() {
+  const c = cfg(), V = c.vocab_size, C = c.context_length, D = c.d_model, L = c.n_layers, F = c.d_ff;
+  [["cV", V], ["cC", C], ["cD", D], ["cL", L], ["cH", c.n_heads]].forEach(([id, v]) => $("#" + id + "o").value = v);
+  $("#tSo").value = $("#tS").value; $("#tTho").value = $("#tTh").value; $("#tBo").value = $("#tB").value; $("#tLro").value = Math.pow(10, +$("#tLr").value).toExponential(1);
+  const parts = [["token table", V * D], ["positions", C * D], ["attention", L * (4 * D * D + 4 * D)], ["MLP", L * (2 * D * F + F + D)], ["layer norms", L * 4 * D + 2 * D]];
+  const P = parts.reduce((a, [, n]) => a + n, 0), mx = Math.max(...parts.map(p => p[1]));
+  $("#pcount").innerHTML = parts.map(([n, v]) => `<div class="pbar"><b style="font-weight:500">${n}</b><i style="width:${Math.max(2, 100 * v / mx)}%"></i><span>${fmt(v)}</span></div>`).join("") +
+    `<div class="note" style="margin-top:4px"><b class="good">${fmt(P)}</b> parameters${PRESETS[S.preset] ? " · " + PRESETS[S.preset].note : ""}</div>`;
+  K($("#pEq"), String.raw`\begin{aligned}P &= \underbrace{V d}_{\text{tokens}} + \underbrace{C d}_{\text{positions}} + L\big(\underbrace{4d^2{+}4d}_{\text{attention}} + \underbrace{8d^2{+}5d}_{\text{MLP}} + \underbrace{4d}_{\text{norms}}\big)\\ &\quad + 2d = ${fmt(P)}\quad (V{=}${V},\ C{=}${C},\ d{=}${D},\ L{=}${L})\end{aligned}`);
+  const tok = +$("#tS").value * +$("#tB").value * C;
+  $("#engNote").innerHTML = `${fmt(tok)} training tokens · about ${(6 * P * tok / 1e9).toFixed(1)} billion arithmetic operations (6 × parameters × tokens)`;
+}
+{ const hc = navigator.hardwareConcurrency || 2; $("#tTh").max = Math.min(8, hc); $("#tTh").value = Math.min(4, hc); }
+["cV", "cC", "cD", "cL", "cH", "tS", "tB", "tLr", "tTh"].forEach(id => $("#" + id).oninput = () => { if (["cV", "cC", "cD", "cL", "cH"].includes(id) && S.preset !== "custom") applyPreset("custom"); refresh(); });
+function text() { const t = S.src === "corpus" ? window.CORPUS : $("#ownText").value; return S.exp && EXPS[S.exp].chars ? t.slice(0, EXPS[S.exp].chars) : t; }
+function srcInfo() { const t = text() || ""; if (S.exp && EXPS[S.exp].chars) { $("#srcInfo").innerHTML = `only the first ${fmt(t.length)} characters of the corpus (this experiment)`; return; } $("#srcInfo").innerHTML = S.src === "corpus" ? `${fmt(t.length)} characters of simple sentences about weather in 160 cities: what the shipped model learned from.` : `${fmt(t.length)} characters${t.length < 5000 ? ' <span class="warn">(add more: at least 5,000)</span>' : ""}`; }
+$("#srcCorpus").onclick = () => { S.src = "corpus"; $("#srcCorpus").classList.add("on"); $("#srcOwn").classList.remove("on"); $("#ownBox").hidden = true; srcInfo(); };
+$("#srcOwn").onclick = () => { clearExp(); S.src = "own"; $("#srcOwn").classList.add("on"); $("#srcCorpus").classList.remove("on"); $("#ownBox").hidden = false; srcInfo(); };
+$("#ownText").oninput = srcInfo;
+$("#ownFile").onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { $("#ownText").value = t.slice(0, 5e6); srcInfo(); }); };
+document.querySelectorAll("#engines button").forEach(b => b.onclick = () => { S.engine = b.dataset.e; $("#thRow").style.display = S.engine === "py" ? "none" : ""; document.querySelectorAll("#engines button").forEach(x => x.classList.toggle("on", x === b)); });
+fetch("/api/ping").then(r => r.ok ? r.json() : null).then(j => { if (j && j.engine === "python") { S.py = true; const b = document.querySelector('#engines [data-e="py"]'); b.hidden = false; b.click();
+  $("#status").innerHTML = "Python is available: it trains with the repository's own NumPy code, several times faster. With the lesson preset it repeats the shipped model's training run."; } }).catch(() => {});
+
+// ------------------------------------------------------------------------------------------ charts
+function chart(cv, series, o = {}) {
+  const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1; cv.width = r.width * dpr; cv.height = cv.height / (cv._dpr || 1) * dpr; cv._dpr = dpr;
+  const c = cv.getContext("2d"), W = cv.width, H = cv.height, pad = 34 * dpr; c.clearRect(0, 0, W, H);
+  const all = series.flatMap(s => s.y.filter(Number.isFinite)); if (!all.length) return;
+  const xmax = Math.max(o.xmax || 1, ...series.map(s => s.x ? s.x[s.x.length - 1] || 0 : s.y.length)); let ymin = o.ymin ?? Math.min(...all), ymax = o.ymax ?? Math.max(...all); if (ymax - ymin < 1e-9) ymax = ymin + 1;
+  const X = x => pad + (W - pad - 8 * dpr) * x / xmax, Y = y => H - pad * 0.7 - (H - pad * 1.1) * (y - ymin) / (ymax - ymin);
+  c.strokeStyle = "#1B3F66"; c.fillStyle = "#7FA3C7"; c.font = `${11 * dpr}px IBM Plex Mono`; c.lineWidth = dpr;
+  for (let k = 0; k <= 4; k++) { const y = ymin + (ymax - ymin) * k / 4; c.beginPath(); c.moveTo(pad, Y(y)); c.lineTo(W, Y(y)); c.stroke(); c.fillText(o.fmt ? o.fmt(y) : y.toFixed(2), 2 * dpr, Y(y) + 4 * dpr); }
+  c.fillText("step " + Math.round(xmax), W - 70 * dpr, H - 4 * dpr);
+  (o.hlines || []).forEach(h => { if (h.y > ymax || h.y < ymin) return; c.setLineDash([5 * dpr, 4 * dpr]); c.strokeStyle = h.color; c.beginPath(); c.moveTo(pad, Y(h.y)); c.lineTo(W, Y(h.y)); c.stroke(); c.setLineDash([]); c.fillStyle = h.color; c.fillText(h.label, pad + 6 * dpr, Y(h.y) - 4 * dpr); });
+  for (const s of series) {
+    c.strokeStyle = s.color; c.fillStyle = s.color; c.globalAlpha = s.alpha ?? 1; c.lineWidth = (s.w || 1.5) * dpr;
+    if (s.dots) { s.y.forEach((y, i) => { c.beginPath(); c.arc(X(s.x[i]), Y(y), 3.2 * dpr, 0, 7); c.fill(); }); }
+    else { c.beginPath(); s.y.forEach((y, i) => { const x = X(s.x ? s.x[i] : i + 1); i ? c.lineTo(x, Y(y)) : c.moveTo(x, Y(y)); }); c.stroke(); }
+    c.globalAlpha = 1;
+  }
+}
+function ema(a, k = 0.06) { const o = []; let m = a[0]; for (const v of a) { m = m + k * (v - m); o.push(m); } return o; }
+function draw() {
+  const V = S.cfg ? S.cfg.vocab_size : cfg().vocab_size, lnV = Math.log(V);
+  const ghost = S.ghost ? [{ y: S.ghost.loss, color: "#7FA3C7", alpha: 0.7, w: 1.6 }, { x: S.ghost.val.map(v => v[0]), y: S.ghost.val.map(v => v[1]), color: "#7FA3C7", dots: true, alpha: 0.6 }] : [];
+  $("#ghostNote").innerHTML = S.ghost ? `Grey: your previous run (${S.ghost.label}).` : "";
+  chart($("#cLoss"), [...ghost, { y: S.loss, color: "#5CC8FF", alpha: 0.25, w: 1 }, { y: ema(S.loss), color: "#5CC8FF", w: 2.2 }, { x: S.val.map(v => v[0]), y: S.val.map(v => v[1]), color: "#FFB238", dots: true }],
+        { xmax: S.steps, ymin: 0, ymax: Math.max(lnV + 0.3, ...S.loss.slice(0, 5)), hlines: [{ y: lnV, label: `random guessing: ln ${V} = ${lnV.toFixed(2)}`, color: "#FF6F61" }] });
+  chart($("#cLr"), [{ y: S.lr, color: "#C9A7FF" }], { xmax: S.steps, ymin: 0, fmt: v => v.toExponential(1) });
+  chart($("#cGn"), [{ y: S.gn, color: "#6FE3B4", w: 1 }], { xmax: S.steps, ymin: 0, hlines: [{ y: 1, label: "clip at 1", color: "#FFB238" }] });
+  const l = S.loss.length ? ema(S.loss).at(-1) : NaN, el = (performance.now() - S.t0) / 1000, sps = S.step / Math.max(el, 1e-3), left = S.running ? (S.steps - S.step) / Math.max(sps, 1e-6) : 0;
+  const v = S.val.length ? S.val.at(-1)[1] : NaN;
+  $("#kpis").innerHTML = [["step", S.steps ? `${S.step}/${S.steps}` : "–"], ["training loss", isNaN(l) ? "–" : l.toFixed(3)], ["validation loss", isNaN(v) ? "–" : v.toFixed(3)],
+    ["perplexity e^loss", isNaN(v) ? "–" : Math.exp(v).toFixed(2)], ["tokens / second", S.step ? fmt(Math.round(S.tokens / el)) : "–"], ["time left", S.running && S.step > 3 ? (left > 90 ? Math.round(left / 60) + " min" : Math.round(left) + " s") : "–"]]
+    .map(([a, b]) => `<div class="kpi"><b>${b}</b><span>${a}</span></div>`).join("");
+}
+
+// ------------------------------------------------------------------------------------------ one step, by hand
+const esc = s => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+const show = s => JSON.stringify(s).slice(1, -1).replace(/ /g, "␣");                 // ␣ marks a space inside a token
+function inspect(look, rec) {
+  if (S.quiz) { S.pending = [look || S.pending?.[0], rec || S.pending?.[1]]; $("#bFresh").hidden = false; return; }
+  S.last = [look || S.last?.[0], rec || S.last?.[1]]; render(S.last[0], S.last[1], false);
+}
+function render(look, rec, masked) {
+  if (look) {
+    const ctx = look.context_text.slice(-14);
+    $("#ctx").innerHTML = (look.context_text.length > 14 ? "<span>…</span>" : "") + ctx.map(t => `<span>${esc(show(t))}</span>`).join("") + ` → <span class="t">${esc(show(look.target_text))}</span>`;
+    const inTop = look.top.some(([i]) => i === look.target);
+    $("#probs").innerHTML = look.top.map(([i, p], k) => `<div class="bars"><span>${esc(show(look.top_text[k]))}</span><i style="width:${Math.max(1, p * 100)}%;background:${i === look.target ? "var(--mint)" : "var(--cyan)"}"></i><span>${p.toFixed(3)}</span></div>`).join("") +
+      (inTop ? "" : `<div class="bars"><span style="color:var(--mint)">${esc(show(look.target_text))}</span><i style="width:${Math.max(1, look.p_target * 100)}%;background:var(--mint)"></i><span>${look.p_target.toFixed(4)}</span></div>`);
+    K($("#eqLoss"), String.raw`\ell = -\ln p(\text{the green token}) = -\ln ${look.p_target.toPrecision(3)} = ${masked ? "\\;?" : (-Math.log(look.p_target)).toFixed(3)}`);
+    const rows = look.top.map(([i, p], k) => [look.top_text[k], look.dl[k], i === look.target]); if (!inTop) rows.push([look.target_text, look.dl_target, true]);
+    const mx = Math.max(...rows.map(r => Math.abs(r[1])), 1e-9);
+    $("#grads").innerHTML = rows.map(([t, d, isT]) => masked && isT ? `<div class="bars"><span style="color:var(--mint)">${esc(show(t))}</span><i style="width:0"></i><span>?</span></div>` : `<div class="bars"><span style="${isT ? "color:var(--mint)" : ""}">${esc(show(t))}</span><i class="${d < 0 ? "neg" : "pos"}" style="width:${Math.max(1, 100 * Math.abs(d) / mx)}%"></i><span>${d >= 0 ? "+" : ""}${d.toFixed(3)}</span></div>`).join("") +
+      `<div class="note">negative (green) = push this score up; positive (red) = push it down</div>`;
+  }
+  if (rec && masked) {
+    const g = rec.g, m0 = (rec.m - 0.1 * g) / 0.9, f = v => v.toFixed(5);
+    K($("#eqAdam"), String.raw`\begin{aligned}&w=\texttt{${rec.name}}[${rec.index}],\quad g=${f(g)},\quad m_{\text{before}}=${f(m0)}\\ &m \leftarrow 0.9\,m + 0.1\,g = \;?\end{aligned}`);
+  } else if (rec) {
+    const f = v => { if (v === 0 || Math.abs(v) >= 1e-3) return v.toFixed(5); const [m, e] = v.toExponential(2).split("e"); return String.raw`${m}\times 10^{${+e}}`; };
+    K($("#eqAdam"), String.raw`\begin{aligned}&w=\texttt{${rec.name}}[${rec.index}],\quad g=${f(rec.g)},\quad \text{step } t=${rec.t}\\
+&m \leftarrow 0.9\,m + 0.1\,g = ${f(rec.m)},\qquad v \leftarrow 0.95\,v + 0.05\,g^2 = ${f(rec.v)}\\
+&\hat m = \tfrac{m}{1-0.9^{${rec.t}}} = ${f(rec.mh)},\qquad \hat v = \tfrac{v}{1-0.95^{${rec.t}}} = ${f(rec.vh)}\\
+&w \leftarrow w${rec.decay ? String.raw`\,(1-\eta\lambda)` : ""} - \eta\,\frac{\hat m}{\sqrt{\hat v}+\epsilon} = ${f(rec.before)}${rec.decay ? String.raw`\,(1-${f(rec.lr)}\cdot 0.01)` : ""} - ${f(rec.lr)}\cdot\frac{${f(rec.mh)}}{${f(Math.sqrt(rec.vh))}} = ${f(rec.after)}\end{aligned}`);
+  }
+}
+
+// ------------------------------------------------------------------------------------------ ✏️ work it out yourself
+function quizOn(on) {
+  S.quiz = on; $("#bQuiz").textContent = on ? "✅ show the answers" : "✏️ work it out yourself"; $("#bQuiz").classList.toggle("on", on); $("#bFresh").hidden = true;
+  if (!on) { $("#quiz").hidden = true; if (S.pending) S.last = S.pending; S.pending = null; if (S.last) render(S.last[0], S.last[1], false); return; }
+  if (!S.last || !S.last[0]) { $("#quiz").hidden = false; $("#quiz").innerHTML = '<p class="note">Train for a few steps first, then try again.</p>'; return; }
+  S.pending = S.last; const [look, rec] = S.last; render(look, rec, true);
+  const qs = [["the loss −ln p", -Math.log(look.p_target), `−ln ${look.p_target.toPrecision(3)}: the less probability the right token got, the bigger the loss.`],
+              ["the gradient on the green token's score", look.dl_target, `p − 1 = ${look.p_target.toPrecision(3)} − 1: negative, so the score goes up and the right token gets more probability next time.`],
+              ["the new momentum m", rec ? rec.m : NaN, rec ? `0.9 × ${((rec.m - 0.1 * rec.g) / 0.9).toFixed(5)} + 0.1 × ${rec.g.toFixed(5)}: a running average of recent gradients.` : ""]];
+  $("#quiz").hidden = false;
+  $("#quiz").innerHTML = `<p class="note">Fill in the three question marks above. A calculator is fine; answers within 1% count.</p>` + qs.map(([q], i) =>
+    `<div class="chips" style="align-items:center"><span style="min-width:250px">${i + 1}. ${q} =</span><input type="text" id="qa${i}" style="width:130px"><button data-q="${i}">check</button><span class="note" id="qf${i}"></span></div>`).join("");
+  document.querySelectorAll("#quiz button[data-q]").forEach(b => b.onclick = () => { const i = +b.dataset.q, [, ans, why] = qs[i], v = parseFloat($("#qa" + i).value.replace("−", "-"));
+    const ok = Number.isFinite(v) && Math.abs(v - ans) <= Math.max(0.01 * Math.abs(ans), 1e-4);
+    $("#qf" + i).innerHTML = ok ? `<span class="good">✓ ${ans.toPrecision(4)}</span> ${why}` : `<span class="warn">not quite</span> (hint: ${why.split(":")[0]})`; });
+}
+$("#bQuiz").onclick = () => quizOn(!S.quiz);
+$("#bFresh").onclick = () => { if (S.pending) { S.last = S.pending; } quizOn(true); };
+
+// ------------------------------------------------------------------------------------------ inside your model
+function drawAttn(m) {
+  const cv = $("#cAttn"), r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1, W = r.width * dpr; cv.width = W; cv.height = W;
+  const c = cv.getContext("2d"), T = m.tokens.length, pad = 70 * dpr, cell = (W - pad - 4 * dpr) / T;
+  c.clearRect(0, 0, W, W); c.font = `${Math.max(8, Math.min(12, cell / dpr * 0.8)) * dpr}px IBM Plex Mono`;
+  for (let i = 0; i < T; i++) for (let j = 0; j <= i; j++) { const a = m.w[i * T + j]; c.fillStyle = `rgba(255,178,56,${Math.min(1, a * 1.2)})`; c.fillRect(pad + j * cell, pad + i * cell, cell - dpr, cell - dpr); }
+  c.fillStyle = "#7FA3C7"; c.textAlign = "right";
+  m.tokens.forEach((t, i) => { c.fillText(show(t).slice(0, 8), pad - 4 * dpr, pad + i * cell + cell * 0.7); });
+  c.save(); c.textAlign = "left"; m.tokens.forEach((t, j) => { c.save(); c.translate(pad + j * cell + cell * 0.7, pad - 4 * dpr); c.rotate(-Math.PI / 2); c.fillText(show(t).slice(0, 8), 0, 0); c.restore(); }); c.restore();
+}
+$("#bAttn").onclick = () => W.postMessage({ cmd: "attention", prompt: $("#prompt").value, layer: +$("#aL").value, head: +$("#aH").value });
+["#aL", "#aH"].forEach(s => $(s).onchange = () => $("#bAttn").click());
+$("#bNb").onclick = () => W.postMessage({ cmd: "neighbours", word: $("#nWord").value });
+function enableInside(cfg) {
+  $("#aL").innerHTML = [...Array(cfg.n_layers)].map((_, i) => `<option value="${i}">${i}</option>`).join("");
+  $("#aH").innerHTML = [...Array(cfg.n_heads)].map((_, i) => `<option value="${i}">${i}</option>`).join("");
+  $("#bAttn").disabled = $("#bNb").disabled = false; $("#nbOut").textContent = "Pick a token and press 🧭 neighbours.";
+}
+
+// ------------------------------------------------------------------------------------------ the browser engine, in a worker
+function workerMain() {                                       // runs inside the worker (its source is copied into a Blob)
+  let run = null, paused = false, stopped = false, model = null, bpe = null, sinceVal = 0;
+  const T = self.Trainer;
+  function decorate(look) { if (!look) return null; const b = run.bpe; return Object.assign(look, { context_text: look.context.map(i => b.tokenStr(i)), target_text: b.tokenStr(look.target), top_text: look.top.map(([i]) => b.tokenStr(i)) }); }
+  // ---- helper threads: each keeps a copy of the weights and computes the gradient on its share of the batch
+  let helpers = [], remotes = [], busy = false;
+  function helperMain() {
+    let model = null;
+    self.onmessage = e => {
+      const m = e.data;
+      if (m.cfg) model = new self.Trainer.Model(m.cfg);
+      for (const k in m.params) model.p[k].set(m.params[k]);
+      const r = self.Trainer.Run.gradOn(model, m.x, m.y, m.B, m.T, m.V);
+      self.postMessage({ loss: r.loss, G: r.G }, Object.values(r.G).map(g => g.buffer));
+    };
+  }
+  function makeHelpers(n, cfg) {
+    helpers.forEach(h => h.terminate()); helpers = []; remotes = [];
+    const src = "self.Trainer = " + T.source + ";\n(" + helperMain.toString() + ")();";
+    for (let i = 0; i < n; i++) {
+      let h; try { h = new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" }))); } catch (err) { break; }
+      let first = true, resolve = null;
+      h.onmessage = e => resolve(e.data);
+      helpers.push(h);
+      remotes.push((x, y, B) => new Promise(res => { resolve = res;
+        h.postMessage({ cfg: first ? cfg : null, params: run.model.p, x, y, B, T: cfg.context_length, V: cfg.vocab_size }); first = false; }));
+    }
+    return helpers.length + 1;
+  }
+  async function loop() {
+    if (busy) return; busy = true;
+    while (!stopped && !paused && run && run.step < run.o.steps) {
+      const t0 = performance.now(), out = { type: "progress", loss: [], lr: [], gn: [], val: [] };
+      while (performance.now() - t0 < 120 && run.step < run.o.steps && !stopped && !paused) {
+        if (run.step % 25 === 0) out.val.push([run.step, run.valLoss()]);
+        if (run.step % run.o.sampleEvery === 0) out.sample = [run.step, run.sample(run.o.prompt)];
+        const ins = run.step % 10 === 0, r = remotes.length ? await run.trainStepParallel(remotes, ins) : run.trainStep(ins);
+        out.loss.push(r.loss); out.lr.push(r.lr); out.gn.push(r.gnorm);
+        if (r.look) { out.look = decorate(r.look); out.rec = r.rec; }
+      }
+      out.step = run.step; out.tokens = run.step * run.o.batch * run.cfg.context_length;
+      if (run.step >= run.o.steps) { out.val.push([run.step, run.valLoss()]); out.sample = [run.step, run.sample(run.o.prompt)]; out.done = true; }
+      self.postMessage(out);
+      await new Promise(r => setTimeout(r, 0));                  // let pause / stop messages in
+    }
+    busy = false;
+  }
+  self.onmessage = e => {
+    const m = e.data;
+    if (m.cmd === "start") {
+      stopped = false; paused = false;
+      const recent = [];
+      bpe = T.BPE.train(m.text, m.vocabSize, (i, x) => { if (i < 24) recent.push(x); if (i % 40 === 0) self.postMessage({ type: "merges", done: i + 1, total: m.vocabSize - 259, recent }); });
+      run = new T.Run({ bpe, text: m.text, cfg: m.cfg, batch: m.batch, steps: m.steps, lr: m.lr, prompt: m.prompt, sampleEvery: m.sampleEvery });
+      model = run.model;
+      const threads = makeHelpers(Math.max(0, Math.min((m.threads || 1), m.batch) - 1), run.cfg);
+      self.postMessage({ type: "ready", threads, cfg: run.cfg, params: run.model.nParams, tokens: run.train.length + run.val.length, merges: bpe.merges.length, recent });
+      setTimeout(loop, 0);
+    } else if (m.cmd === "pause") paused = true;
+    else if (m.cmd === "resume") { paused = false; setTimeout(loop, 0); }
+    else if (m.cmd === "stop") { stopped = true; self.postMessage({ type: "progress", loss: [], lr: [], gn: [], val: run ? [[run.step, run.valLoss()]] : [], step: run ? run.step : 0, done: true }); }
+    else if (m.cmd === "load") { const r = T.importJSON(m.json); model = r.model; bpe = r.bpe; run = null; self.postMessage({ type: "loaded", cfg: model.cfg, params: model.nParams, steps: m.json.steps || 0 }); }
+    else if (m.cmd === "attention") {
+      const ids = bpe.encode(m.prompt).slice(-Math.min(24, model.cfg.context_length)), T = ids.length, H = model.cfg.n_heads;
+      model.forward(Int32Array.from(ids), 1, T, true); const all = model.captured.attn[m.layer], o = m.head * T * T;
+      self.postMessage({ type: "attention", tokens: ids.map(i => bpe.tokenStr(i)), w: Array.from(all.slice(o, o + T * T)) });
+    }
+    else if (m.cmd === "neighbours") {
+      const ids = bpe.encode(m.word); if (!ids.length) return; const E = model.p["embed.tok"], D = model.cfg.d_model, V = model.cfg.vocab_size, q = ids[0];
+      const norm = i => { let s = 0; for (let d = 0; d < D; d++) s += E[i * D + d] ** 2; return Math.sqrt(s) + 1e-12; }, nq = norm(q), out = [];
+      for (let i = 0; i < V; i++) { if (i === q) continue; let s = 0; for (let d = 0; d < D; d++) s += E[i * D + d] * E[q * D + d]; out.push([i, s / nq / norm(i)]); }
+      out.sort((a, b) => b[1] - a[1]); self.postMessage({ type: "neighbours", word: bpe.tokenStr(q), parts: ids.length, list: out.slice(0, 8).map(([i, c]) => [bpe.tokenStr(i), c]) });
+    }
+    else if (m.cmd === "generate") { const ids = bpe.encode(m.prompt), out = model.generate(ids, m.n || 40, { temperature: m.temperature, top_k: 20, seed: (m.seed || 1) }); self.postMessage({ type: "generated", text: m.prompt + bpe.decode(out) }); }
+    else if (m.cmd === "export") { self.postMessage({ type: "export", json: T.exportModel(model, bpe, { steps: run ? run.step : 0, engine: "browser" }) }); }
+  };
+}
+let W = null;
+function makeWorker() {
+  const src = "self.Trainer = " + window.Trainer.source + ";\n(" + workerMain.toString() + ")();";
+  try { return new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" }))); }
+  catch (e) {                                                  // no workers (some file:// setups): run on the page instead
+    const fake = { onmessage: null, postMessage(m) { setTimeout(() => self.onmessage && self.onmessage({ data: m }), 0); } }, self = { Trainer: window.Trainer };
+    self.postMessage = d => setTimeout(() => fake.onmessage && fake.onmessage({ data: d }), 0);
+    new Function("self", "(" + workerMain.toString() + ")();")(self); return fake;
+  }
+}
+function onMsg(e) {
+  const m = e.data;
+  if (m.type === "merges") { $("#status").textContent = `learning the tokenizer: merge ${m.done} of ${m.total}`; showMerges(m.recent); }
+  if (m.type === "ready") { S.cfg = m.cfg; showMerges(m.recent); $("#status").innerHTML = `tokenizer: ${m.merges} merges, ${fmt(m.tokens)} tokens. Model: ${fmt(m.params)} parameters. Training on ${m.threads} thread${m.threads > 1 ? "s" : ""}…`; }
+  if (m.type === "progress") ingest(m);
+  if (m.type === "generated") $("#gen").textContent = m.text;
+  if (m.type === "attention") drawAttn(m);
+  if (m.type === "neighbours") $("#nbOut").innerHTML = `<b>${esc(show(m.word))}</b>${m.parts > 1 ? ` (the first of ${m.parts} tokens)` : ""}:<br>` + m.list.map(([t, c]) => `<div class="bars"><span>${esc(show(t))}</span><i style="width:${Math.max(1, 100 * Math.max(0, c))}%;background:var(--cyan)"></i><span>${c.toFixed(3)}</span></div>`).join("");
+  if (m.type === "export") download(m.json);
+  if (m.type === "loaded") { S.cfg = m.cfg; S.model = true; enableInside(m.cfg); $("#bGen").disabled = $("#bSave").disabled = false; $("#gen").textContent = `Opened a model with ${fmt(m.params)} parameters, trained for ${m.steps} steps. Press ✍️ write.`; }
+}
+function showMerges(recent) { if (recent && recent.length) $("#merges").innerHTML = recent.slice(0, 24).map(x => `<span>${esc(show(x.left))}+${esc(show(x.right))}</span>`).join(""); }
+function ingest(m) {
+  S.loss.push(...m.loss); S.lr.push(...m.lr); S.gn.push(...m.gn); S.val.push(...(m.val || [])); S.step = m.step ?? S.step; S.tokens = m.tokens ?? S.tokens;
+  if (m.sample) { S.samples.push(m.sample); $("#sample").textContent = m.sample[1]; $("#history").innerHTML = S.samples.map(([s, t]) => `<div><b>step ${s}:</b> ${esc(t)}</div>`).join(""); }
+  if (m.look || m.rec) inspect(m.look, m.rec);
+  draw();
+  if (m.done) finish();
+}
+function finish() {
+  S.running = false; S.model = true; if (S.engine === "js" && S.cfg) enableInside(S.cfg); $("#bTrain").disabled = false; $("#bPause").disabled = $("#bStop").disabled = true; $("#bGen").disabled = $("#bSave").disabled = false;
+  const v = S.val.length ? S.val.at(-1)[1] : NaN;
+  $("#status").innerHTML = `<span class="good">done:</span> ${S.step} steps, validation loss ${v.toFixed(3)} (started at ${S.val.length ? S.val[0][1].toFixed(2) : "?"}). Try ✍️ write below.`;
+  if (S.exp && S.val.length) $("#expNote").innerHTML = `<b>What happened:</b> ${EXPS[S.exp].result(S)}`;
+}
+
+// ------------------------------------------------------------------------------------------ experiments
+const minVal = st => st.val.reduce((a, v) => v[1] < a[1] ? v : a, [0, Infinity]);
+const EXPS = {
+  overfit: { label: "📉 overfit on purpose", base: "lesson", steps: 800, chars: 12000,
+    predict: "Only 12,000 characters (6% of the corpus) and the full-size model. What will the training loss do? And the validation loss, on text it never sees?",
+    result: st => { const m = minVal(st), last = st.val.at(-1), tr = ema(st.loss).at(-1);
+      return `training loss fell to ${tr.toFixed(2)}, but validation loss was lowest (${m[1].toFixed(2)}) at step ${m[0]} and ended at ${last[1].toFixed(2)}. ${last[1] > m[1] + 0.05 ? "It got <i>worse</i> on new text while getting better on its own: it memorised instead of learning. More text, fewer steps or a smaller model would fix it." : "The gap between the two is memorisation; train longer and validation loss turns up."}`; } },
+  hot: { label: "💥 learning rate ×30", base: "quick", steps: 400, lr: 0.1,
+    predict: "The same quick model, but every step 30 times bigger. Faster learning, or something else?",
+    result: st => { const e = ema(st.loss), q = Math.floor(e.length / 8), clipped = st.gn.filter(g => g > 1).length / st.gn.length, g = st.ghost && st.ghost.loss.length >= e.length ? st.ghost.loss : null;
+      return `the loss ended at ${e.at(-1).toFixed(2)}${g ? ` (your previous run: ${g[e.length - 1].toFixed(2)})` : ""}. ${g ? (e[q] < g[q] ? `At step ${q} it was ahead (${e[q].toFixed(2)} vs ${g[q].toFixed(2)}): big steps move fast at first. ` : "") + (e.at(-1) > g[e.length - 1] ? "Then it stalled higher: near the bottom of the valley, big steps overshoot it instead of settling in (drag the learning rate up in the 🧊 3D lab to see why). " : "") : "Run the ⚡ quick preset afterwards to compare. "}The gradient was clipped on ${(100 * clipped).toFixed(0)}% of steps.`; } },
+  cold: { label: "🐢 learning rate ÷30", base: "quick", steps: 400, lr: 1e-4,
+    predict: "Steps 30 times smaller than usual. How far will the loss get in 400 steps?",
+    result: st => `the loss only reached ${ema(st.loss).at(-1).toFixed(2)} (random guessing is ${Math.log(st.cfg.vocab_size).toFixed(2)}). Every step is safe but tiny, so 400 of them cover very little ground.` },
+  wide: { label: "🔍 one block vs two", base: "small", steps: 600, layers: 1,
+    predict: "The small model with one transformer block instead of two. Train it, then train the plain small preset: which ends lower, and by how much?",
+    result: st => `validation loss ${st.val.at(-1)[1].toFixed(2)} with one block. Now pick 🌱 small and train again: the grey curve will be this run, so you can see what the second block buys.` },
+};
+$("#exps").innerHTML = Object.entries(EXPS).map(([k, e]) => `<button data-x="${k}">${e.label}</button>`).join("");
+document.querySelectorAll("#exps button").forEach(b => b.onclick = () => {
+  const e = EXPS[b.dataset.x]; applyPreset(e.base); S.exp = b.dataset.x;
+  document.querySelectorAll("#exps button").forEach(x => x.classList.toggle("on", x === b));
+  if (e.steps) $("#tS").value = e.steps; if (e.lr) $("#tLr").value = Math.log10(e.lr); if (e.layers) { $("#cL").value = e.layers; }
+  if (S.src !== "corpus") $("#srcCorpus").click();
+  refresh(); srcInfo(); $("#expNote").innerHTML = `<b>Predict first:</b> ${e.predict}`;
+});
+function clearExp() { S.exp = null; document.querySelectorAll("#exps button").forEach(x => x.classList.remove("on")); $("#expNote").innerHTML = ""; }
+
+// ------------------------------------------------------------------------------------------ the Python engine (python app.py)
+let poll = null;
+async function startPython(o) {
+  const r = await fetch("/api/train", { method: "POST", body: JSON.stringify({ text: o.text, vocab_size: o.vocabSize, cfg: o.cfg, batch: o.batch, steps: o.steps, lr: o.lr, prompt: o.prompt }) });
+  if (!r.ok) { $("#status").innerHTML = `<span class="warn">${(await r.json()).error}</span>`; S.running = false; $("#bTrain").disabled = false; return; }
+  let since = 0, seenVal = 0, seenSamples = 0;
+  poll = setInterval(async () => {
+    const s = await (await fetch("/api/train/status?since=" + since)).json();
+    if (s.error) { clearInterval(poll); $("#status").innerHTML = `<span class="warn">${s.error}</span>`; S.running = false; $("#bTrain").disabled = false; return; }
+    if (s.phase === "tokenizer") { $("#status").textContent = "learning the tokenizer…"; return; }
+    if (!S.cfg) { S.cfg = Object.assign({}, o.cfg, { vocab_size: s.vocab }); $("#status").innerHTML = `🐍 Python: tokenizer ${s.merges_done} merges, ${fmt(s.tokens_total)} tokens, ${fmt(s.params)} parameters. Training…`; }
+    since += s.loss.length;
+    const m = { loss: s.loss, lr: s.lr, gn: s.gnorm, val: s.val.slice(seenVal), step: s.step, tokens: s.tokens, look: s.look, rec: s.rec };
+    seenVal = s.val.length;
+    if (s.samples.length > seenSamples) { m.sample = s.samples.at(-1); seenSamples = s.samples.length; }
+    if (s.done) { clearInterval(poll); m.done = true; const j = await (await fetch("/api/train/model")).json(); W.postMessage({ cmd: "load", json: j }); }
+    ingest(m);
+  }, 400);
+}
+
+// ------------------------------------------------------------------------------------------ buttons
+function download(json) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(json)], { type: "application/json" })); a.download = `my-model-${json.config.d_model}d-${json.config.n_layers}L-${json.steps || 0}steps.json`; a.click(); }
+$("#bTrain").onclick = () => {
+  const t = text(); if (!t || t.length < 5000) { $("#status").innerHTML = '<span class="warn">Add at least 5,000 characters of text.</span>'; return; }
+  const c = cfg(), o = { cmd: "start", text: t, vocabSize: c.vocab_size, cfg: c, batch: +$("#tB").value, steps: +$("#tS").value, lr: Math.pow(10, +$("#tLr").value), prompt: $("#prompt").value || "The", sampleEvery: Math.max(25, Math.round(+$("#tS").value / 12)), threads: +$("#tTh").value };
+  if (S.loss.length > 10) S.ghost = { loss: ema(S.loss), val: S.val.slice(), label: S.label };
+  S.label = (S.exp ? EXPS[S.exp].label + ", " : "") + `${fmt(paramTotal())} parameters, ${o.steps} steps, learning rate ${o.lr.toExponential(1)}`;
+  Object.assign(S, { running: true, paused: false, loss: [], val: [], lr: [], gn: [], step: 0, steps: o.steps, t0: performance.now(), tokens: 0, samples: [], cfg: null });
+  $("#history").innerHTML = ""; $("#bTrain").disabled = true; $("#bPause").disabled = $("#bStop").disabled = false; $("#bPause").textContent = "⏸ pause";
+  if (S.engine === "py") { $("#bPause").disabled = true; startPython(o); }
+  else { if (W && W.terminate) W.terminate(); W = makeWorker(); W.onmessage = onMsg; W.postMessage(o); }
+  draw();
+};
+$("#bPause").onclick = () => { S.paused = !S.paused; W.postMessage({ cmd: S.paused ? "pause" : "resume" }); $("#bPause").textContent = S.paused ? "▶ resume" : "⏸ pause"; };
+$("#bStop").onclick = () => { if (S.engine === "py") fetch("/api/train/stop", { method: "POST", body: "{}" }); else W.postMessage({ cmd: "stop" }); };
+$("#bGen").onclick = () => W.postMessage({ cmd: "generate", prompt: $("#prompt").value, temperature: +$("#gT").value, n: 40, seed: Math.floor(Math.random() * 1e6) });
+$("#bSave").onclick = () => W.postMessage({ cmd: "export" });
+$("#gT").oninput = e => $("#gTo").value = (+e.target.value).toFixed(2);
+$("#loadFile").onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { if (!W) { W = makeWorker(); W.onmessage = onMsg; } W.postMessage({ cmd: "load", json: JSON.parse(t) }); }); };
+W = makeWorker(); W.onmessage = onMsg;
+applyPreset("quick"); srcInfo(); draw();
+window.addEventListener("resize", draw);
+window.__train = S;
+</script></body></html>

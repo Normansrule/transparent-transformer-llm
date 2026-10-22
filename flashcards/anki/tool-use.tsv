@@ -1,0 +1,9 @@
+In stage 12, who decides to call a tool: the harness or the model?	The model. It writes the call as text, <tool>weather Tokyo</tool>; the agent loop only parses it, runs the tool and pastes the result back.
+What are the four parts of the agent loop?	Prompt builder (question + transcript), model (writes text), parser (tool call, final answer or malformed?), tool (its result goes back into the next prompt).
+Why does one function build the prompts for both the agent and the training data?	Format fidelity: the model is trained on exactly the text it will see when used. Any mismatch is a distribution shift the model never learned to handle.
+Why mask the prompt in tool-use fine-tuning?	So the loss counts only what the model should write (the call or the answer), not the question or the tool result, which it is given.
+Fine-tuning on chat taught the aligned model chat. What did it teach about the tool format?	Nothing: it writes a well-formed tool call 0% of the time. Only data in the tool format teaches the tool format.
+base, aligned and tools: how many parameters does each have?	The same 153,344. Fine-tuning changes the values, never the shapes.
+Why does this model not list its tools in the prompt, as big agents do?	Its window is 64 tokens; the list would not fit next to the question and the transcript. The tool list is learned into the weights instead.
+What is hardest for the tiny tools model: the format, the choice of tool, or the argument?	Copying the argument. The format is learned quickly; copying a city name it never saw, token by token, is where it fails.
+What does an Ollama-compatible server add?	The model behind POST /api/generate: any program (our agent, curl, other tools) can use it, and swapping checkpoints is one field in the request.

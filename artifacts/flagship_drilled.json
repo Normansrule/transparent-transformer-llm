@@ -1,0 +1,50 @@
+{
+ "base": "docs/flagship.bin (8-bit)",
+ "steps": 3000,
+ "every": 4,
+ "peak": 0.0003,
+ "curve": [
+  {
+   "step": 0,
+   "heldout_loss": 2.769396117254631,
+   "copy_probe": 0.04282407407407408
+  },
+  {
+   "step": 500,
+   "heldout_loss": 2.782950555911194,
+   "copy_probe": 0.04976851851851852
+  },
+  {
+   "step": 1000,
+   "heldout_loss": 2.7820936347323135,
+   "copy_probe": 0.046296296296296294
+  },
+  {
+   "step": 1500,
+   "heldout_loss": 2.7766165943159993,
+   "copy_probe": 0.05092592592592592
+  },
+  {
+   "step": 2000,
+   "heldout_loss": 2.775277829342417,
+   "copy_probe": 0.05092592592592592
+  },
+  {
+   "step": 2500,
+   "heldout_loss": 2.77032102340708,
+   "copy_probe": 0.04282407407407408
+  },
+  {
+   "step": 3000,
+   "heldout_loss": 2.768700118140889,
+   "copy_probe": 0.04513888888888889
+  }
+ ],
+ "seconds": 4974.9,
+ "drill_accuracy": {
+  "what": "share of the repeated list's tokens predicted right (64 drill rows, seed 11)",
+  "base": 0.2997,
+  "after": 0.464,
+  "chat_full_mixed_copy": 0.7243
+ }
+}

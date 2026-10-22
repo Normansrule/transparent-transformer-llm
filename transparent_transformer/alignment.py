@@ -164,6 +164,24 @@ def run_sft(steps: int, batch_size: int, lr: float) -> None:
 
 
 # ------------------------------------------------------------------------ 8b. DPO
+def dpo_loss_and_grad(logits, y, mask, ref_logp, beta: float):
+    """DPO loss and dLoss/dlogits for a batch laid out as [chosen rows ; rejected rows]. Derivation: math/05-alignment-math.md."""
+    B = logits.shape[0] // 2
+    logp = sequence_logprob(logits, y, mask)                     # log p(answer | prompt), this model
+    z = beta * ((logp[:B] - logp[B:]) - (ref_logp[:B] - ref_logp[B:]))
+    sig = 1.0 / (1.0 + np.exp(-z))
+    loss = float(-np.log(sig + 1e-12).mean())
+    # ---- gradient, by hand -------------------------------------------------------------
+    # dloss/dz = -(1 - sig);  dz/dlogp_chosen = +beta;  dz/dlogp_rejected = -beta
+    # dlogp/dlogits at each response position = one_hot(target) - probabilities
+    coef = np.concatenate([-(1 - sig) * beta, (1 - sig) * beta]) / B          # (2B,)
+    dlogits = -np.exp(log_softmax(logits))                                     # -probabilities
+    np.put_along_axis(dlogits, y[..., None],
+                      np.take_along_axis(dlogits, y[..., None], axis=-1) + 1.0, axis=-1)   # + one_hot
+    dlogits *= (mask * coef[:, None])[..., None]
+    return loss, dlogits.astype(np.float32), z
+
+
 def dpo_steps(model: GPT, reference: GPT, pairs, pad: int, steps: int, batch_size: int, lr: float, beta: float,
               verbose: bool = True) -> dict:
     """The DPO training loop on (chosen, rejected) example pairs. Used by stage 8b and by self_improve.py."""
@@ -178,22 +196,9 @@ def dpo_steps(model: GPT, reference: GPT, pairs, pad: int, steps: int, batch_siz
         B = batch_size
 
         logits = model.forward(x)
-        logp = sequence_logprob(logits, y, mask)                     # log p(answer | prompt), this model
-        ref_logp = sequence_logprob(reference.forward(x), y, mask)   # same, frozen reference
-
-        z = beta * ((logp[:B] - logp[B:]) - (ref_logp[:B] - ref_logp[B:]))
-        sig = 1.0 / (1.0 + np.exp(-z))
-        loss = float(-np.log(sig + 1e-12).mean())
-
-        # ---- gradient, by hand -------------------------------------------------------------
-        # dloss/dz = -(1 - sig);  dz/dlogp_chosen = +beta;  dz/dlogp_rejected = -beta
-        # dlogp/dlogits at each response position = one_hot(target) - probabilities
-        coef = np.concatenate([-(1 - sig) * beta, (1 - sig) * beta]) / B          # (2B,)
-        dlogits = -np.exp(log_softmax(logits))                                     # -probabilities
-        np.put_along_axis(dlogits, y[..., None],
-                          np.take_along_axis(dlogits, y[..., None], axis=-1) + 1.0, axis=-1)   # + one_hot
-        dlogits *= (mask * coef[:, None])[..., None]
-        model.backward(dlogits.astype(np.float32))
+        ref_logp = sequence_logprob(reference.forward(x), y, mask)   # log p(answer | prompt), frozen reference
+        loss, dlogits, z = dpo_loss_and_grad(logits, y, mask, ref_logp, beta)
+        model.backward(dlogits)
         grads = model.gradients()
         clip_gradients(grads, 1.0)
         opt.step(grads, lr=cosine_schedule(step, steps, lr, warmup=10))

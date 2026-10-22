@@ -1,0 +1,30 @@
+Softmax is the same formula as which law of physics?	The Boltzmann distribution p ∝ e^(−E/kT): logits are negative energies and T is temperature. Here the identity S = (U − F)/T holds to 3 × 10⁻¹⁴.
+What does temperature do, in information terms?	It dials entropy. Effective choices 2^H on this model: 1.35 at T = 0.5, 1.90 at T = 1, 9.5 at T = 2.
+What is the softmax bottleneck?	Logits are h·Wᵀ with h in 64 dimensions, so the logit matrix has rank at most 64 though there are 768 tokens. Measured rank: exactly 64.
+Softmax also appears in economics. Where?	Luce's choice axiom (1959) and McFadden's multinomial logit: pick the option with the highest utility plus Gumbel noise and the choice probabilities are softmax (the Gumbel-max trick).
+Attention is the same estimator as which 1964 statistics method?	Nadaraya–Watson kernel regression, with kernel exp(q·k/√d_h). Measured equal on this model to 9 × 10⁻⁸.
+Attention in physics language?	One update step of a modern Hopfield network: ξ ← X softmax(β Xᵀξ) retrieves a stored pattern (Ramsauer et al. 2021).
+Why is the training loss also a file size?	With arithmetic coding, a model with loss L nats/token compresses text to L/ln 2 bits/token. This model: 0.116 bits per character, better than bz2 (0.164), though its own file is 3× the corpus.
+What is surprisal, and what does it predict about people?	−log p(word | context). Human reading time grows with it: the model's loss is a model of reading difficulty.
+Chomsky's 'Colorless green ideas sleep furiously': the objection and the answer?	Grammatical but never seen, so probability ≠ grammaticality (1957). Pereira (2000): a smoothed statistical model rates it about 200,000× more likely than the words reversed.
+The ladder of context on this model, in bits per token?	Uniform 9.58 → unigram 6.95 → bigram 2.24 → trigram 1.38 → transformer 0.458.
+State the distributional hypothesis.	Words in similar contexts have similar meanings (Harris 1954; Firth 1957: 'you shall know a word by the company it keeps'). Here ' hot' sits next to ' warm', ' mild', ' cold'.
+Why are 'hot' and 'cold' close in embedding space?	Antonyms fill the same slots ('Summer in X is ___'), and training only sees contexts.
+What is anisotropy, and why does it matter?	Trained vectors share a common direction, so even random pairs have positive cosine (0.165 here). Judge similarities against that baseline.
+What is Zipf's law, and does it hold here?	Frequency of the r-th most common item ∝ 1/rˢ with s ≈ 1. Here s = 1.00 for tokens and 1.14 for words.
+Why is 'how many r's in strawberry' hard for a language model?	It receives token numbers, not letters. Here ' strawberry' is 7 tokens: ' st', 'r', 'a', 'w', 'b', 'er', 'ry'.
+What does the logit lens show after 0 blocks in this model?	With tied embeddings the raw stream 'predicts' the current token itself at 100% of positions (27.7 bits). After block 1: 1.59 bits; final: 0.458.
+How is a residual network like a differential-equation solver?	x + f(x) is an Euler step with h = 1. Caveat measured here: block 0's MLP writes a vector 2.4× the stream, not a small step.
+Why does LayerNorm put vectors on a sphere?	Subtracting the mean lands in the hyperplane ⊥ (1,…,1); dividing by σ fixes the length at √d. Measured 7.9986 vs √64 = 8.
+Which psychology rule is the perceptron's update?	Rescorla–Wagner (1972): ΔV = αβ(λ − ΣV), learning by prediction error. Same equation as Widrow–Hoff least mean squares (1960).
+What is the gradient noise scale, and its value here?	B_noise = tr Σ / ‖∇L‖²: above it, bigger batches stop helping. About 386 windows here, while training used 16.
+Why is momentum a 'heavy ball'?	Polyak's method discretises m θ'' + γ θ' + ∇L = 0: inertia carries it along the valley, friction stops it orbiting.
+Why does reverse mode beat forward mode for training?	One output, many parameters: reverse needs one backward pass; forward needs one pass per parameter (153,344 here, about 3.5 hours instead of about 60 ms).
+What is backpropagation called in control theory and weather forecasting?	The adjoint method: Lagrange multipliers that obey λ_{k−1} = J_kᵀ λ_k. Weather centres use it in 4D-Var data assimilation.
+What is the weight transport problem?	Backpropagation sends errors through the transpose of the forward weights, which real neurons cannot know. Feedback alignment shows random feedback weights can still teach.
+Read the KL-regularised RLHF optimum as Bayes' rule.	π*(y|x) ∝ π_ref(y|x) · e^{r/β}: prior = the pretrained model, likelihood = e^{r/β}, β = how much to trust the reward.
+How is Elo related to Bradley–Terry?	Elo is Bradley–Terry in base 10: 1/(1 + 10^(−Δ/400)) = σ(Δ ln 10 / 400). 400 points ≈ 91% expected score.
+What links dopamine and REINFORCE?	Dopamine neurons signal reward prediction error (Schultz, Dayan, Montague 1997); REINFORCE with a baseline uses the same quantity, r − b.
+Why doesn't beam search give the best open-ended text?	Human text is typical, not maximally probable; the most likely sequences are bland and repetitive (Holtzman et al. 2020).
+Why must a calibrated model sometimes hallucinate?	Kalai and Vempala (2024): calibration forces some probability onto false continuations about rare facts; sampling turns it into false sentences.
+The Chinchilla rule, and where this model sits?	About 20 training tokens per parameter for compute-optimal training. This model: 10 tokens per parameter, 34 passes over its data.

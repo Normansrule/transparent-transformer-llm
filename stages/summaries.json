@@ -1,0 +1,74 @@
+{
+ "01_input": {
+  "in": "what you type",
+  "out": "a row of bytes: whole numbers from 0 to 255",
+  "idea": "a computer can only store numbers, so the first step turns every character into numbers",
+  "like": "spelling a word out loud, one letter at a time, with a code number for each letter"
+ },
+ "02_tokenizer": {
+  "in": "bytes",
+  "out": "token ids, each one of 768 possible pieces",
+  "idea": "pairs of pieces that often appear together are merged into one, so common words become a single token",
+  "like": "shorthand: writing \"&\" instead of \"and\" because it comes up so often"
+ },
+ "03_embedding": {
+  "in": "token ids",
+  "out": "one list of 64 numbers (a vector) per token",
+  "idea": "each id looks up its own learned row in a table; tokens used alike end up with similar rows",
+  "like": "a map where every word gets coordinates, and related words live in the same neighbourhood"
+ },
+ "04_transformer": {
+  "in": "one vector per token",
+  "out": "768 scores for what the next token should be",
+  "idea": "two blocks each ADD a correction to every vector: attention mixes information between tokens, the MLP works on each token alone",
+  "like": "an assembly line where each station writes notes on a shared clipboard instead of starting over"
+ },
+ "05_attention_closeup": {
+  "in": "one vector per token",
+  "out": "each vector, blended with what it needs from earlier tokens",
+  "idea": "every token asks a question (query), every earlier token advertises what it has (key), and the asker takes a weighted mix of their contents (value); it never looks ahead",
+  "like": "a meeting, where you listen most to the people whose topic matches your question"
+ },
+ "06_pretraining": {
+  "in": "188 thousand characters of text",
+  "out": "the base model: 153,344 numbers that predict the next token",
+  "idea": "guess the next token, measure how wrong the guess was (the loss), nudge every number to be less wrong; repeat 1,500 times",
+  "like": "learning a language by playing fill-in-the-next-word, over and over"
+ },
+ "07_backpropagation": {
+  "in": "the loss: one number for how wrong the guess was",
+  "out": "a gradient for every one of the 153,344 numbers",
+  "idea": "the chain rule, applied backwards layer by layer, tells each number how much it pushed the loss up or down",
+  "like": "tracing the blame for a late delivery back through every hand-off"
+ },
+ "08_alignment": {
+  "in": "the base model, which only continues text",
+  "out": "an assistant that answers, admits what it cannot know, and refuses harmful requests",
+  "idea": "train on example conversations (SFT), then on pairs of better and worse answers (DPO); the knowledge stays, the behaviour changes",
+  "like": "an apprenticeship after school: the same knowledge, new manners"
+ },
+ "09_sampling": {
+  "in": "768 scores",
+  "out": "one chosen token",
+  "idea": "turn the scores into probabilities, then choose: always the top one (greedy), a weighted dice roll (temperature), or a short search over several paths (beam search)",
+  "like": "picking from a menu ranked by how much you would enjoy each dish"
+ },
+ "10_output": {
+  "in": "one chosen token at a time",
+  "out": "the finished answer",
+  "idea": "append the token, run the whole model again, and stop at the end token or the length limit",
+  "like": "writing a sentence one word at a time, re-reading it before every word"
+ },
+ "11_harness": {
+  "in": "your message",
+  "out": "a safe, grounded reply",
+  "idea": "ordinary software around the model adds guards, memory, a router and tools; the model never changes",
+  "like": "a car: the model is the engine, the harness is everything else"
+ },
+ "12_tool_use": {
+  "in": "a question that needs live data",
+  "out": "a tool call the model writes itself, then an answer built from the result",
+  "idea": "fine-tune on examples in the agent's own format; a small loop runs the tool and pastes the result back",
+  "like": "a student who learned to say \"let me look that up\", then reads the answer off the page"
+ }
+}

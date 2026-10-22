@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tool use: the model writes the call</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0F2A47;--deep:#0B1E33;--grid:#1B3F66;--panel:#143556;--ink:#DCE9F5;--muted:#7FA3C7;--amber:#FFB238;--coral:#FF6F61;--mint:#6FE3B4;--cyan:#5CC8FF;--sans:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--sans)}.wrap{max-width:1220px;margin:0 auto;padding:22px 16px 60px}
+h1{font-size:clamp(26px,4vw,40px);margin:0 0 4px;line-height:1.1}h2{font-size:21px;margin:0 0 6px}.sub{color:var(--muted);margin:0 0 14px;max-width:92ch}a{color:var(--cyan)}
+.box{background:var(--panel);border:1px solid var(--grid);border-radius:14px;padding:14px 16px;margin-top:16px}
+.loop{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:4px 0 12px}
+.st{border:1.5px solid var(--grid);border-radius:10px;padding:8px 6px;text-align:center;font-size:13px;color:var(--muted);background:var(--deep);transition:all .2s}
+.st b{display:block;color:var(--ink);font-size:14px}.st.on{border-color:var(--amber);box-shadow:0 0 0 3px #FFB23833;color:var(--ink)}
+form{display:flex;gap:8px;flex-wrap:wrap}input[type=text]{flex:1;min-width:0;font:600 15px var(--mono);color:var(--amber);background:var(--bg);border:1.5px solid var(--muted);border-radius:9px;padding:9px 12px}
+button{font:inherit;color:inherit;cursor:pointer}.go{background:var(--amber);color:#0B1E33;border:0;border-radius:9px;padding:9px 16px;font-weight:700}.go.alt{background:none;border:1.5px solid var(--amber);color:var(--amber)}
+.pill{border:1px solid var(--muted);background:none;border-radius:999px;padding:3px 10px;font-size:13px;margin:3px 3px 0 0}.pill.on{background:var(--amber);color:#0B1E33;border-color:var(--amber);font-weight:700}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:8px 0 0;font-size:14px;color:var(--muted)}
+.step{background:var(--deep);border-radius:12px;padding:12px 14px;margin-top:10px;border-left:4px solid var(--grid)}.step.tool{border-color:var(--cyan)}.step.final{border-color:var(--mint)}.step.malformed{border-color:var(--coral)}
+.lbl{font:12px var(--mono);color:var(--muted);margin:6px 0 3px}
+.toks{display:flex;flex-wrap:wrap;gap:3px}.tk{font:12.5px var(--mono);padding:1px 5px;border-radius:5px;background:var(--grid);white-space:pre}.tk.sp{background:#2b4f78;color:var(--amber)}.tk.new{background:var(--amber);color:#0B1E33}.tk.res{background:#1d5a52;color:var(--mint)}
+.win{height:6px;background:var(--grid);border-radius:3px;margin-top:6px;overflow:hidden}.win i{display:block;height:100%;background:var(--cyan)}
+.verdict{font:600 14px var(--mono);margin-top:8px}.ok{color:var(--mint)}.bad{color:var(--coral)}.tl{color:var(--cyan)}
+.answer{margin-top:12px;font-size:17px}.answer b{color:var(--mint)}
+.cmp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}.cmp>div{background:var(--deep);border-radius:12px;padding:10px 12px;font-size:14px}.cmp h3{margin:0 0 4px;font-size:15px}
+.cmp code{font:12.5px var(--mono);color:var(--amber);word-break:break-word}
+.bars .r{display:grid;grid-template-columns:190px minmax(0,1fr) 46px;gap:10px;align-items:center;margin:4px 0;font-size:14px}.bars i{display:block;height:20px;border-radius:5px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}
+.heat{border-collapse:separate;border-spacing:3px;font:12px var(--mono);width:100%}.heat th{font:11.5px var(--sans);color:var(--muted);font-weight:400}.heat td{border-radius:4px;text-align:center;padding:5px 4px;color:#0B1E33}
+.ex{font:12.5px var(--mono);background:var(--deep);border-radius:10px;padding:10px 12px;margin:6px 0;word-break:break-word}.ex .m{color:var(--muted)}.ex .c{color:var(--amber);font-weight:600}
+pre{font:12.5px var(--mono);background:var(--deep);border-radius:10px;padding:12px;overflow:auto;margin:6px 0}
+@media(max-width:820px){.cmp,.grid2{grid-template-columns:1fr}.loop{grid-template-columns:repeat(2,minmax(0,1fr))}.bars .r{grid-template-columns:96px minmax(0,1fr) 42px}}
+</style></head><body><div class="wrap">
+<h1>Tool use: the model writes the call</h1>
+<p class="sub">In <a href="harness.html">the harness</a>, ordinary code decided when to look up the weather. Here the <b>model</b> decides: it writes <code>&lt;tool&gt;weather Tokyo&lt;/tool&gt;</code> as text, a small loop runs the tool and pastes the result back, and the model writes the answer. Three checkpoints with the same 153,344 parameters, running in your browser: <b>base</b> (pretrained), <b>aligned</b> (chat-trained, stage 8) and <b>tools</b> (fine-tuned on tool calls, stage 12). <a href="app.html">studio</a> &middot; <a href="https://github.com/Normansrule/transparent-transformer-llm/tree/main/stages/12_tool_use">the lesson</a></p>
+
+<div class="box">
+  <div class="loop"><div class="st" id="l0"><b>1 prompt builder</b>question + transcript</div><div class="st" id="l1"><b>2 model</b>writes text</div><div class="st" id="l2"><b>3 parser</b>call, answer or broken?</div><div class="st" id="l3"><b>4 tool</b>result goes back to 1</div></div>
+  <form id="f"><input type="text" id="q" maxlength="80" autocomplete="off" value="Is it cold in Tokyo right now?" aria-label="question"><button class="go">Run the agent</button><button type="button" class="go alt" id="cmpbtn">Compare all three</button></form>
+  <div class="row">model: <span id="models"></span> <label style="margin-left:8px;display:flex;gap:5px;align-items:center;cursor:pointer"><input type="checkbox" id="repair" style="accent-color:var(--amber)"> argument check (a harness trick: the argument must be copied from the question)</label></div>
+  <div class="row">try: <span id="presets"></span></div>
+  <div id="steps"></div><div class="answer" id="answer"></div>
+  <div class="cmp" id="cmp" hidden></div>
+</div>
+
+<div class="box"><h2>Measured on fixed questions</h2><p class="sub" id="evsub" style="margin:0 0 8px"></p>
+<div class="grid2"><div class="bars" id="bars"></div><table class="heat" id="heat"></table></div>
+<p class="sub" id="evnote" style="margin:10px 0 0"></p></div>
+
+<div class="box"><h2>What the tools model was trained on</h2>
+<p class="sub" style="margin:0 0 6px">Pairs made by the agent's own prompt builder, so training text and real use match exactly. Grey: the prompt, masked out of the loss. Amber: the completion, the only part the loss counts.</p><div id="data"></div></div>
+
+<div class="box"><h2>Run it on your computer</h2>
+<pre>python -m transparent_transformer.tool_use train            # fine-tune aligned -> tools, about a minute
+python -m transparent_transformer.tool_use eval             # this page's numbers
+python -m transparent_transformer.serve                     # Ollama's API on port 11434
+python -m transparent_transformer.tool_use agent "Is it cold in Oslo right now?" --server http://127.0.0.1:11434</pre></div>
+</div>
+<script src="model.js"></script><script src="engine.js"></script><script src="agent.js"></script><script src="tool_eval.js"></script>
+<script>
+const $=s=>document.querySelector(s), E=window.Engine, A=window.ToolAgent, EV=window.TOOL_EVAL, CTX=E.config.context_length;
+const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c])), pct=v=>{const x=100*v;let r=Math.round(x);if(Math.abs(x-Math.trunc(x))===0.5&&r%2)r-=1;return r+"%";};   // rounds halves to even, as Python does
+const MODELS=[["base","base"],["aligned","aligned"],["tools","tools"]].filter(([k])=>E&&window.MODEL.models[k]);
+let model=MODELS.some(m=>m[0]==="tools")?"tools":"aligned";
+const PRESETS=[["Is it cold in Tokyo right now?","Tokyo, right now"],["What is the weather like in Pasadena today?","Pasadena (never in tool training)"],["What is the weather in Vesu right now?","an invented town"],["How many Celsius is 68 F?","68 F in Celsius"],["What is Tokyo like in summer?","no tool needed"]];
+$("#models").innerHTML=MODELS.map(([k,l])=>`<button type="button" class="pill${k===model?" on":""}" data-m="${k}">${l}</button>`).join("");
+$("#presets").innerHTML=PRESETS.map(([q,l])=>`<button type="button" class="pill" data-q="${esc(q)}">${esc(l)}</button>`).join("");
+document.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{model=b.dataset.m;document.querySelectorAll("[data-m]").forEach(x=>x.classList.toggle("on",x===b));run();});
+document.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>{$("#q").value=b.dataset.q;run();});
+const sleep=ms=>new Promise(r=>setTimeout(r,ms)), lit=i=>[0,1,2,3].forEach(k=>$("#l"+k).classList.toggle("on",k===i));
+function chips(ids){ let inRes=false, users=0; return ids.map(id=>{ const p=E.piece(id), sp=p.startsWith("<|");
+  if(p==="<|user|>") inRes=++users>1; if(p==="<|assistant|>") inRes=false;     // every user turn after the first is a tool result
+  return `<span class="tk${sp?" sp":inRes?" res":""}">${esc(p)}</span>`; }).join(""); }
+let busy=0;
+async function run(){
+  const q=$("#q").value.trim(); if(!q) return; const id=++busy; $("#cmp").hidden=true; $("#answer").innerHTML=""; $("#steps").innerHTML="";
+  const r=A.runAgent(E,model,q,3,32,$("#repair").checked);
+  for(const [i,s] of r.steps.entries()){
+    if(id!==busy) return;
+    const el=document.createElement("div"); el.className="step"; $("#steps").appendChild(el); lit(0);
+    el.innerHTML=`<div class="lbl">step ${i+1} · prompt the model sees: ${s.ids.length} of ${CTX} tokens${s.ids.length>CTX?" (the start falls out of the window)":""}</div><div class="toks">${chips(s.ids)}</div><div class="win"><i style="width:${Math.min(100,100*s.ids.length/CTX)}%"></i></div><div class="lbl">model writes</div><div class="toks" id="w${id}_${i}"></div>`;
+    await sleep(250); lit(1); const w=$(`#w${id}_${i}`);
+    for(const g of s.gen){ if(id!==busy) return; if(g.piece==="<|end|>") break; w.insertAdjacentHTML("beforeend",`<span class="tk new">${esc(g.piece)}</span>`); await sleep(45); }
+    lit(2); await sleep(200); el.classList.add(s.kind);
+    const v=s.kind==="tool"?`<span class="tl">tool call ✓</span> ${esc(s.tool)}(${esc(JSON.stringify(s.arg))})`:s.kind==="final"?`<span class="ok">final answer</span>`:`<span class="bad">malformed: starts like a call but is not one</span>`;
+    el.insertAdjacentHTML("beforeend",`<div class="verdict">parser: ${v}</div>`+(s.repairedFrom?`<div class="verdict"><span class="tl">argument check:</span> the model wrote ${esc(JSON.stringify(s.repairedFrom))}, not in the question → ${esc(JSON.stringify(s.arg))}</div>`:""));
+    if(s.kind==="tool"){ lit(3); await sleep(200); el.insertAdjacentHTML("beforeend",`<div class="verdict">tool ran → <span class="ok">${esc(s.result)}</span> <span style="color:var(--muted);font-weight:400">(pasted into the next prompt)</span></div>`); await sleep(250); }
+  }
+  lit(-1);
+  const calls=r.steps.filter(s=>s.kind==="tool").length;
+  $("#answer").innerHTML=r.ok?`answer: <b>${esc(r.answer)}</b> <span style="color:var(--muted);font-size:14px">(${calls} tool call${calls===1?"":"s"})</span>`:`<span class="bad">no answer</span>`;
+}
+$("#f").onsubmit=e=>{e.preventDefault();run();}; $("#repair").onchange=run;
+$("#cmpbtn").onclick=()=>{ const q=$("#q").value.trim(); busy++; $("#steps").innerHTML=""; $("#answer").innerHTML=""; lit(-1);
+  $("#cmp").hidden=false; $("#cmp").innerHTML=MODELS.map(([k])=>{ const r=A.runAgent(E,k,q,3,32,$("#repair").checked), s0=r.steps[0];
+    const first=s0.kind==="tool"?`<span class="tl">called ${esc(s0.tool)}(${esc(JSON.stringify(s0.arg))})</span> → ${esc(s0.result)}`:s0.kind==="final"?`<span class="ok">answered directly</span>`:`<span class="bad">malformed call</span>`;
+    return `<div><h3>${k}</h3><div>${first}</div><div class="lbl">final answer</div><code>${esc(r.answer||"(none)")}</code></div>`; }).join(""); };
+// ---- measured results
+if(EV){
+  const names=Object.keys(EV.models), col={base:"var(--muted)",aligned:"var(--cyan)",tools:"var(--mint)","tools + argument check":"var(--amber)"};
+  const MET=[["well_formed_call","well-formed call"],["right_tool","right tool"],["right_argument","right argument"],["task_success","task done"]];
+  $("#evsub").textContent=`${EV.n_cases} questions the tools model never saw in training (new wordings, held-out cities and numbers), run through the same agent loop for every checkpoint. Greedy decoding, so the numbers are exact.`;
+  $("#bars").innerHTML=MET.map(([k,l])=>`<div class="lbl">${l}</div>`+names.map(n=>`<div class="r"><span>${n}</span><i style="width:${Math.max(1,100*EV.models[n][k])}%;background:${col[n]||"var(--amber)"}"></i><b>${pct(EV.models[n][k])}</b></div>`).join("")).join("");
+  $("#heat").innerHTML=`<tr><th></th>${names.map(n=>`<th>${n}</th>`).join("")}</tr>`+EV.categories.map(c=>`<tr><th style="text-align:right">${esc(c)}</th>${names.map(n=>{const v=EV.models[n].by_category[c];return `<td style="background:${v>0?`rgba(111,227,180,${(0.15+0.85*v).toFixed(2)})`:"rgba(255,111,97,.35)"}">${pct(v)}</td>`;}).join("")}</tr>`).join("");
+  if(EV.note) $("#evnote").innerHTML=EV.note;
+  $("#data").innerHTML=(EV.data||[]).map(d=>`<div class="ex"><span class="m">${esc(d.prompt)}</span> <span class="c">${esc(d.completion)}&lt;|end|&gt;</span> <span class="m">· ${esc(d.kind)}</span></div>`).join("");
+}
+if(!E){ $("#steps").innerHTML='<p class="bad">The model file did not load.</p>'; } else if(!window.MODEL.models.tools){ $("#steps").innerHTML='<p class="sub">This build has no tools checkpoint yet: run <code>python -m transparent_transformer.tool_use train</code> and <code>python tools/export_web.py</code>.</p>'; } else run();
+</script>
+</body></html>

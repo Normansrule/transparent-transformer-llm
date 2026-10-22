@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 540" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif">
+<defs><linearGradient id="pg" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#2A5A8A"/><stop offset="1" stop-color="#143556"/></linearGradient><filter id="gl"><feGaussianBlur stdDeviation="3"/></filter></defs>
+<rect width="1200" height="540" rx="18" fill="#0F2A47"/>
+<text x="40" y="52" fill="#DCE9F5" font-size="27" font-weight="700">One equation, seven angles</text>
+<text x="40" y="80" fill="#7FA3C7" font-size="15">Softmax was found independently by physicists, statisticians, economists and neuroscientists. Every idea in the model gets this treatment.</text>
+<rect x="40" y="208" width="300" height="84" rx="12" fill="#0B1E33" stroke="#DCE9F5" stroke-opacity=".5"/>
+<text x="58" y="240" fill="#DCE9F5" font-size="15" font-weight="700">softmax with temperature</text>
+<text x="58" y="272" fill="#FFB238" font-size="16.5" font-family="IBM Plex Mono, monospace">p = e^(z/T) / Σ e^(z/T)</text>
+<line x1="340" y1="250" x2="436" y2="250" stroke="#FFFFFF" stroke-width="5" opacity=".9"/>
+<line x1="340" y1="250" x2="436" y2="250" stroke="#FFFFFF" stroke-width="12" opacity=".25" filter="url(#gl)"/>
+<line x1="500" y1="250" x2="700" y2="120" stroke="#FF6F61" stroke-width="3" opacity=".9"/>
+<line x1="500" y1="250" x2="700" y2="120" stroke="#FF6F61" stroke-width="9" opacity=".22" filter="url(#gl)"/>
+<circle cx="700" cy="120" r="5" fill="#FF6F61"/>
+<text x="716" y="117" fill="#FF6F61" font-size="15" font-weight="700">physics</text>
+<text x="716" y="136" fill="#DCE9F5" font-size="14">Boltzmann distribution:  p ∝ e^(−E/kT)</text>
+<line x1="500" y1="250" x2="700" y2="178" stroke="#6FE3B4" stroke-width="3" opacity=".9"/>
+<line x1="500" y1="250" x2="700" y2="178" stroke="#6FE3B4" stroke-width="9" opacity=".22" filter="url(#gl)"/>
+<circle cx="700" cy="178" r="5" fill="#6FE3B4"/>
+<text x="716" y="175" fill="#6FE3B4" font-size="15" font-weight="700">probability</text>
+<text x="716" y="194" fill="#DCE9F5" font-size="14">maximum entropy, given the average score</text>
+<line x1="500" y1="250" x2="700" y2="237" stroke="#F4D35E" stroke-width="3" opacity=".9"/>
+<line x1="500" y1="250" x2="700" y2="237" stroke="#F4D35E" stroke-width="9" opacity=".22" filter="url(#gl)"/>
+<circle cx="700" cy="237" r="5" fill="#F4D35E"/>
+<text x="716" y="234" fill="#F4D35E" font-size="15" font-weight="700">economics</text>
+<text x="716" y="253" fill="#DCE9F5" font-size="14">Luce&#x27;s choice axiom; the multinomial logit</text>
+<line x1="500" y1="250" x2="700" y2="295" stroke="#5CC8FF" stroke-width="3" opacity=".9"/>
+<line x1="500" y1="250" x2="700" y2="295" stroke="#5CC8FF" stroke-width="9" opacity=".22" filter="url(#gl)"/>
+<circle cx="700" cy="295" r="5" fill="#5CC8FF"/>
+<text x="716" y="292" fill="#5CC8FF" font-size="15" font-weight="700">geometry</text>
+<text x="716" y="311" fill="#DCE9F5" font-size="14">gradient of log-sum-exp: a soft argmax</text>
+<line x1="500" y1="250" x2="700" y2="353" stroke="#FFB238" stroke-width="3" opacity=".9"/>
+<line x1="500" y1="250" x2="700" y2="353" stroke="#FFB238" stroke-width="9" opacity=".22" filter="url(#gl)"/>
+<circle cx="700" cy="353" r="5" fill="#FFB238"/>
+<text x="716" y="350" fill="#FFB238" font-size="15" font-weight="700">information</text>
+<text x="716" y="369" fill="#DCE9F5" font-size="14">temperature dials entropy: 1.9 → 9.5 choices</text>
+<line x1="500" y1="250" x2="700" y2="412" stroke="#FF9AC1" stroke-width="3" opacity=".9"/>
+<line x1="500" y1="250" x2="700" y2="412" stroke="#FF9AC1" stroke-width="9" opacity=".22" filter="url(#gl)"/>
+<circle cx="700" cy="412" r="5" fill="#FF9AC1"/>
+<text x="716" y="409" fill="#FF9AC1" font-size="15" font-weight="700">brain</text>
+<text x="716" y="428" fill="#DCE9F5" font-size="14">divisive normalisation in neurons</text>
+<line x1="500" y1="250" x2="700" y2="470" stroke="#FF8A65" stroke-width="3" opacity=".9"/>
+<line x1="500" y1="250" x2="700" y2="470" stroke="#FF8A65" stroke-width="9" opacity=".22" filter="url(#gl)"/>
+<circle cx="700" cy="470" r="5" fill="#FF8A65"/>
+<text x="716" y="467" fill="#FF8A65" font-size="15" font-weight="700">the critics</text>
+<text x="716" y="486" fill="#DCE9F5" font-size="14">a probability of text, not of truth</text>
+<polygon points="470,172 536,300 404,300" fill="url(#pg)" stroke="#DCE9F5" stroke-width="2" opacity=".95"/>
+<text x="470" y="330" fill="#7FA3C7" font-size="13" text-anchor="middle">12 ideas × 16 lenses: angles/</text>
+<text x="40" y="516" fill="#7FA3C7" font-size="13">Measured on this model: softmax obeys the thermodynamic identity S = (U − F)/T to 3 × 10⁻¹⁴; effective choices 2^H grow from 1.9 to 9.5 as T goes from 1 to 2.</text>
+</svg>

@@ -1,17 +1,15 @@
 <!-- NAV -->
 <img src="../../assets/pipeline_10.svg" width="100%" alt="Map of the ten stages. You are at stage 10: output. A carriage carries the data in from the previous stage.">
 
-<p align="center"><a href="../09_sampling/">&larr; sampling</a> &nbsp;&nbsp;&middot;&nbsp;&nbsp; stage 10 of 11 &nbsp;&nbsp;&middot;&nbsp;&nbsp; <a href="../11_harness/"><b>next: harness &rarr;</b></a></p>
+<p align="center"><a href="../09_sampling/">&larr; sampling</a> &nbsp;&nbsp;&middot;&nbsp;&nbsp; stage 10 of 12 &nbsp;&nbsp;&middot;&nbsp;&nbsp; <a href="../11_harness/"><b>next: harness &rarr;</b></a></p>
 <!-- /NAV -->
 
 <!-- DO -->
 <p align="center">
 <a href="https://Normansrule.github.io/transparent-transformer-llm/#10"><img src="https://img.shields.io/badge/🧪%20try%20it%20live-in%20your%20browser-FFB238?style=for-the-badge" alt="🧪 try it live: in your browser"></a>
-<a href="../../notebooks/10_output.ipynb"><img src="https://img.shields.io/badge/📓%20see%20the%20code%20run-notebook-5CC8FF?style=for-the-badge" alt="📓 see the code run: notebook"></a>
-<a href="https://colab.research.google.com/github/Normansrule/transparent-transformer-llm/blob/main/notebooks/10_output.ipynb"><img src="https://img.shields.io/badge/▶%20run%20it%20yourself-Colab-C9A7FF?style=for-the-badge" alt="▶ run it yourself: Colab"></a>
 <a href="../../classroom/exercises/ex10.py"><img src="https://img.shields.io/badge/✍️%20build%20it-exercise%2010-6FE3B4?style=for-the-badge" alt="✍️ build it: exercise 10"></a>
-<a href="https://github.com/Normansrule/transparent-transformer-llm/issues/new?template=ask-the-model.yml"><img src="https://img.shields.io/badge/💬%20ask-the%20model-FF6F61?style=for-the-badge" alt="💬 ask: the model"></a>
-<a href="https://Normansrule.github.io/transparent-transformer-llm/flashcards.html#the-ten-stages"><img src="https://img.shields.io/badge/📇%20flashcards-the%20ten%20stages-9AD0FF?style=for-the-badge" alt="📇 flashcards: the ten stages"></a>
+<a href="../../notebooks/10_output.ipynb"><img src="https://img.shields.io/badge/📓%20the%20code,%20run-notebook-5CC8FF?style=for-the-badge" alt="📓 the code, run: notebook"></a>
+<br><sub>go deeper: <a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/math/03-softmax-and-cross-entropy.md">📐 the math</a> &middot; <a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/angles/11-sampling.md">🔭 other angles</a> &middot; <a href="https://Normansrule.github.io/transparent-transformer-llm/flashcards.html#the-ten-stages">📇 flashcards</a> &middot; <a href="https://colab.research.google.com/github/Normansrule/transparent-transformer-llm/blob/main/notebooks/10_output.ipynb">▶ Colab</a></sub>
 </p>
 <!-- /DO -->
 
@@ -25,6 +23,18 @@
 # Stage 10 &middot; Output
 
 > **The question:** how does one token at a time turn into an answer, and how does it know when to stop?
+
+<!-- TLDR -->
+> [!TIP]
+> **In 30 seconds**
+>
+> | goes in | comes out |
+> |---|---|
+> | one chosen token at a time | the finished answer |
+>
+> **The idea:** append the token, run the whole model again, and stop at the end token or the length limit.  
+> **Think of it like** writing a sentence one word at a time, re-reading it before every word.
+<!-- /TLDR -->
 
 <img src="../../assets/stage_10.svg" width="100%" alt="Animation: the answer appears one token chip at a time, each with its id underneath, and is then decoded into the final sentence">
 

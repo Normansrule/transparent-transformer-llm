@@ -3,12 +3,14 @@ Draws the animated diagrams for the Understand pages (understand/), the flashcar
 Run:  python tools/make_frames.py        (no model needed: these are concept diagrams)
 Same design system and SMIL animation approach as tools/make_visuals.py.
 """
+import json
 import math
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from xml.sax.saxutils import escape  # noqa: E402
+ROOT = Path(__file__).resolve().parent.parent
 from make_visuals import (AMBER, ASSETS, BG, CORAL, CYAN, GRID, INK, MINT, MONO, MUTED,  # noqa: E402
                           PANEL, SANS, W, appear, arrow, frame, text)
 
@@ -248,7 +250,8 @@ def flashcards_banner():
     b.append(f'<g transform="translate({cx} 0)"><g><g transform="translate({-cx} 0)">{back}</g>{anim("0 1;0 1;0 1;1 1;1 1;0 1", "0;0.35;0.45;0.55;0.9;1")}</g></g>')
     for i, (lab, col) in enumerate([("✗ again", CORAL), ("✓ knew it", MINT)]):
         b.append(box(cx - 170 + i * 180, 280, 160, 40, col, "none", 10, 0) + text(cx - 90 + i * 180, 306, lab, 15, "#0B1E33", SANS, "middle", "700"))
-    b.append(text(40, 70, "159 cards, 13 decks: on the website, readable on GitHub, or in Anki", 13, MUTED, SANS))
+    cards = json.loads((ROOT / "flashcards" / "cards.json").read_text())
+    b.append(text(40, 70, f"{len(cards)} cards, {len({c['deck'] for c in cards})} decks: on the website, readable on GitHub, or in Anki", 13, MUTED, SANS))
     return frame(350, "".join(b), "flashcards  /  every idea in the course, one card at a time")
 
 
@@ -597,3 +600,123 @@ if __name__ == "__main__":
     if _e:
         (ASSETS / "efficiency.svg").write_text(_e)
         print("wrote assets/efficiency.svg")
+
+
+# ---------------------------------------------------------------- the math track
+def math_descent():
+    """Three optimizers on the same valley (kappa = 20), computed here: paths on the left, loss on the right."""
+    k, th = 20.0, 0.5
+    c, s = math.cos(th), math.sin(th)
+    f = lambda w: 0.5 * ((c * w[0] + s * w[1]) ** 2 + k * (-s * w[0] + c * w[1]) ** 2)     # noqa: E731
+
+    def g(w):
+        u, v = c * w[0] + s * w[1], -s * w[0] + c * w[1]
+        return (c * u - s * k * v, s * u + c * k * v)
+
+    def run(kind, n=80):
+        w, v, m, q, path = [-2.6, 1.4], [0, 0], [0, 0], [0, 0], []
+        eta_hb, mu = 4 / (1 + math.sqrt(k)) ** 2, ((math.sqrt(k) - 1) / (math.sqrt(k) + 1)) ** 2
+        for t in range(1, n + 2):
+            path.append((w[0], w[1], f(w)))
+            gr = g(w)
+            for i in range(2):
+                if kind == "gd":
+                    w[i] -= 0.095 * gr[i]
+                elif kind == "hb":
+                    v[i] = mu * v[i] - eta_hb * gr[i]; w[i] += v[i]
+                else:
+                    m[i] = 0.9 * m[i] + 0.1 * gr[i]; q[i] = 0.999 * q[i] + 0.001 * gr[i] ** 2
+                    w[i] -= 0.08 * (m[i] / (1 - 0.9 ** t)) / (math.sqrt(q[i] / (1 - 0.999 ** t)) + 1e-8)
+        return path
+    runs = [("plain gradient descent, η = 0.095", run("gd"), CORAL), ("momentum, tuned (η = 0.134, μ = 0.403)", run("hb"), MINT), ("Adam, η = 0.08", run("adam"), VIOLET)]
+    b, X0, Y0, PW, PH = [], 40, 80, 420, 300
+    bx = (-3.0, 3.0, -2.2, 2.2)
+    P = lambda x, y: (X0 + (x - bx[0]) / (bx[1] - bx[0]) * PW, Y0 + (1 - (y - bx[2]) / (bx[3] - bx[2])) * PH)   # noqa: E731
+    b.append(box(X0, Y0, PW, PH, "#0B1E33", GRID, 10, 1))
+    b.append(f'<defs><clipPath id="mdL"><rect x="{X0}" y="{Y0}" width="{PW}" height="{PH}" rx="10"/></clipPath>'
+             f'<clipPath id="mdR"><rect x="520" y="{Y0}" width="400" height="{PH}" rx="10"/></clipPath></defs><g clip-path="url(#mdL)">')
+    for lev in (0.05, 0.3, 1, 3, 8, 20, 45):                       # contour ellipses of the valley
+        a, bb = math.sqrt(2 * lev), math.sqrt(2 * lev / k)
+        pts = []
+        for j in range(73):
+            t = 2 * math.pi * j / 72
+            u, v = a * math.cos(t), bb * math.sin(t)
+            x, y = c * u - s * v, s * u + c * v
+            if bx[0] <= x <= bx[1] and bx[2] <= y <= bx[3]:
+                pts.append("%.1f,%.1f" % P(x, y))
+        if len(pts) > 2:
+            b.append(f'<polyline points="{" ".join(pts)}" fill="none" stroke="{GRID}" stroke-width="1.2"/>')
+    for i, (_, path, col) in enumerate(runs):
+        pts = " ".join("%.1f,%.1f" % P(x, y) for x, y, _ in path)
+        b.append(f'<polyline points="{pts}" fill="none" stroke="{col}" stroke-width="2.2" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100">'
+                 f'<animate attributeName="stroke-dashoffset" values="100;0;0" keyTimes="0;0.6;1" dur="9s" begin="{i * 0.3}s" repeatCount="indefinite"/></polyline>')
+    b.append("</g>")
+    sx, sy = P(-2.6, 1.4)
+    b.append(f'<circle cx="{sx:.1f}" cy="{sy:.1f}" r="5" fill="{INK}"/>' + text(sx + 8, sy - 6, "start", 11, INK, SANS))
+    mx, my = P(0, 0)
+    b.append(f'<circle cx="{mx:.1f}" cy="{my:.1f}" r="4" fill="none" stroke="{INK}" stroke-width="2"/>')
+    # loss curves, log scale
+    LX, LW, lo, hi = 520, 400, -12, 2
+    b.append(box(LX, Y0, LW, PH, "#0B1E33", GRID, 10, 1))
+    for e in range(lo, hi + 1, 2):
+        y = Y0 + PH - (e - lo) / (hi - lo) * PH
+        b.append(f'<line x1="{LX}" y1="{y:.1f}" x2="{LX + LW}" y2="{y:.1f}" stroke="{GRID}"/>' + text(LX - 6, y + 4, f"1e{e}", 10, MUTED, MONO, "end"))
+    for i, (lab, path, col) in enumerate(runs):
+        pts = " ".join("%.1f,%.1f" % (LX + j / 80 * LW, Y0 + PH - (max(lo, min(hi, math.log10(max(1e-30, L)))) - lo) / (hi - lo) * PH) for j, (_, _, L) in enumerate(path))
+        b.append(f'<g clip-path="url(#mdR)"><polyline points="{pts}" fill="none" stroke="{col}" stroke-width="2.4"/></g>')
+        b.append(f'<rect x="{LX + 14}" y="{Y0 + PH + 18 + i * 18}" width="14" height="4" fill="{col}"/>' + text(LX + 34, Y0 + PH + 24 + i * 18, f"{lab}: loss {path[80][2]:.0e} at step 80", 11.5, INK, SANS))
+    b.append(text(LX, Y0 - 10, "loss (log scale) over 80 steps", 12, MUTED, SANS) + text(X0, Y0 - 10, "the paths, on a valley with condition number κ = 20", 12, MUTED, SANS))
+    b.append(text(40, 486, "Tuned momentum swings wide at first (its η is above plain gradient descent's limit 2/κ = 0.1), then wins by a mile. Plain gradient descent", 12.5, INK, SANS))
+    b.append(text(40, 504, "zig-zags; Adam, built for noisy, high-dimensional problems, is slowest on this clean bowl. Every number comes from chapter 2's update rules.", 12.5, INK, SANS))
+    return frame(524, "".join(b), "math track  /  three optimizers, one valley, computed")
+
+
+def math_perceptron():
+    """The OR perceptron's decision boundary after each of its 5 mistakes (chapter 1, section 1.4)."""
+    X, Y = [(0, 0), (0, 1), (1, 0), (1, 1)], [0, 1, 1, 1]
+    w, bias, states = [0.0, 0.0], 0.0, []
+    for _ in range(10):
+        errs = 0
+        for (x1, x2), y in zip(X, Y):
+            z = w[0] * x1 + w[1] * x2 + bias
+            e = y - (1 if z >= 0 else 0)
+            if e:
+                w, bias = [w[0] + e * x1, w[1] + e * x2], bias + e
+                states.append((tuple(w), bias, (x1, x2), e)); errs += 1
+        if not errs:
+            break
+    b, X0, Y0, S = [], 60, 80, 300
+    P = lambda x, y: (X0 + (x + 0.5) / 2 * S, Y0 + (1 - (y + 0.5) / 2) * S)            # noqa: E731
+    b.append(box(X0, Y0, S, S, "#0B1E33", GRID, 10, 1))
+    b.append(f'<defs><clipPath id="mpC"><rect x="{X0}" y="{Y0}" width="{S}" height="{S}" rx="10"/></clipPath></defs>')
+    ox, oy = P(0, 0)
+    b.append(f'<line x1="{X0}" y1="{oy:.1f}" x2="{X0 + S}" y2="{oy:.1f}" stroke="{MUTED}"/><line x1="{ox:.1f}" y1="{Y0}" x2="{ox:.1f}" y2="{Y0 + S}" stroke="{MUTED}"/>')
+    n = len(states)
+    for i, ((w1, w2), bb, (x1, x2), e) in enumerate(states):
+        t0, t1 = 0.06 + 0.16 * i, 0.06 + 0.16 * (i + 1)
+        last = i == n - 1
+        pts = []
+        for xx in (-0.5, 1.5):
+            if abs(w2) > 1e-9:
+                pts.append((xx, -(w1 * xx + bb) / w2))
+        if abs(w2) < 1e-9 and abs(w1) > 1e-9:
+            pts = [(-bb / w1, -0.5), (-bb / w1, 1.5)]
+        seg = ""
+        if len(pts) == 2:
+            (ax, ay), (cx, cy) = P(*pts[0]), P(*pts[1])
+            seg = f'<g clip-path="url(#mpC)"><line x1="{ax:.1f}" y1="{ay:.1f}" x2="{cx:.1f}" y2="{cy:.1f}" stroke="{AMBER if last else MUTED}" stroke-width="{3 if last else 1.6}" stroke-dasharray="{"" if last else "5 4"}"/></g>'
+        lab = text(X0 + S + 30, Y0 + 30 + i * 46, f"mistake {i + 1}: x = ({x1}, {x2}), e = {e:+d}", 13, AMBER if last else INK, MONO, weight="600") + \
+            text(X0 + S + 30, Y0 + 48 + i * 46, f"w = ({w1:g}, {w2:g}), b = {bb:g}" + ("   (all correct now)" if last else "   (no line yet: w = 0)" if (w1, w2) == (0, 0) else ""), 12.5, MUTED, MONO)
+        b.append(f'<g opacity="0">{appear(t0, 0.97, 10)}{seg}{lab}</g>')
+    for (x1, x2), y in zip(X, Y):
+        px, py = P(x1, x2)
+        b.append(f'<circle cx="{px:.1f}" cy="{py:.1f}" r="9" fill="{MINT if y else CORAL}" stroke="#0B1E33" stroke-width="1.5"/>')
+    b.append(text(X0, Y0 - 10, "OR gate: green = 1, red = 0. Line = decision boundary w₁x₁ + w₂x₂ + b = 0", 12, MUTED, SANS))
+    b.append(text(40, Y0 + S + 34, f"{n} mistakes, then every example is classified correctly. The convergence theorem guarantees at most (R/γ)² = 27.", 12.5, INK, SANS))
+    return frame(Y0 + S + 52, "".join(b), "math track  /  the perceptron learning OR, one mistake at a time")
+
+
+if __name__ == "__main__":
+    (ASSETS / "math_descent.svg").write_text(math_descent())
+    (ASSETS / "math_perceptron.svg").write_text(math_perceptron())
+    print("wrote assets/math_descent.svg and assets/math_perceptron.svg")

@@ -1,0 +1,27 @@
+[
+ {
+  "name": "plain JavaScript",
+  "one": 13.088040000000092,
+  "five_per_token": 12.599857599999996
+ },
+ {
+  "name": "WebAssembly SIMD, floats (v32)",
+  "one": 2.779403999999886,
+  "five_per_token": 2.2013741999999183
+ },
+ {
+  "name": "integer dot products, sums in memory",
+  "one": 2.9648230000002513,
+  "five_per_token": 1.6819294000000808
+ },
+ {
+  "name": "integer dot products, sums in registers (v34)",
+  "one": 1.9947819999997591,
+  "five_per_token": 1.4276937999999064
+ },
+ {
+  "name": "attention and gates in WebAssembly too (v35)",
+  "one": 1.1990390000009938,
+  "five_per_token": 0.7920298000000912
+ }
+]

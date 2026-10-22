@@ -1,0 +1,50 @@
+{
+ "runs": [
+  {
+   "name": "RNN (2 layers, width 120)",
+   "seed": 1,
+   "params": 150120,
+   "flags": {
+    "kind": "rnn",
+    "d_model": 120,
+    "n_layers": 2
+   },
+   "best_val": 3.531902290555039,
+   "best_step": 2900,
+   "seconds": 83.5,
+   "state_bytes": 480,
+   "sample": " very good-hold.\n\"I am not to be a very good mind, and I am sure you will believe me. I have been a great deal"
+  },
+  {
+   "name": "LSTM (1 layer, width 96)",
+   "seed": 1,
+   "params": 147936,
+   "flags": {
+    "kind": "lstm",
+    "d_model": 96,
+    "n_layers": 1
+   },
+   "best_val": 3.4674574754896734,
+   "best_step": 2900,
+   "seconds": 111.3,
+   "state_bytes": 384,
+   "sample": " very good-poory, and the people of the people of the swords, and the people of the swords,"
+  },
+  {
+   "name": "gated linear recurrence (2 blocks, width 64)",
+   "seed": 1,
+   "params": 153408,
+   "flags": {
+    "kind": "ssm",
+    "d_model": 64,
+    "n_layers": 2,
+    "d_ff": 185
+   },
+   "best_val": 3.249607239924387,
+   "best_step": 2900,
+   "seconds": 132.0,
+   "state_bytes": 256,
+   "sample": " sort of people, and the priest of the country, and the priest of the body of the best, and the best, and"
+  }
+ ]
+}

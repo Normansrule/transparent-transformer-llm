@@ -35,6 +35,8 @@ The CSC 411/511 project puts a real GPT-2 (124 million parameters) behind the sa
 | fine-tune on one, then the other | which one makes the model call tools? | stage 8 and 11: *format* comes from alignment data, not from more text |
 | targets **correct by construction** | the script builds each repository first, so it knows the right tool call | [`data/make_corpus.py`](../data/make_corpus.py) writes the facts first, then the questions about them |
 
+[Stage 12](../stages/12_tool_use/) runs the whole project at this model's scale: a server with the same `/api/generate`, an agent loop, training pairs made by the agent's own prompt builder, a masked fine-tune, and base vs aligned vs tools measured on the same questions (well-formed tool calls 0% → 97%).
+
 Two numbers worth connecting:
 
 - **Context window.** GPT-2 sees 1,024 tokens; the project's lean prompt uses about half before you ask anything. This model sees 64. Both harnesses spend most of their effort deciding what fits.

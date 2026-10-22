@@ -12,10 +12,27 @@ import json
 ROOT = Path(__file__).resolve().parent.parent
 USER, REPO = "Normansrule", "transparent-transformer-llm"
 QUIZ = json.loads((ROOT / "classroom" / "quiz.json").read_text())
+SUMMARY = json.loads((ROOT / "stages" / "summaries.json").read_text())        # the 30-second card on every page
+(ROOT / "docs" / "summaries.js").write_text("window.SUMMARY = " + json.dumps(SUMMARY, ensure_ascii=False) + ";\n")   # and in the classroom
+
+
+def MATH_OF(n):
+    return {1: "03-softmax-and-cross-entropy", 2: "03-softmax-and-cross-entropy", 3: "04-backprop-through-the-transformer", 4: "04-backprop-through-the-transformer",
+            5: "04-backprop-through-the-transformer", 6: "02-gradient-descent", 7: "04-backprop-through-the-transformer", 8: "05-alignment-math",
+            9: "03-softmax-and-cross-entropy", 10: "03-softmax-and-cross-entropy", 11: "02-gradient-descent", 12: "05-alignment-math"}.get(n, "01-perceptron")
+
+
+def ANGLES_OF(n):
+    return {1: "01-tokens", 2: "01-tokens", 3: "02-embeddings", 4: "07-residual-stream", 5: "05-attention", 6: "03-next-token-prediction",
+            7: "09-backpropagation", 8: "10-alignment", 9: "04-softmax-and-temperature", 10: "11-sampling", 11: "11-sampling", 12: "10-alignment"}.get(n, "06-mlp")
+
+
+def THREE_D_OF(n):
+    return {3: "cloud", 4: "sphere", 6: "landscape", 7: "descent", 9: "simplex"}.get(n)
 
 
 def DECK_OF(n):
-    return "training" if n in (6, 7, 8) else "harness" if n == 11 else "the ten stages"
+    return "training" if n in (6, 7, 8) else "harness" if n == 11 else "tool use" if n == 12 else "the ten stages"
 
 
 def badge(label, msg, colour, url):
@@ -42,14 +59,22 @@ for i, d in enumerate(dirs):
            (f'alt="Map of the ten stages. You are at stage {i+1}: {pretty(d)}. A carriage carries the data in from the previous stage.">\n\n' if i < 10 else 'alt="The whole journey">\n\n') +
            f'<p align="center">{back} &nbsp;&nbsp;&middot;&nbsp;&nbsp; stage {i+1} of {len(dirs)} &nbsp;&nbsp;&middot;&nbsp;&nbsp; {fwd}</p>\n<!-- /NAV -->')
     n = i + 1
+    site = f"https://{USER}.github.io/{REPO}"
+    deeper = [f'<a href="https://github.com/{USER}/{REPO}/blob/main/math/{MATH_OF(n)}.md">📐 the math</a>',
+              f'<a href="https://github.com/{USER}/{REPO}/blob/main/angles/{ANGLES_OF(n)}.md">🔭 other angles</a>']
+    if THREE_D_OF(n):
+        deeper.append(f'<a href="{site}/3d.html#{THREE_D_OF(n)}">🧊 in 3D</a>')
+    if n in (6, 7):
+        deeper.append(f'<a href="{site}/train.html">🏋️ train your own</a>')
+    deeper += [f'<a href="{site}/flashcards.html#{DECK_OF(n).replace(" ", "-")}">📇 flashcards</a>']
+    if n != 11:
+        deeper.append(f'<a href="https://colab.research.google.com/github/{USER}/{REPO}/blob/main/notebooks/{d.name}.ipynb">▶ Colab</a>')
     do = ("<!-- DO -->\n<p align=\"center\">\n"
-          + badge("🧪 try it live" if n <= 10 else "🕸 inside the network", "in your browser", "FFB238", f"https://{USER}.github.io/{REPO}/#{n}" if n <= 10 else f"https://{USER}.github.io/{REPO}/network.html") + "\n"
-          + ((badge("📓 see the code run", "notebook", "5CC8FF", f"../../notebooks/{d.name}.ipynb") + "\n"
-              + badge("▶ run it yourself", "Colab", "C9A7FF", f"https://colab.research.google.com/github/{USER}/{REPO}/blob/main/notebooks/{d.name}.ipynb") + "\n") if n <= 10 else "")
-          + (badge("✍️ build it", f"exercise {n:02d}", "6FE3B4", f"../../classroom/exercises/ex{n:02d}.py") + "\n" if n <= 10 else
-             badge("🔌 live harness", "in your browser", "6FE3B4", f"https://{USER}.github.io/{REPO}/harness.html") + "\n")
-          + badge("💬 ask", "the model", "FF6F61", f"https://github.com/{USER}/{REPO}/issues/new?template=ask-the-model.yml") + "\n"
-          + badge("📇 flashcards", DECK_OF(n), "9AD0FF", f"https://{USER}.github.io/{REPO}/flashcards.html#{DECK_OF(n).replace(' ', '-')}") + "\n</p>\n<!-- /DO -->")
+          + badge("🧪 try it live" if n <= 10 else "🔌 live harness" if n == 11 else "🔧 live agent", "in your browser", "FFB238",
+                  f"{site}/#{n}" if n <= 10 else f"{site}/harness.html" if n == 11 else f"{site}/agent.html") + "\n"
+          + (badge("✍️ build it", f"exercise {n:02d}", "6FE3B4", f"../../classroom/exercises/ex{n:02d}.py") + "\n"
+             + badge("📓 the code, run", "notebook", "5CC8FF", f"../../notebooks/{d.name}.ipynb") + "\n" if n <= 10 else "")
+          + "<br><sub>go deeper: " + " &middot; ".join(deeper) + "</sub>\n</p>\n<!-- /DO -->")
     q = QUIZ[d.name]
     predict = (f"<!-- PREDICT -->\n> [!IMPORTANT]\n> **🎯 Predict before you read.** {q['predict']}\n>\n> Hold your answer in your head. You will check it at the bottom of the page.\n<!-- /PREDICT -->")
     if "<!-- PREDICT -->" not in text:
@@ -62,8 +87,18 @@ for i, d in enumerate(dirs):
     turn = (f"**Your turn:** open [`classroom/exercises/ex{n:02d}.py`](../../classroom/exercises/ex{n:02d}.py), press the pencil icon to edit it "
             f"right on GitHub (in your fork), fill in the function and commit; or run `python classroom/check.py` locally. [How the exercises work.](../../START_HERE.md#the-exercises-three-ways)"
             if n <= 10 else
+            "**Your turn:** add a third tool to [`transparent_transformer/tool_use.py`](../../transparent_transformer/tool_use.py) (say `fahrenheit`), "
+            "add training pairs for it in `make_examples()`, retrain and re-run `eval`. Does the new tool cost the old ones anything?"
+            if n == 12 else
             "**Your turn:** change something in [`transparent_transformer/harness.py`](../../transparent_transformer/harness.py): add a word to the blocklist, a second tool, or a stricter output guard, then run it.")
     quiz = (f"<!-- QUIZ -->\n## Check yourself\n\n*Your prediction from the top of the page: was it right? Now this one.*\n\n**{q['question']}** &nbsp; Click an answer.\n\n{opts}\n\n{turn}\n<!-- /QUIZ -->")
+    sm = SUMMARY[d.name]
+    tldr = ("<!-- TLDR -->\n> [!TIP]\n> **In 30 seconds**\n>\n"
+            f"> | goes in | comes out |\n> |---|---|\n> | {sm['in']} | {sm['out']} |\n>\n"
+            f"> **The idea:** {sm['idea']}.  \n> **Think of it like** {sm['like']}.\n<!-- /TLDR -->")
+    if "<!-- TLDR -->" not in text:
+        text = re.sub(r"(^> \*\*The question:\*\*.*$)", lambda m: m.group(1) + "\n\n<!-- TLDR -->\n<!-- /TLDR -->", text, count=1, flags=re.M)
+    text = re.sub(r"<!-- TLDR -->.*?<!-- /TLDR -->", lambda _: tldr, text, flags=re.S)
     if "<!-- DO -->" not in text:
         text = text.replace("<!-- /NAV -->", "<!-- /NAV -->\n\n<!-- DO -->\n<!-- /DO -->", 1)
     if "<!-- QUIZ -->" not in text:

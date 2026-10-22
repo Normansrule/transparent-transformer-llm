@@ -74,3 +74,35 @@ def generate(model, ids: list[int], max_new_tokens: int = 40, stop_id: int | Non
         ids.append(tok)
         new.append(tok)
     return new
+
+
+def sequence_score(model, ids: list[int], new: list[int]) -> float:
+    """log p(new | ids): the sum of the log-probabilities of each new token. Higher is more likely."""
+    from .loss import log_softmax
+    full = (list(ids) + list(new))[-(model.cfg.context_length + 1):]
+    logp = log_softmax(model.forward(np.array([full[:-1]]))[0])
+    k = len(new)
+    return float(sum(logp[len(full) - 1 - k + i, t] for i, t in enumerate(new)))
+
+
+def beam_search(model, ids: list[int], beam_width: int = 4, max_new_tokens: int = 40, stop_id: int | None = None):
+    """Keep the `beam_width` most likely partial answers instead of one (greedy keeps one, the top token each step).
+    This is best-first search with a bounded frontier, the same idea as local beam search in AIMA (chapter 4).
+    Returns a list of (log-probability, new token ids, finished), best first. Scores are not length-normalised,
+    so a finished short answer and a long one compete on total probability."""
+    from .loss import log_softmax
+    beams = [(0.0, [], False)]
+    for _ in range(max_new_tokens):
+        if all(done for *_, done in beams):
+            break
+        grown = [b for b in beams if b[2]]                                # finished beams wait, unchanged
+        for score, new, done in beams:
+            if done:
+                continue
+            window = (list(ids) + new)[-model.cfg.context_length:]
+            logp = log_softmax(model.forward(np.array([window]))[0, -1].astype(np.float64))
+            for tok in np.argsort(-logp)[:beam_width]:                    # each beam proposes its best few tokens
+                tok = int(tok)
+                grown.append((score + float(logp[tok]), new if tok == stop_id else new + [tok], tok == stop_id))
+        beams = sorted(grown, key=lambda b: -b[0])[:beam_width]          # ... and only the best few survive
+    return beams

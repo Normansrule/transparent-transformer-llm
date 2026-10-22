@@ -7,3 +7,8 @@ artifacts/trace.json
 .DS_Store
 data_real/cache/
 artifacts*/pretrain_checkpoint*.npz
+artifacts*/tool_data.jsonl
+data_books/
+data_library/
+artifacts/scaling/library_tokens_*.npz
+artifacts/scaling/*_checkpoint.npz

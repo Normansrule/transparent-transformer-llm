@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Math lab: the equations, live</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0F2A47;--deep:#0B1E33;--grid:#1B3F66;--panel:#143556;--ink:#DCE9F5;--muted:#7FA3C7;--amber:#FFB238;--coral:#FF6F61;--mint:#6FE3B4;--cyan:#5CC8FF;--violet:#C9A7FF;--sans:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.55 var(--sans)}.wrap{max-width:1240px;margin:0 auto;padding:22px 20px 70px}
+h1{font-size:clamp(26px,4vw,40px);margin:0 0 4px;line-height:1.1}h2{font-size:23px;margin:0 0 4px}h3{font-size:15px;margin:12px 0 6px;color:var(--muted);font-weight:600;letter-spacing:.02em}
+.sub{color:var(--muted);margin:0 0 12px;max-width:94ch}a{color:var(--cyan)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 4px}.tabs a{border:1px solid var(--grid);border-radius:999px;padding:6px 14px;text-decoration:none;color:var(--ink);font-size:14px}.tabs a.on{background:var(--amber);border-color:var(--amber);color:#0B1E33;font-weight:700}
+.lab{background:var(--panel);border:1px solid var(--grid);border-radius:16px;padding:18px;margin-top:16px;scroll-margin-top:12px}
+.grid2{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;align-items:start}@media(max-width:980px){.grid2{grid-template-columns:minmax(0,1fr)}}
+canvas{display:block;width:100%;border-radius:12px;background:var(--deep);touch-action:none}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button{font:inherit;font-size:13.5px;color:var(--ink);background:none;border:1px solid var(--muted);border-radius:999px;padding:5px 13px;cursor:pointer}button:hover{border-color:var(--ink)}
+button.go{background:var(--amber);border-color:var(--amber);color:#0B1E33;font-weight:700}button.on{background:var(--cyan);border-color:var(--cyan);color:#0B1E33}
+select,input[type=number]{font:600 13px var(--mono);color:var(--amber);background:var(--bg);border:1.5px solid var(--grid);border-radius:8px;padding:4px 6px}
+input[type=range]{accent-color:var(--amber);vertical-align:middle}
+.sl{display:grid;grid-template-columns:150px 1fr 76px;gap:10px;align-items:center;font-size:13.5px;margin:4px 0}.sl output{font:600 13px var(--mono);color:var(--amber);text-align:right}
+.eq{background:var(--deep);border-radius:12px;padding:12px 14px;margin:8px 0;overflow-x:auto;position:relative}.eq .katex{font-size:1.06em}.eq.small .katex{font-size:.98em}
+.kpis{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.kpi{background:var(--deep);border-radius:10px;padding:7px 12px;min-width:110px}.kpi b{display:block;font:700 19px var(--mono)}.kpi span{font-size:12px;color:var(--muted)}
+.note{font-size:13.5px;color:var(--muted)}.warn{color:var(--coral);font-weight:600}.good{color:var(--mint);font-weight:600}
+table.opt{border-collapse:collapse;width:100%;font-size:13.5px}table.opt td{padding:4px 6px;border-bottom:1px solid var(--grid)}table.opt td.n{font:12.5px var(--mono);text-align:right}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px}
+.bars{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;align-items:end;height:150px;margin:10px 0 4px}.bars div{position:relative;background:var(--deep);border-radius:8px;height:100%;overflow:hidden}
+.bars i{position:absolute;left:0;right:0;bottom:0;border-radius:8px 8px 0 0;transition:height .15s}.bars span{position:absolute;top:4px;left:0;right:0;text-align:center;font:600 12px var(--mono);z-index:1}
+.lbls{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;font:12px var(--mono);color:var(--muted);text-align:center}
+.logits{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}.logits label{font:12px var(--mono);color:var(--muted);text-align:center}.logits input{width:100%}
+@media(max-width:600px){.sl{grid-template-columns:96px minmax(0,1fr) 60px}}
+</style></head><body><div class="wrap">
+<h1>📐 Math lab: the equations, live</h1>
+<p class="sub">Four experiments where every number on screen comes from the equations in the <a href="https://github.com/Normansrule/transparent-transformer-llm/tree/main/math">math track</a>, and each experiment links to its derivation. <a href="app.html">studio</a> &middot; <a href="index.html">classroom</a> &middot; <a href="perceptron.html">the perceptron</a> &middot; <a href="flashcards.html#the-math">📇 flashcards</a> &middot; <a href="angles.html">🔭 many angles</a> &middot; <a href="3d.html">🧊 3D lab</a> &middot; <a href="train.html">🏋️ train your own</a> &middot; <a href="3d.html">🧊 3D lab</a></p>
+<div class="tabs"><a href="#perceptron" data-t="perceptron">1 · Perceptron learning rule</a><a href="#descent" data-t="descent">2 · Gradient descent race</a><a href="#softmax" data-t="softmax">3 · Softmax, cross-entropy, sampling</a><a href="#backprop" data-t="backprop">4 · Backpropagation by hand</a></div>
+
+<!-- ======================================================================= 1. perceptron -->
+<section class="lab" id="perceptron">
+<h2>1 · The perceptron learning rule, one update at a time</h2>
+<p class="sub">Pick a dataset, then step. Each step shows the full calculation for one example. Click the plane to add points. Derivation: <a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/math/01-perceptron.md">chapter 1</a>.</p>
+<div class="grid2">
+ <div>
+  <canvas id="pc" width="640" height="560"></canvas>
+  <div class="row">data: <select id="pset"><option value="or">OR gate</option><option value="and">AND gate</option><option value="nand">NAND gate</option><option value="xor">XOR gate (not separable)</option><option value="sep">random, separable</option><option value="nosep">random, overlapping</option></select>
+   click adds: <select id="pclass"><option value="1">class 1 ●</option><option value="0">class 0 ●</option></select></div>
+  <div class="row"><button class="go" id="pstep">step</button><button id="pepoch">one epoch</button><button id="prun">▶ run to the end</button><button id="preset">reset weights</button></div>
+  <div class="sl"><span>learning rate η</span><input type="range" id="peta" min="-2" max="0.3" step="0.01" value="0"><output id="petaO"></output></div>
+ </div>
+ <div>
+  <div class="kpis" id="pk"></div>
+  <h3>THIS STEP</h3><div class="eq" id="peq"></div>
+  <h3>THE RULE</h3><div class="eq small" id="prule"></div>
+  <p class="note" id="pnote"></p>
+  <h3>MISTAKES PER EPOCH</h3><canvas id="ph" width="560" height="120"></canvas>
+ </div>
+</div></section>
+
+<!-- ======================================================================= 2. descent -->
+<section class="lab" id="descent">
+<h2>2 · Six optimizers, one loss surface</h2>
+<p class="sub">Every optimizer starts from the same point and follows its own update rule. Click the map to choose a new start. Derivations: <a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/math/02-gradient-descent.md">chapter 2</a>.</p>
+<div class="grid2">
+ <div>
+  <canvas id="gc" width="680" height="520"></canvas>
+  <div class="row">surface: <select id="gsurf"><option value="valley">long thin valley (quadratic)</option><option value="rosen">Rosenbrock banana</option><option value="saddle">saddle between two minima</option></select>
+   <button class="go" id="gplay">▶ play</button><button id="gstep">step ×1</button><button id="greset">restart</button></div>
+  <div class="sl" id="kapRow"><span>condition number κ</span><input type="range" id="gkap" min="1" max="60" step="1" value="20"><output id="gkapO"></output></div>
+  <div class="sl"><span>gradient noise (mini-batch)</span><input type="range" id="gnoise" min="0" max="1.5" step="0.05" value="0"><output id="gnoiseO"></output></div>
+ </div>
+ <div>
+  <table class="opt" id="gtab"></table>
+  <p class="note" id="gstab"></p>
+  <h3>INSPECT ONE OPTIMIZER</h3>
+  <div class="row"><select id="gins"></select> <span class="note" id="ginsT"></span></div>
+  <div class="eq small" id="geq"></div>
+ </div>
+</div></section>
+
+<!-- ======================================================================= 3. softmax -->
+<section class="lab" id="softmax">
+<h2>3 · Softmax, cross-entropy and sampling</h2>
+<p class="sub">Five logits for five tokens. The loss and its gradient are computed at temperature 1, as in training. Temperature, top-k and top-p shape only the sampling distribution, exactly as <code>sample_next</code> does. Derivations: <a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/math/03-softmax-and-cross-entropy.md">chapter 3</a>.</p>
+<div class="grid2">
+ <div>
+  <h3>LOGITS z</h3><div class="logits" id="slog"></div>
+  <div class="row">correct token y: <select id="sy"></select></div>
+  <h3>TRAINING: p = softmax(z) &nbsp;and&nbsp; ∂ℓ/∂z = p − e<sub>y</sub></h3>
+  <div class="bars" id="sbp"></div><div class="lbls" id="sl1"></div>
+  <div class="bars" id="sbg" style="height:110px"></div><div class="lbls" id="sl2"></div>
+ </div>
+ <div>
+  <div class="eq" id="seq"></div>
+  <h3>SAMPLING</h3>
+  <div class="sl"><span>temperature τ</span><input type="range" id="stau" min="-2.3" max="1.6" step="0.01" value="0"><output id="stauO"></output></div>
+  <div class="sl"><span>top-k</span><input type="range" id="sk" min="1" max="5" step="1" value="5"><output id="skO"></output></div>
+  <div class="sl"><span>top-p</span><input type="range" id="sp" min="0.05" max="1" step="0.01" value="1"><output id="spO"></output></div>
+  <div class="bars" id="sbs"></div><div class="lbls" id="sl3"></div>
+  <div class="eq small" id="seq2"></div>
+ </div>
+</div></section>
+
+<!-- ======================================================================= 4. backpropagation by hand -->
+<section class="lab" id="backprop">
+<h2>4 · Backpropagation by hand: a network with 6 weights</h2>
+<p class="sub">Two inputs, two hidden units, one output, a sigmoid in each unit: the worked example from GeeksforGeeks' <a href="https://www.geeksforgeeks.org/machine-learning/backpropagation-in-neural-network/">Backpropagation in Neural Network</a>, reproduced in <a href="https://github.com/Normansrule/transparent-transformer-llm/tree/main/stages/07_backpropagation">stage 7</a>. Press the four steps in order, or change any number. Every value comes from the formulas on the right.</p>
+<div class="grid2">
+ <div>
+  <svg id="bpnet" viewBox="0 0 560 300" width="100%" role="img" aria-label="the 2-2-1 network with its current values"></svg>
+  <div class="row"><button class="go" id="bp1">1 · forward</button><button class="go" id="bp2">2 · error</button><button class="go" id="bp3">3 · backward</button><button class="go" id="bp4">4 · update</button></div>
+  <div class="row"><button id="bpstep">one whole step</button><button id="bp10">10 steps</button><button id="bpreset">back to the article's numbers</button></div>
+  <h3>NUMBERS (edit any of them)</h3>
+  <div class="row" id="bpinputs"></div>
+ </div>
+ <div>
+  <div class="eq" id="bpeq"></div>
+  <div class="kpis"><div class="kpi"><b id="bpout">–</b><span>output</span></div><div class="kpi"><b id="bperr">–</b><span>error = target − output</span></div><div class="kpi"><b id="bploss">–</b><span>loss = ½ error²</span></div><div class="kpi"><b id="bpn">0</b><span>updates so far</span></div></div>
+  <canvas id="bpcv" width="560" height="170"></canvas>
+  <p class="note" id="bpnote">Each <b>delta</b> is how much the loss changes when that unit's input sum changes. The output delta comes from the error; each hidden delta is the output delta sent back along its weight, times the sigmoid's slope. That is the chain rule, one layer at a time.</p>
+ </div>
+</div></section>
+</div>
+<script src="vendor/katex/katex.min.js"></script>
+<script>
+const $=s=>document.querySelector(s), K=(el,tex)=>{ try{ katex.render(tex,el,{throwOnError:false,displayMode:true}); }catch(e){ el.textContent=tex; } };
+const f=(x,d=3)=>(Math.abs(x)<5e-13?0:x).toFixed(d), fs=(x,d=3)=>(x>=0?"+":"")+f(x,d);
+const COL={mint:"#6FE3B4",coral:"#FF6F61",amber:"#FFB238",cyan:"#5CC8FF",violet:"#C9A7FF",ink:"#DCE9F5",muted:"#7FA3C7",grid:"#1B3F66",deep:"#0B1E33",pink:"#FF9ED8"};
+function hiDPI(cv){ const r=window.devicePixelRatio||1, w=cv.width, h=cv.height; if(cv.dataset.w) return cv.getContext("2d"); cv.dataset.w=w; cv.dataset.h=h; cv.width=w*r; cv.height=h*r; const c=cv.getContext("2d"); c.scale(r,r); return c; }
+const W=cv=>+cv.dataset.w, H=cv=>+cv.dataset.h;
+document.querySelectorAll(".tabs a").forEach(a=>a.onclick=()=>setTimeout(tabs,0)); function tabs(){ const h=location.hash.slice(1)||"perceptron"; document.querySelectorAll(".tabs a").forEach(a=>a.classList.toggle("on",a.dataset.t===h)); } addEventListener("hashchange",tabs); tabs();
+
+
+// =========================================================================== 4. BACKPROPAGATION BY HAND
+// BP221-BEGIN  (tests/test_backprop_by_hand.py runs this function in Node and compares it with the article)
+function bp221(s) {
+  const sig = a => 1 / (1 + Math.exp(-a)), w = s.w;
+  const a3 = w.w11 * s.x1 + w.w21 * s.x2, a4 = w.w12 * s.x1 + w.w22 * s.x2, y3 = sig(a3), y4 = sig(a4);
+  const a5 = w.w13 * y3 + w.w23 * y4, y5 = sig(a5), err = s.t - y5;
+  const d5 = y5 * (1 - y5) * err, d3 = y3 * (1 - y3) * w.w13 * d5, d4 = y4 * (1 - y4) * w.w23 * d5;
+  const nw = { w13: w.w13 + s.lr * d5 * y3, w23: w.w23 + s.lr * d5 * y4, w11: w.w11 + s.lr * d3 * s.x1,
+               w21: w.w21 + s.lr * d3 * s.x2, w12: w.w12 + s.lr * d4 * s.x1, w22: w.w22 + s.lr * d4 * s.x2 };
+  return { a3, a4, y3, y4, a5, y5, err, loss: 0.5 * err * err, d5, d3, d4, nw };
+}
+// BP221-END
+(function(){
+  const ART={x1:0.35,x2:0.7,t:0.5,lr:1,w:{w11:0.2,w21:0.2,w12:0.3,w22:0.3,w13:0.3,w23:0.9}};
+  let S=JSON.parse(JSON.stringify(ART)), phase=0, n=0, hist=[];
+  const fields=[["x1","x₁"],["x2","x₂"],["t","target"],["lr","learning rate"],["w11","x₁→h₁"],["w21","x₂→h₁"],["w12","x₁→h₂"],["w22","x₂→h₂"],["w13","h₁→out"],["w23","h₂→out"]];
+  const get=k=>k in S.w?S.w[k]:S[k], set=(k,v)=>{ if(k in S.w) S.w[k]=v; else S[k]=v; };
+  $("#bpinputs").innerHTML=fields.map(([k,l])=>`<label style="font-size:13px;color:var(--muted)">${l} <input type="number" step="0.01" id="bpi_${k}" style="width:92px"></label>`).join(" ");
+  fields.forEach(([k])=>$("#bpi_"+k).oninput=e=>{ const v=parseFloat(e.target.value); if(!isNaN(v)){ set(k,v); phase=0; hist=[]; n=0; draw(); } });
+  const syncInputs=()=>fields.forEach(([k])=>{ const el=$("#bpi_"+k); if(document.activeElement!==el) el.value=+get(k).toFixed(5); });
+  let before=null;                                   // the numbers just before the last update, for the update formula
+  function draw(){
+    const r=bp221(phase===4&&before?before:S), show=p=>phase>=p, svg=$("#bpnet"), Sw=phase===4&&before?before.w:S.w;
+    const pos={x1:[60,80],x2:[60,220],h1:[280,80],h2:[280,220],o:[490,150]};
+    const edge=(a,b,k,lbl)=>{ const [x1,y1]=pos[a],[x2,y2]=pos[b], w=S.w[k], f0=a[0]==="x"?0.3:0.5, mx=x1+f0*(x2-x1), my=y1+f0*(y2-y1)+(y2>y1?10:y2<y1?-2:0);
+      const upd=phase>=4; return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${upd?COL.mint:COL.muted}" stroke-width="${1+3*Math.min(1,Math.abs(w))}" opacity=".8"/><text x="${mx}" y="${my-6}" text-anchor="middle" style="font:12px var(--mono);fill:${upd?COL.mint:COL.ink}">${w.toFixed(4)}</text>`; };
+    const node=(k,label,val,delta,col)=>{ const [x,y]=pos[k]; return `<circle cx="${x}" cy="${y}" r="30" fill="${COL.deep}" stroke="${col}" stroke-width="2"/><text x="${x}" y="${y-4}" text-anchor="middle" style="font:600 13px var(--sans);fill:${COL.ink}">${label}</text><text x="${x}" y="${y+13}" text-anchor="middle" style="font:12px var(--mono);fill:${COL.amber}">${val}</text>`+
+      (delta!==null?`<text x="${x}" y="${y+48}" text-anchor="middle" style="font:12px var(--mono);fill:${COL.coral}">δ ${delta}</text>`:""); };
+    let g=edge("x1","h1","w11")+edge("x2","h1","w21")+edge("x1","h2","w12")+edge("x2","h2","w22")+edge("h1","o","w13")+edge("h2","o","w23");
+    g+=node("x1","x₁",S.x1.toFixed(2),null,COL.cyan)+node("x2","x₂",S.x2.toFixed(2),null,COL.cyan);
+    g+=node("h1","h₁",show(1)?r.y3.toFixed(4):"?",show(3)?r.d3.toExponential(2):null,COL.violet)+node("h2","h₂",show(1)?r.y4.toFixed(4):"?",show(3)?r.d4.toExponential(2):null,COL.violet);
+    g+=node("o","out",show(1)?r.y5.toFixed(4):"?",show(3)?r.d5.toFixed(4):null,COL.amber);
+    if(show(2)) g+=`<text x="490" y="84" text-anchor="middle" style="font:12px var(--mono);fill:${COL.muted}">target ${S.t}</text><text x="490" y="102" text-anchor="middle" style="font:12px var(--mono);fill:${COL.coral}">error ${r.err.toFixed(4)}</text>`;
+    svg.innerHTML=g;
+    const tex=[String.raw`\text{press 1 to start: } h_1=\sigma(w_{11}x_1+w_{21}x_2),\ \sigma(a)=\tfrac{1}{1+e^{-a}}`,
+      String.raw`\begin{aligned}h_1&=\sigma(${f(Sw.w11,3)}\cdot${S.x1}+${f(Sw.w21,3)}\cdot${S.x2})=${f(r.y3,4)}\\ h_2&=\sigma(${f(Sw.w12,3)}\cdot${S.x1}+${f(Sw.w22,3)}\cdot${S.x2})=${f(r.y4,4)}\\ \text{out}&=\sigma(${f(Sw.w13,3)}\,h_1+${f(Sw.w23,3)}\,h_2)=${f(r.y5,4)}\end{aligned}`,
+      String.raw`\text{error}=\text{target}-\text{out}=${S.t}-${f(r.y5,4)}=${f(r.err,4)}`,
+      String.raw`\begin{aligned}\delta_{\text{out}}&=\text{out}\,(1-\text{out})\cdot\text{error}=${f(r.d5,5)}\\ \delta_{h_1}&=h_1(1-h_1)\cdot w_{13}\cdot\delta_{\text{out}}=${f(r.d3,5)}\\ \delta_{h_2}&=h_2(1-h_2)\cdot w_{23}\cdot\delta_{\text{out}}=${f(r.d4,5)}\end{aligned}`,
+      String.raw`\begin{aligned}&w\leftarrow w+\eta\cdot\delta\cdot\text{input}\\ w_{13}&=${f(Sw.w13,4)}+${S.lr}\cdot(${f(r.d5,4)})\cdot${f(r.y3,4)}=${f(r.nw.w13,4)}\\ w_{11}&=${f(Sw.w11,4)}+${S.lr}\cdot(${f(r.d3,5)})\cdot${S.x1}=${f(r.nw.w11,5)}\end{aligned}`];
+    K($("#bpeq"),tex[Math.min(phase,4)]);
+    $("#bpout").textContent=show(1)?r.y5.toFixed(4):"–"; $("#bperr").textContent=show(2)?r.err.toFixed(4):"–"; $("#bploss").textContent=show(2)?r.loss.toFixed(5):"–"; $("#bpn").textContent=n;
+    syncInputs(); chart();
+  }
+  function chart(){ const cv=$("#bpcv"), c=hiDPI(cv), w=W(cv), h=H(cv); c.clearRect(0,0,w,h);
+    c.fillStyle=COL.muted; c.font="12px IBM Plex Sans"; c.fillText("|error| after each update",10,16);
+    if(hist.length<2) return; const mx=Math.max(...hist), X=i=>30+i/(hist.length-1)*(w-50), Y=v=>h-20-(v/mx)*(h-45);
+    c.strokeStyle=COL.amber; c.lineWidth=2; c.beginPath(); hist.forEach((v,i)=>i?c.lineTo(X(i),Y(v)):c.moveTo(X(i),Y(v))); c.stroke();
+    c.fillStyle=COL.ink; c.font="12px IBM Plex Mono"; c.fillText(hist[hist.length-1].toFixed(4),X(hist.length-1)-46,Y(hist[hist.length-1])-8); }
+  const update=()=>{ const r=bp221(S); if(!hist.length) hist.push(Math.abs(r.err)); S.w={...r.nw}; n++; hist.push(Math.abs(bp221(S).err)); };
+  $("#bp1").onclick=()=>{ if(phase===4) phase=0; before=null; phase=Math.max(phase,1); draw(); };
+  $("#bp2").onclick=()=>{ phase=Math.max(phase,2); draw(); };
+  $("#bp3").onclick=()=>{ phase=Math.max(phase,3); draw(); };
+  $("#bp4").onclick=()=>{ before=JSON.parse(JSON.stringify(S)); update(); phase=4; draw(); };
+  $("#bpstep").onclick=()=>{ update(); phase=2; draw(); };
+  $("#bp10").onclick=()=>{ for(let i=0;i<10;i++) update(); phase=2; draw(); };
+  $("#bpreset").onclick=()=>{ S=JSON.parse(JSON.stringify(ART)); phase=0; n=0; hist=[]; draw(); };
+  draw();
+})();
+
+// =========================================================================== 1. PERCEPTRON
+const P={pts:[],w:[0,0],b:0,i:0,epoch:1,mist:0,epMist:0,hist:[],done:false,last:null,timer:null,box:[-0.5,1.5,-0.5,1.5]};
+const pc=$("#pc"), pctx=hiDPI(pc), ph=$("#ph"), phx=hiDPI(ph);
+function rnd(seed){ let s=seed>>>0; return ()=>((s=(s*1664525+1013904223)>>>0)/4294967296); }
+function dataset(kind){ const g=[[0,0],[0,1],[1,0],[1,1]];
+  if(kind==="or") return g.map((x,i)=>({x,y:[0,1,1,1][i]})); if(kind==="and") return g.map((x,i)=>({x,y:[0,0,0,1][i]}));
+  if(kind==="nand") return g.map((x,i)=>({x,y:[1,1,1,0][i]})); if(kind==="xor") return g.map((x,i)=>({x,y:[0,1,1,0][i]}));
+  const r=rnd(kind==="sep"?7:11), out=[]; const a=0.9,bb=-0.75,c=-0.15;              // a hidden true line a*x1 + bb*x2 + c = 0
+  while(out.length<16){ const x=[r()*2-1,r()*2-1], m=(a*x[0]+bb*x[1]+c)/Math.hypot(a,bb);
+    if(kind==="sep"){ if(Math.abs(m)>0.18) out.push({x,y:m>0?1:0}); } else out.push({x,y:(m+0.35*(r()-0.5)>0)?1:0}); }
+  return out; }
+function eta(){ return Math.pow(10,+$("#peta").value); }
+function load(kind){ P.pts=dataset(kind); P.box=["or","and","nand","xor"].includes(kind)?[-0.5,1.5,-0.5,1.5]:[-1.2,1.2,-1.2,1.2]; resetW(); }
+function resetW(){ stopRun(); Object.assign(P,{w:[0,0],b:0,i:0,epoch:1,mist:0,epMist:0,hist:[],done:false,last:null}); P.bound=novikoff(); drawP(); explainP(); }
+function step(){ if(P.done||!P.pts.length) return; const e=eta(), p=P.pts[P.i], z=P.w[0]*p.x[0]+P.w[1]*p.x[1]+P.b, yh=z>=0?1:0, err=p.y-yh;
+  const old={w:[...P.w],b:P.b}; P.w=[P.w[0]+e*err*p.x[0],P.w[1]+e*err*p.x[1]]; P.b+=e*err;
+  if(err){ P.mist++; P.epMist++; } P.last={p,z,yh,err,old,e,idx:P.i};
+  P.i++; if(P.i>=P.pts.length){ P.hist.push(P.epMist); if(P.epMist===0||P.epoch>=100){ P.done=true; } P.i=0; P.epoch++; P.epMist=0; }
+  drawP(); explainP(); }
+function stopRun(){ if(P.timer){ clearInterval(P.timer); P.timer=null; $("#prun").textContent="▶ run to the end"; } }
+$("#pstep").onclick=()=>{ stopRun(); step(); };
+$("#pepoch").onclick=()=>{ stopRun(); const n=P.pts.length-P.i; for(let k=0;k<n&&!P.done;k++) step(); };
+$("#prun").onclick=()=>{ if(P.timer) return stopRun(); $("#prun").textContent="⏸ pause"; P.timer=setInterval(()=>{ step(); if(P.done) stopRun(); },90); };
+$("#preset").onclick=resetW; $("#pset").onchange=e=>load(e.target.value);
+$("#peta").oninput=()=>{ $("#petaO").textContent=f(eta(),eta()<0.1?3:2); explainP(); }; $("#petaO").textContent=f(eta(),2);
+function toPx(x){ const [x0,x1,y0,y1]=P.box; return [(x[0]-x0)/(x1-x0)*W(pc),(1-(x[1]-y0)/(y1-y0))*H(pc)]; }
+function fromPx(px,py){ const [x0,x1,y0,y1]=P.box; return [x0+px/W(pc)*(x1-x0), y0+(1-py/H(pc))*(y1-y0)]; }
+pc.onclick=ev=>{ const r=pc.getBoundingClientRect(); const x=fromPx((ev.clientX-r.left)*W(pc)/r.width,(ev.clientY-r.top)*H(pc)/r.height); P.pts.push({x,y:+$("#pclass").value}); resetW(); };
+function novikoff(){ // best margin found by search over unit vectors (w1,w2,b): a valid (pessimistic) bound
+  if(P.pts.length<2) return null; const X=P.pts.map(p=>[p.x[0],p.x[1],1]), Y=P.pts.map(p=>p.y?1:-1), R=Math.max(...X.map(v=>Math.hypot(...v)));
+  const marg=u=>Math.min(...X.map((v,i)=>Y[i]*(u[0]*v[0]+u[1]*v[1]+u[2]*v[2]))); let best=-1,bu=null; const r=rnd(3);
+  for(let k=0;k<6000;k++){ const u=[r()*2-1,r()*2-1,r()*2-1], n=Math.hypot(...u); u.forEach((_,j)=>u[j]/=n); const m=marg(u); if(m>best){best=m;bu=u;} }
+  for(let s=0.3;s>1e-4;s*=0.9) for(let k=0;k<40;k++){ const u=bu.map(v=>v+(r()-0.5)*s), n=Math.hypot(...u); u.forEach((_,j)=>u[j]/=n); const m=marg(u); if(m>best){best=m;bu=u;} }
+  return best>1e-6?{R,gamma:best,bound:(R/best)**2}:null; }
+function drawP(){ const c=pctx, w=W(pc), h=H(pc); c.clearRect(0,0,w,h);
+  const [x0,x1,y0,y1]=P.box;
+  // shade the two half-planes
+  const N=150; for(let i=0;i<N;i++) for(let j=0;j<N;j++){ const x=fromPx((i+.5)*w/N,(j+.5)*h/N), z=P.w[0]*x[0]+P.w[1]*x[1]+P.b; c.fillStyle=(P.w[0]||P.w[1]||P.b)?(z>=0?"rgba(111,227,180,.10)":"rgba(255,111,97,.08)"):"rgba(0,0,0,0)"; c.fillRect(i*w/N,j*h/N,w/N+1,h/N+1); }
+  c.strokeStyle=COL.grid; c.lineWidth=1; for(let g=Math.ceil(x0*2)/2; g<=x1; g+=0.5){ const [px]=toPx([g,0]); c.beginPath(); c.moveTo(px,0); c.lineTo(px,h); c.stroke(); }
+  for(let g=Math.ceil(y0*2)/2; g<=y1; g+=0.5){ const [,py]=toPx([0,g]); c.beginPath(); c.moveTo(0,py); c.lineTo(w,py); c.stroke(); }
+  c.strokeStyle=COL.muted; c.lineWidth=1.5; let [ax,ay]=toPx([0,0]); c.beginPath(); c.moveTo(ax,0); c.lineTo(ax,h); c.moveTo(0,ay); c.lineTo(w,ay); c.stroke();
+  c.font="13px IBM Plex Mono, monospace"; c.fillStyle=COL.muted; c.fillText("x₁",w-22,ay-6); c.fillText("x₂",ax+6,14);
+  // boundary w1 x1 + w2 x2 + b = 0 and the weight vector
+  if(Math.hypot(P.w[0],P.w[1])>1e-12){ const [a,bq]=P.w, cc=P.b, pts=[];
+    for(const X of [x0,x1]) if(Math.abs(bq)>1e-12) pts.push([X,-(a*X+cc)/bq]); for(const Y of [y0,y1]) if(Math.abs(a)>1e-12) pts.push([-(bq*Y+cc)/a,Y]);
+    const ins=pts.filter(p=>p[0]>=x0-1e-9&&p[0]<=x1+1e-9&&p[1]>=y0-1e-9&&p[1]<=y1+1e-9);
+    if(ins.length>=2){ const A=toPx(ins[0]), B=toPx(ins[ins.length-1]); c.strokeStyle=COL.amber; c.lineWidth=3; c.beginPath(); c.moveTo(...A); c.lineTo(...B); c.stroke();
+      const n=Math.hypot(a,bq), mid=[-(cc*a)/(n*n),-(cc*bq)/(n*n)], tip=[mid[0]+a/n*0.35*(x1-x0)/2,mid[1]+bq/n*0.35*(x1-x0)/2], M=toPx(mid), T=toPx(tip);
+      c.strokeStyle=COL.amber; c.lineWidth=2; c.beginPath(); c.moveTo(...M); c.lineTo(...T); c.stroke(); const ang=Math.atan2(T[1]-M[1],T[0]-M[0]);
+      c.beginPath(); c.moveTo(...T); c.lineTo(T[0]-10*Math.cos(ang-0.4),T[1]-10*Math.sin(ang-0.4)); c.lineTo(T[0]-10*Math.cos(ang+0.4),T[1]-10*Math.sin(ang+0.4)); c.closePath(); c.fillStyle=COL.amber; c.fill();
+      c.fillText("w",T[0]+6,T[1]-4); } }
+  P.pts.forEach((p,k)=>{ const [px,py]=toPx(p.x), z=P.w[0]*p.x[0]+P.w[1]*p.x[1]+P.b, ok=(z>=0?1:0)===p.y;
+    c.beginPath(); c.arc(px,py,9,0,7); c.fillStyle=p.y?COL.mint:COL.coral; c.fill(); c.lineWidth=ok?1.5:3; c.strokeStyle=ok?COL.deep:COL.ink; c.stroke();
+    if(P.last&&P.last.p===p){ c.beginPath(); c.arc(px,py,15,0,7); c.strokeStyle=COL.amber; c.lineWidth=2.5; c.stroke(); } });
+  // history
+  const hc=phx, hw=W(ph), hh=H(ph); hc.clearRect(0,0,hw,hh); const mx=Math.max(1,...P.hist), n=Math.max(P.hist.length,8);
+  P.hist.forEach((v,k)=>{ const bw=hw/n, bh=(hh-20)*v/mx; hc.fillStyle=v?COL.coral:COL.mint; hc.fillRect(k*bw+2,hh-14-bh,bw-4,Math.max(bh,2)); });
+  hc.fillStyle=COL.muted; hc.font="11px IBM Plex Mono, monospace"; hc.fillText("epoch →",hw-56,hh-2); hc.fillText(`max ${mx}`,4,10); }
+function explainP(){ const L=P.last, e=eta();
+  const bd=P.bound; $("#pk").innerHTML=[[P.done?(P.hist[P.hist.length-1]===0?"converged":"stopped"):"epoch "+P.epoch,"status"],[P.mist,"mistakes so far"],[bd?Math.floor(bd.bound):"none",bd?"Novikoff bound (R/γ)²":"no separating line"],[`(${f(P.w[0],2)}, ${f(P.w[1],2)})`,"w"],[f(P.b,2),"b"]].map(([b,s])=>`<div class="kpi"><b>${b}</b><span>${s}</span></div>`).join("");
+  if(!L){ K($("#peq"),String.raw`\text{press step: the first example is } \mathbf{x}=(${P.pts[0]?P.pts[0].x.map(v=>f(v,2)).join(",\\,"):""}),\ y=${P.pts[0]?P.pts[0].y:""}`); }
+  else { const x=L.p.x, o=L.old;
+    K($("#peq"),String.raw`\begin{aligned}
+z &= w_1x_1+w_2x_2+b = (${f(o.w[0],2)})(${f(x[0],2)}) + (${f(o.w[1],2)})(${f(x[1],2)}) + (${f(o.b,2)}) = ${f(L.z,3)}\\
+\hat y &= \operatorname{step}(${f(L.z,3)}) = ${L.yh},\qquad e = y-\hat y = ${L.p.y}-${L.yh} = ${L.err}\\
+\mathbf{w} &\leftarrow \mathbf{w} + \eta e\,\mathbf{x} = (${f(o.w[0],2)},\,${f(o.w[1],2)}) + ${f(L.e,3)}\cdot(${L.err})\cdot(${f(x[0],2)},\,${f(x[1],2)}) = (${f(P.w[0],3)},\,${f(P.w[1],3)})\\
+b &\leftarrow b + \eta e = ${f(o.b,2)} + ${f(L.e,3)}\cdot(${L.err}) = ${f(P.b,3)}
+\end{aligned}`); }
+  K($("#prule"),String.raw`\hat y=\begin{cases}1 & \mathbf{w}^\top\mathbf{x}+b\ge 0\\ 0 & \text{otherwise}\end{cases}\qquad \mathbf{w}\leftarrow\mathbf{w}+\eta\,(y-\hat y)\,\mathbf{x},\quad b\leftarrow b+\eta\,(y-\hat y)`);
+  $("#pnote").innerHTML=(bd?`Separable: the best margin found is γ ≈ ${f(bd.gamma,3)} with R = ${f(bd.R,3)}, so the theorem guarantees at most <b>${Math.floor(bd.bound)}</b> mistakes in any order. `:`<span class="warn">No straight line separates these points</span>, so the theorem gives no guarantee and the weights never settle (it stops after 100 epochs). `)+
+   `Change η and reset: with zero starting weights the <b>same mistakes</b> happen, because η only rescales w and b (§1.3).`; }
+load("or");
+
+// =========================================================================== 2. GRADIENT DESCENT
+const G={surf:"valley",start:[-2.6,1.4],t:0,playing:false,runs:[],raf:null,ins:5};
+const gc=$("#gc"), gctx=hiDPI(gc);
+const OPTS=[["GD","plain gradient descent",COL.coral],["Momentum","heavy ball, μ = 0.9",COL.amber],["Nesterov","look-ahead, μ = 0.9",COL.pink],["Adagrad","sum of squares",COL.violet],["RMSprop","ρ = 0.9",COL.cyan],["Adam","β = 0.9, 0.999",COL.mint]];
+const LR={valley:{GD:0.09,Momentum:0.012,Nesterov:0.012,Adagrad:0.6,RMSprop:0.04,Adam:0.08},rosen:{GD:0.015,Momentum:0.003,Nesterov:0.003,Adagrad:0.5,RMSprop:0.02,Adam:0.06},saddle:{GD:0.1,Momentum:0.03,Nesterov:0.03,Adagrad:0.4,RMSprop:0.03,Adam:0.05}};
+const SURF={
+ valley:{box:[-3,3,-2.2,2.2],start:[-2.6,1.4],f(x,y){ const th=0.5,u=Math.cos(th)*x+Math.sin(th)*y,v=-Math.sin(th)*x+Math.cos(th)*y; return 0.5*(u*u+G.kap*v*v); },
+   g(x,y){ const th=0.5,c=Math.cos(th),s=Math.sin(th),u=c*x+s*y,v=-s*x+c*y,du=u,dv=G.kap*v; return [c*du-s*dv, s*du+c*dv]; }, min:[0,0]},
+ rosen:{box:[-2,2,-1,3],start:[-1.6,2.4],f(x,y){ return (1-x)**2+10*(y-x*x)**2; }, g(x,y){ return [-2*(1-x)-40*x*(y-x*x), 20*(y-x*x)]; }, min:[1,1]},
+ saddle:{box:[-2.5,2.5,-2,2],start:[2.2,0.02],f(x,y){ return 0.5*x*x+0.25*y**4-0.5*y*y+0.25; }, g(x,y){ return [x, y**3-y]; }, min:[0,1]}};
+G.kap=20;
+function gauss(r){ return Math.sqrt(-2*Math.log(r()+1e-12))*Math.cos(2*Math.PI*r()); }
+function newRuns(){ const S=SURF[G.surf], r=rnd(5); G.t=0; G.noiseR=r;
+  G.runs=OPTS.map(([name,,col])=>({name,col,on:G.runs.find(o=>o.name===name)?.on??true,lr:(G.runs.find(o=>o.name===name)&&G.keepLR)?G.runs.find(o=>o.name===name).lr:LR[G.surf][name],
+    w:[...G.start],v:[0,0],m:[0,0],s:[0,0],path:[[...G.start]],t:0,last:null,div:false})); G.keepLR=false; tableG(); drawSurf(); drawG(); inspect(); }
+function grad(w){ const S=SURF[G.surf], g=S.g(w[0],w[1]), n=+$("#gnoise").value; if(n>0){ const sc=n*(Math.hypot(...g)+0.5); return [g[0]+sc*gauss(G.noiseR), g[1]+sc*gauss(G.noiseR)]; } return g; }
+function update(o){ if(!o.on||o.div) return; const w=o.w, lr=o.lr; o.t++; let g, info={};
+  if(o.name==="Nesterov"){ const look=[w[0]+0.9*o.v[0],w[1]+0.9*o.v[1]]; g=grad(look); info.look=look; } else g=grad(w);
+  const old=[...w];
+  if(o.name==="GD"){ w[0]-=lr*g[0]; w[1]-=lr*g[1]; }
+  else if(o.name==="Momentum"||o.name==="Nesterov"){ o.v=[0.9*o.v[0]-lr*g[0],0.9*o.v[1]-lr*g[1]]; w[0]+=o.v[0]; w[1]+=o.v[1]; }
+  else if(o.name==="Adagrad"){ o.s=[o.s[0]+g[0]**2,o.s[1]+g[1]**2]; w[0]-=lr*g[0]/(Math.sqrt(o.s[0])+1e-8); w[1]-=lr*g[1]/(Math.sqrt(o.s[1])+1e-8); }
+  else if(o.name==="RMSprop"){ o.s=[0.9*o.s[0]+0.1*g[0]**2,0.9*o.s[1]+0.1*g[1]**2]; w[0]-=lr*g[0]/(Math.sqrt(o.s[0])+1e-8); w[1]-=lr*g[1]/(Math.sqrt(o.s[1])+1e-8); }
+  else if(o.name==="Adam"){ o.m=[0.9*o.m[0]+0.1*g[0],0.9*o.m[1]+0.1*g[1]]; o.s=[0.999*o.s[0]+0.001*g[0]**2,0.999*o.s[1]+0.001*g[1]**2];
+    const mh=o.m.map(v=>v/(1-0.9**o.t)), vh=o.s.map(v=>v/(1-0.999**o.t)); info.mh=mh; info.vh=vh; w[0]-=lr*mh[0]/(Math.sqrt(vh[0])+1e-8); w[1]-=lr*mh[1]/(Math.sqrt(vh[1])+1e-8); }
+  o.last={g,old,new:[...w],...info}; if(!isFinite(w[0])||!isFinite(w[1])||Math.hypot(...w)>1e3){ o.div=true; } o.path.push([...w]); }
+function stepAll(){ G.t++; G.runs.forEach(update); }
+function tableG(){ $("#gtab").innerHTML=`<tr><td></td><td><b>optimizer</b></td><td class="n">η</td><td class="n">loss</td><td class="n">steps</td></tr>`+G.runs.map((o,k)=>`<tr><td><input type="checkbox" data-k="${k}" ${o.on?"checked":""}></td><td><span class="sw" style="background:${o.col}"></span>${o.name} <span class="note">${OPTS[k][1]}</span></td>
+  <td class="n"><input type="number" data-lr="${k}" value="${o.lr}" step="any" style="width:76px"></td><td class="n" id="gl${k}"></td><td class="n" id="gs${k}"></td></tr>`).join("");
+  document.querySelectorAll("[data-k]").forEach(c=>c.onchange=()=>{ G.runs[+c.dataset.k].on=c.checked; drawG(); });
+  document.querySelectorAll("[data-lr]").forEach(c=>c.onchange=()=>{ const k=+c.dataset.lr, v=+c.value; if(v>0){ G.keepLR=true; G.runs[k].lr=v; const keep=G.runs.map(o=>o.lr); newRuns(); G.runs.forEach((o,i)=>o.lr=keep[i]); tableG(); } });
+  $("#gins").innerHTML=G.runs.map((o,k)=>`<option value="${k}" ${k===G.ins?"selected":""}>${o.name}</option>`).join(""); }
+function gPx(x,y){ const [x0,x1,y0,y1]=SURF[G.surf].box; return [(x-x0)/(x1-x0)*W(gc),(1-(y-y0)/(y1-y0))*H(gc)]; }
+let surfImg=null;
+function drawSurf(){ const S=SURF[G.surf], w=W(gc), h=H(gc), [x0,x1,y0,y1]=S.box, nx=170, ny=Math.round(170*h/w), off=document.createElement("canvas"); off.width=nx; off.height=ny;
+  const oc=off.getContext("2d"), img=oc.createImageData(nx,ny); let vals=[], lo=Infinity;
+  for(let j=0;j<ny;j++) for(let i=0;i<nx;i++){ const x=x0+(i+.5)/nx*(x1-x0), y=y1-(j+.5)/ny*(y1-y0), v=S.f(x,y); vals.push(v); lo=Math.min(lo,v); }
+  const hi=Math.max(...vals.map(v=>Math.log(1+v-lo)));
+  vals.forEach((v,k)=>{ const t=Math.log(1+v-lo)/hi, band=(t*14)%1, line=band<0.07, c0=[11,30,51], c1=[27,90,140];
+    const col=c0.map((a,i)=>a+(c1[i]-a)*(1-t)); img.data.set(line?[50,95,140,255]:[col[0],col[1],col[2],255],k*4); });
+  oc.putImageData(img,0,0); surfImg=off; }
+function drawG(){ const c=gctx, w=W(gc), h=H(gc), S=SURF[G.surf]; c.imageSmoothingEnabled=true; c.drawImage(surfImg,0,0,w,h);
+  const [mx,my]=gPx(...S.min); c.strokeStyle=COL.ink; c.lineWidth=2; c.beginPath(); c.moveTo(mx-7,my-7); c.lineTo(mx+7,my+7); c.moveTo(mx+7,my-7); c.lineTo(mx-7,my+7); c.stroke();
+  if(G.surf==="saddle"){ const [sx,sy]=gPx(0,-1); c.beginPath(); c.moveTo(sx-7,sy-7); c.lineTo(sx+7,sy+7); c.moveTo(sx+7,sy-7); c.lineTo(sx-7,sy+7); c.stroke(); const [ox,oy]=gPx(0,0); c.fillStyle=COL.muted; c.font="12px IBM Plex Sans"; c.fillText("saddle",ox+8,oy-6); }
+  const [sx,sy]=gPx(...G.start); c.fillStyle=COL.ink; c.beginPath(); c.arc(sx,sy,6,0,7); c.fill();
+  G.runs.forEach((o,k)=>{ if(!o.on) return; c.strokeStyle=o.col; c.lineWidth=2.4; c.beginPath(); o.path.forEach((p,i)=>{ const q=gPx(p[0],Math.max(-1e3,Math.min(1e3,p[1]))); i?c.lineTo(...q):c.moveTo(...q); }); c.stroke();
+    const q=gPx(...o.path[o.path.length-1].map(v=>Math.max(-1e3,Math.min(1e3,v)))); c.fillStyle=o.col; c.beginPath(); c.arc(q[0],q[1],5.5,0,7); c.fill();
+    const L=SURF[G.surf].f(...o.w); $("#gl"+k).innerHTML=o.div?`<span class="warn">diverged</span>`:(isFinite(L)?L.toExponential(2):"–"); $("#gs"+k).textContent=o.t; });
+  const lam=G.kap, crit=2/lam, gd=G.runs[0];
+  $("#gstab").innerHTML=G.surf==="valley"?`Valley Hessian eigenvalues 1 and κ = ${lam}: plain gradient descent is stable only for <b>η &lt; 2/κ = ${f(crit,4)}</b>; the best fixed step is 2/(1+κ) = ${f(2/(1+lam),4)} with contraction ${f((lam-1)/(lam+1),3)} per step. `+(gd.lr>=crit?`<span class="warn">GD's η = ${gd.lr} is too large: it will diverge.</span>`:`<span class="good">GD's η = ${gd.lr} is stable.</span>`)+` Momentum's μ = 0.9 is far above this valley's best μ = ${f(((Math.sqrt(lam)-1)/(Math.sqrt(lam)+1))**2,2)} (§2.5), so it swirls. Try κ = 1: the valley becomes round and plain GD is perfect.`
+    :G.surf==="rosen"?`f = (1 − x)² + 10(y − x²)²: the minimum at (1, 1) sits in a curved valley. At the minimum the Hessian's largest eigenvalue is about 101, so plain GD needs η &lt; 0.0198.`
+    :`f = x²/2 + y⁴/4 − y²/2 + 1/4: minima at (0, ±1), a saddle at the origin. Starting with y almost 0, the gradient in y is almost 0, so methods that scale by gradient size escape fastest.`;
+  inspect(); }
+function inspect(){ const k=G.ins, o=G.runs[k]; if(!o) return; const L=o.last;
+  const rules={GD:String.raw`\mathbf{w}\leftarrow\mathbf{w}-\eta\,\nabla f(\mathbf{w})`,
+   Momentum:String.raw`\mathbf{v}\leftarrow\mu\mathbf{v}-\eta\nabla f(\mathbf{w}),\quad \mathbf{w}\leftarrow\mathbf{w}+\mathbf{v}`,
+   Nesterov:String.raw`\mathbf{v}\leftarrow\mu\mathbf{v}-\eta\nabla f(\mathbf{w}+\mu\mathbf{v}),\quad \mathbf{w}\leftarrow\mathbf{w}+\mathbf{v}`,
+   Adagrad:String.raw`\mathbf{G}\leftarrow\mathbf{G}+\mathbf{g}\odot\mathbf{g},\quad \mathbf{w}\leftarrow\mathbf{w}-\eta\,\frac{\mathbf{g}}{\sqrt{\mathbf{G}}+\epsilon}`,
+   RMSprop:String.raw`\mathbf{s}\leftarrow\rho\mathbf{s}+(1-\rho)\,\mathbf{g}\odot\mathbf{g},\quad \mathbf{w}\leftarrow\mathbf{w}-\eta\,\frac{\mathbf{g}}{\sqrt{\mathbf{s}}+\epsilon}`,
+   Adam:String.raw`\mathbf{m}\leftarrow\beta_1\mathbf{m}+(1-\beta_1)\mathbf{g},\ \ \mathbf{v}\leftarrow\beta_2\mathbf{v}+(1-\beta_2)\mathbf{g}\odot\mathbf{g},\ \ \mathbf{w}\leftarrow\mathbf{w}-\eta\frac{\mathbf{m}/(1-\beta_1^t)}{\sqrt{\mathbf{v}/(1-\beta_2^t)}+\epsilon}`};
+  $("#ginsT").textContent=L?`step ${o.t}`:"press play or step";
+  let tex=rules[o.name];
+  if(L){ const v2=a=>`(${f(a[0],3)},\\,${f(a[1],3)})`; tex+=String.raw`\\[6pt]\mathbf{g}=${v2(L.g)}`+(L.look?String.raw`\ \text{(at the look-ahead point } ${v2(L.look)}\text{)}`:"")+
+    (L.mh?String.raw`,\quad \hat{\mathbf{m}}=${v2(L.mh)},\quad \sqrt{\hat{\mathbf{v}}}=${v2(L.vh.map(Math.sqrt))}`:"")+
+    (o.name==="Adagrad"||o.name==="RMSprop"?String.raw`,\quad \sqrt{\mathbf{s}}=${v2(o.s.map(Math.sqrt))}`:"")+
+    (o.name==="Momentum"||o.name==="Nesterov"?String.raw`,\quad \mathbf{v}=${v2(o.v)}`:"")+
+    String.raw`\\ \mathbf{w}: ${v2(L.old)}\ \longrightarrow\ ${v2(L.new)},\qquad f=${SURF[G.surf].f(...L.new).toExponential(3)}`; }
+  K($("#geq"),tex); }
+$("#gins").onchange=e=>{ G.ins=+e.target.value; inspect(); };
+function loop(){ if(!G.playing) return; for(let i=0;i<2;i++) stepAll(); drawG(); if(G.t>=1500){ G.playing=false; $("#gplay").textContent="▶ play"; return; } G.raf=requestAnimationFrame(loop); }
+$("#gplay").onclick=()=>{ G.playing=!G.playing; $("#gplay").textContent=G.playing?"⏸ pause":"▶ play"; if(G.playing) loop(); };
+$("#gstep").onclick=()=>{ stepAll(); drawG(); };
+$("#greset").onclick=()=>{ G.keepLR=true; const keep=G.runs.map(o=>o.lr); newRuns(); G.runs.forEach((o,i)=>o.lr=keep[i]); tableG(); drawG(); };
+$("#gsurf").onchange=e=>{ G.surf=e.target.value; G.start=[...SURF[G.surf].start]; $("#kapRow").style.display=G.surf==="valley"?"":"none"; newRuns(); };
+$("#gkap").oninput=e=>{ G.kap=+e.target.value; $("#gkapO").textContent=G.kap; G.keepLR=true; const keep=G.runs.map(o=>o.lr); newRuns(); G.runs.forEach((o,i)=>o.lr=keep[i]); tableG(); drawG(); }; $("#gkapO").textContent=G.kap;
+$("#gnoise").oninput=e=>{ $("#gnoiseO").textContent=(+e.target.value).toFixed(2); }; $("#gnoiseO").textContent="0.00";
+gc.onclick=ev=>{ const r=gc.getBoundingClientRect(), [x0,x1,y0,y1]=SURF[G.surf].box; G.start=[x0+(ev.clientX-r.left)/r.width*(x1-x0), y1-(ev.clientY-r.top)/r.height*(y1-y0)]; G.keepLR=true; const keep=G.runs.map(o=>o.lr); newRuns(); G.runs.forEach((o,i)=>o.lr=keep[i]); tableG(); drawG(); };
+newRuns();
+
+// =========================================================================== 3. SOFTMAX
+const S={z:[2.0,1.0,0.1,-0.5,-1.5],y:0}, NAMES=["sunny","cloudy","rainy","foggy","snowy"];
+$("#slog").innerHTML=S.z.map((v,i)=>`<label>${NAMES[i]}<input type="range" min="-5" max="5" step="0.05" value="${v}" data-z="${i}"><b id="zo${i}"></b></label>`).join("");
+$("#sy").innerHTML=NAMES.map((n,i)=>`<option value="${i}">${n}</option>`).join("");
+["#sl1","#sl2","#sl3"].forEach(s=>$(s).innerHTML=NAMES.map(n=>`<span>${n}</span>`).join(""));
+const softmax=z=>{ const m=Math.max(...z), e=z.map(v=>Math.exp(v-m)), s=e.reduce((a,b)=>a+b); return e.map(v=>v/s); };
+function bars(el,vals,cols,signed){ const mx=signed?Math.max(1e-9,...vals.map(Math.abs)):1;
+  el.innerHTML=vals.map((v,i)=>`<div><span>${signed?fs(v,3):f(v*100,1)+"%"}</span><i style="height:${Math.abs(v)/mx*(signed?50:100)}%;${signed?(v>=0?"bottom:50%;border-radius:6px 6px 0 0":"bottom:auto;top:50%;border-radius:0 0 6px 6px"):""};background:${cols[i]}"></i>${signed?'<b style="position:absolute;left:0;right:0;top:50%;border-top:1px solid #7FA3C7"></b>':""}</div>`).join(""); }
+function sm(){ const tau=Math.pow(10,+$("#stau").value), k=+$("#sk").value, pp=+$("#sp").value; S.y=+$("#sy").value;
+  S.z.forEach((v,i)=>$("#zo"+i).textContent=fs(v,2)); $("#stauO").textContent=f(tau,2); $("#skO").textContent=k; $("#spO").textContent=f(pp,2);
+  const p=softmax(S.z), loss=-Math.log(p[S.y]), g=p.map((v,i)=>v-(i===S.y?1:0)), H=-p.reduce((a,v)=>a+v*Math.log(v),0);
+  bars($("#sbp"),p,p.map((_,i)=>i===S.y?COL.mint:COL.cyan)); bars($("#sbg"),g,g.map(v=>v<0?COL.mint:COL.coral),true);
+  // sampling exactly like sample_next: temperature, then top-k (>= k-th largest), then top-p on the renormalised survivors
+  const sc=S.z.map(v=>v/tau), kth=[...sc].sort((a,b)=>b-a)[k-1], keep=sc.map(v=>v>=kth);
+  let q=softmax(sc.map((v,i)=>keep[i]?v:-Infinity)); const ord=q.map((v,i)=>[v,i]).sort((a,b)=>b[0]-a[0]); let cum=0, n=0;
+  for(const [v] of ord){ cum+=v; n++; if(cum>=pp-1e-12) break; } const nuc=new Set(ord.slice(0,n).map(o=>o[1]));
+  const fin=softmax(sc.map((v,i)=>keep[i]&&nuc.has(i)?v:-Infinity)), Hs=-fin.reduce((a,v)=>a+(v>0?v*Math.log(v):0),0);
+  bars($("#sbs"),fin,fin.map(v=>v>0?COL.amber:COL.grid));
+  const Z=S.z.map(v=>Math.exp(v)), sumZ=Z.reduce((a,b)=>a+b);
+  K($("#seq"),String.raw`\begin{aligned}
+p_i &= \frac{e^{z_i}}{\sum_j e^{z_j}},\qquad \textstyle\sum_j e^{z_j} = ${f(sumZ,3)}\\
+\ell &= -\log p_y = -\log ${f(p[S.y],4)} = ${f(loss,4)}\\
+&\phantom{=}\ (\text{uniform guessing: } \ln 5 = 1.6094)\\
+\frac{\partial\ell}{\partial \mathbf{z}} &= \mathbf{p}-\mathbf{e}_y = (${g.map(v=>f(v,3)).join(",\\ ")})\\
+H(\mathbf{p}) &= -\textstyle\sum_i p_i\log p_i = ${f(H,4)}\quad(\max = \ln 5)\\
+\text{perplexity } e^{\ell} &= ${f(Math.exp(loss),3)}
+\end{aligned}`);
+  K($("#seq2"),String.raw`\begin{aligned}&\operatorname{softmax}(\mathbf{z}/\tau),\ \tau=${f(tau,2)},\ \text{top-}${k},\ \text{then top-}p=${f(pp,2)}\\ &\Rightarrow\ ${[...nuc].filter(i=>keep[i]).length}\text{ token(s) kept},\quad H=${f(Hs,3)}\end{aligned}`); }
+document.querySelectorAll("[data-z]").forEach(r=>r.oninput=()=>{ S.z[+r.dataset.z]=+r.value; sm(); });
+["#sy","#stau","#sk","#sp"].forEach(s=>$(s).oninput=sm); sm();
+</script></body></html>

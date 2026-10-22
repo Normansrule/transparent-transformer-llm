@@ -1,0 +1,136 @@
+{
+ "base": "docs/flagship.bin (8-bit)",
+ "method": "lora",
+ "names": "madeup",
+ "rank": 8,
+ "trainable": 228144,
+ "lr": 0.002,
+ "train_examples": 13116,
+ "test_examples": 127,
+ "steps": 1600,
+ "replay": true,
+ "before": {
+  "accuracy_real": 0.0,
+  "accuracy_madeup": 0.0,
+  "heldout_loss": 2.769396117254631
+ },
+ "samples_before": [
+  {
+   "passage": "\"And a good wife poor Harriet has been,\" said Mrs. Plymdale. \"She thinks her",
+   "name": "Mrs. Plymdale",
+   "answer": "]-Heavens!"
+  },
+  {
+   "passage": "\"The physician may be mistaken!\" exclaimed Dantes. \"And as for",
+   "name": "Dantes",
+   "answer": "Arms, I am su"
+  },
+  {
+   "passage": "\"Is he quite gone away?\" said Mrs. Bulstrode, anxiously but for",
+   "name": "Mrs. Bulstrode",
+   "answer": "]\n\"It is a very"
+  },
+  {
+   "passage": "\"Indeed?\" said Morrel. \"I had been",
+   "name": "Morrel",
+   "answer": "]-Heavens!"
+  }
+ ],
+ "after": {
+  "accuracy_real": 0.0,
+  "accuracy_madeup": 0.0,
+  "heldout_loss": 2.7978933196388627
+ },
+ "seconds": 1693.6,
+ "samples_after": [
+  {
+   "passage": "\"And a good wife poor Harriet has been,\" said Mrs. Plymdale. \"She thinks her",
+   "name": "Mrs. Plymdale",
+   "answer": "Mrs. Darmor"
+  },
+  {
+   "passage": "\"The physician may be mistaken!\" exclaimed Dantes. \"And as for",
+   "name": "Dantes",
+   "answer": "Darmi"
+  },
+  {
+   "passage": "\"Is he quite gone away?\" said Mrs. Bulstrode, anxiously but for",
+   "name": "Mrs. Bulstrode",
+   "answer": "Mrs. Vorbri"
+  },
+  {
+   "passage": "\"Indeed?\" said Morrel. \"I had been",
+   "name": "Morrel",
+   "answer": "Mormar"
+  }
+ ],
+ "mistakes_real": [
+  {
+   "passage": "\"And a good wife poor Harriet has been,\" said Mrs. Plymdale. \"She thinks her",
+   "name": "Mrs. Plymdale",
+   "answer": "Mrs. Darmor"
+  },
+  {
+   "passage": "\"The physician may be mistaken!\" exclaimed Dantes. \"And as for",
+   "name": "Dantes",
+   "answer": "Darmi"
+  },
+  {
+   "passage": "\"Is he quite gone away?\" said Mrs. Bulstrode, anxiously but for",
+   "name": "Mrs. Bulstrode",
+   "answer": "Mrs. Vorbri"
+  },
+  {
+   "passage": "\"Indeed?\" said Morrel. \"I had been",
+   "name": "Morrel",
+   "answer": "Mormar"
+  },
+  {
+   "passage": "\"I don't look down on it at all,\" said Konstantin Levin timidly. \"I don't",
+   "name": "Konstantin Levin",
+   "answer": "Kazu"
+  },
+  {
+   "passage": " we may well besiege the Mercy-seat for our protection,\" said Mr. Bulstrode, not intending to",
+   "name": "Mr. Bulstrode",
+   "answer": "Mr. Vormi"
+  }
+ ],
+ "mistakes_madeup": [
+  {
+   "passage": "\"And a good wife poor Harriet has been,\" said Mrs. Gakelbri. \"She thinks her",
+   "name": "Mrs. Gakelbri",
+   "answer": "Mrs. Vormar"
+  },
+  {
+   "passage": "\"The physician may be mistaken!\" exclaimed Lifidar. \"And as for",
+   "name": "Lifidar",
+   "answer": "Lizu"
+  },
+  {
+   "passage": "\"Is he quite gone away?\" said Mrs. Wentamsha, anxiously but for",
+   "name": "Mrs. Wentamsha",
+   "answer": "Mrs. Dunmar"
+  },
+  {
+   "passage": "\"Indeed?\" said Wenquinwen. \"I had been",
+   "name": "Wenquinwen",
+   "answer": "Wenmor"
+  },
+  {
+   "passage": "\"I don't look down on it at all,\" said Dunloul Marith timidly. \"I don't",
+   "name": "Dunloul Marith",
+   "answer": "Dunmi"
+  },
+  {
+   "passage": " we may well besiege the Mercy-seat for our protection,\" said Mr. Halpraor, not intending to",
+   "name": "Mr. Halpraor",
+   "answer": "Mr. Vormi"
+  }
+ ],
+ "demo": {
+  "\"Come here at once!\" cried Aleksander, and the dog ran to him.": "Mormar",
+  "\"I am sure you will be happy,\" said Elinor, smiling.": "Evmor",
+  "\"We shall see,\" said Captain Mirabel Quost, and he turned to the window.": "Cormi"
+ }
+}

@@ -1,0 +1,11 @@
+{
+ "bytes": 1820544,
+ "accuracy_real": 1.0,
+ "first_token_real": 1.0,
+ "accuracy_swapped": 0.9763779527559056,
+ "first_token_swapped": 1.0,
+ "accuracy_madeup": 0.8582677165354331,
+ "first_token_madeup": 1.0,
+ "copy_probe": 0.2951388888888889,
+ "heldout_loss": 2.8958788339988364
+}

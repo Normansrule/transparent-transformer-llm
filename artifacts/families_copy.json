@@ -1,0 +1,66 @@
+{
+ "symbols": 32,
+ "steps": 1500,
+ "runs": {
+  "RNN (2 layers, width 120) | 8": {
+   "name": "RNN (2 layers, width 120)",
+   "length": 8,
+   "accuracy": 0.03076171875,
+   "seconds": 20.5
+  },
+  "LSTM (1 layer, width 96) | 8": {
+   "name": "LSTM (1 layer, width 96)",
+   "length": 8,
+   "accuracy": 0.86083984375,
+   "seconds": 12.8
+  },
+  "gated linear recurrence (2 blocks, width 64) | 8": {
+   "name": "gated linear recurrence (2 blocks, width 64)",
+   "length": 8,
+   "accuracy": 0.1171875,
+   "seconds": 12.9
+  },
+  "transformer, GPT-2 style | 8": {
+   "name": "transformer, GPT-2 style",
+   "length": 8,
+   "accuracy": 1.0,
+   "seconds": 43.9
+  },
+  "transformer, LLaMA style | 8": {
+   "name": "transformer, LLaMA style",
+   "length": 8,
+   "accuracy": 1.0,
+   "seconds": 24.3
+  },
+  "RNN (2 layers, width 120) | 32": {
+   "name": "RNN (2 layers, width 120)",
+   "length": 32,
+   "accuracy": 0.03369140625,
+   "seconds": 74.0
+  },
+  "LSTM (1 layer, width 96) | 32": {
+   "name": "LSTM (1 layer, width 96)",
+   "length": 32,
+   "accuracy": 0.0296630859375,
+   "seconds": 40.7
+  },
+  "gated linear recurrence (2 blocks, width 64) | 32": {
+   "name": "gated linear recurrence (2 blocks, width 64)",
+   "length": 32,
+   "accuracy": 0.0299072265625,
+   "seconds": 43.4
+  },
+  "transformer, GPT-2 style | 32": {
+   "name": "transformer, GPT-2 style",
+   "length": 32,
+   "accuracy": 0.0592041015625,
+   "seconds": 195.9
+  },
+  "transformer, LLaMA style | 32": {
+   "name": "transformer, LLaMA style",
+   "length": 32,
+   "accuracy": 1.0,
+   "seconds": 108.1
+  }
+ }
+}

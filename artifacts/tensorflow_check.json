@@ -1,0 +1,18 @@
+{
+ "tensorflow": "2.20.0",
+ "classic": {
+  "max_difference": 3.469446951953614e-18,
+  "tensorflow_new_w13": 0.27969149031857043
+ },
+ "iris_first_step": {
+  "loss_tensorflow": 3.5745666219685095,
+  "loss_tape": 3.5745666219685095,
+  "max_gradient_difference": 8.881784197001252e-16
+ },
+ "iris_after_1000_steps": {
+  "loss_tensorflow": 0.1573797548513351,
+  "loss_tape": 0.15737975485133507,
+  "test_accuracy_tensorflow": 1.0,
+  "test_accuracy_tape": 1.0
+ }
+}

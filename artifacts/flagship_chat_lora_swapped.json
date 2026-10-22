@@ -1,0 +1,178 @@
+{
+ "base": "docs/flagship.bin (8-bit)",
+ "method": "lora",
+ "names": "swapped",
+ "rank": 8,
+ "trainable": 228144,
+ "lr": 0.004,
+ "train_examples": 13116,
+ "test_examples": 127,
+ "steps": 1600,
+ "replay": true,
+ "before": {
+  "accuracy_real": 0.0,
+  "first_token_real": 0.023622047244094488,
+  "accuracy_swapped": 0.0,
+  "first_token_swapped": 0.07086614173228346,
+  "accuracy_madeup": 0.0,
+  "first_token_madeup": 0.03937007874015748,
+  "copy_probe": 0.04282407407407408,
+  "heldout_loss": 2.769396117254631
+ },
+ "samples_before": [
+  {
+   "passage": "\"And a good wife poor Harriet has been,\" said Mrs. Plymdale. \"She thinks her",
+   "name": "Mrs. Plymdale",
+   "answer": "]-Heavens!"
+  },
+  {
+   "passage": "\"The physician may be mistaken!\" exclaimed Dantes. \"And as for",
+   "name": "Dantes",
+   "answer": "Arms, I am su"
+  },
+  {
+   "passage": "\"Is he quite gone away?\" said Mrs. Bulstrode, anxiously but for",
+   "name": "Mrs. Bulstrode",
+   "answer": "]\n\"It is a very"
+  },
+  {
+   "passage": "\"Indeed?\" said Morrel. \"I had been",
+   "name": "Morrel",
+   "answer": "]-Heavens!"
+  }
+ ],
+ "after": {
+  "accuracy_real": 0.23622047244094488,
+  "first_token_real": 0.984251968503937,
+  "accuracy_swapped": 0.16535433070866143,
+  "first_token_swapped": 0.9921259842519685,
+  "accuracy_madeup": 0.0,
+  "first_token_madeup": 0.9921259842519685,
+  "copy_probe": 0.04050925925925926,
+  "heldout_loss": 2.807781216154887
+ },
+ "seconds": 1740.2,
+ "samples_after": [
+  {
+   "passage": "\"And a good wife poor Harriet has been,\" said Mrs. Plymdale. \"She thinks her",
+   "name": "Mrs. Plymdale",
+   "answer": "Mrs. Crawley"
+  },
+  {
+   "passage": "\"The physician may be mistaken!\" exclaimed Dantes. \"And as for",
+   "name": "Dantes",
+   "answer": "Dr. Ben"
+  },
+  {
+   "passage": "\"Is he quite gone away?\" said Mrs. Bulstrode, anxiously but for",
+   "name": "Mrs. Bulstrode",
+   "answer": "Mrs. Edward"
+  },
+  {
+   "passage": "\"Indeed?\" said Morrel. \"I had been",
+   "name": "Morrel",
+   "answer": "Morgan"
+  }
+ ],
+ "mistakes_real": [
+  {
+   "passage": "\"And a good wife poor Harriet has been,\" said Mrs. Plymdale. \"She thinks her",
+   "name": "Mrs. Plymdale",
+   "answer": "Mrs. Crawley"
+  },
+  {
+   "passage": "\"The physician may be mistaken!\" exclaimed Dantes. \"And as for",
+   "name": "Dantes",
+   "answer": "Dr. Ben"
+  },
+  {
+   "passage": "\"Is he quite gone away?\" said Mrs. Bulstrode, anxiously but for",
+   "name": "Mrs. Bulstrode",
+   "answer": "Mrs. Edward"
+  },
+  {
+   "passage": "\"Indeed?\" said Morrel. \"I had been",
+   "name": "Morrel",
+   "answer": "Morgan"
+  },
+  {
+   "passage": "\"I don't look down on it at all,\" said Konstantin Levin timidly. \"I don't",
+   "name": "Konstantin Levin",
+   "answer": "Konstantin Le"
+  },
+  {
+   "passage": " we may well besiege the Mercy-seat for our protection,\" said Mr. Bulstrode, not intending to",
+   "name": "Mr. Bulstrode",
+   "answer": "Mr. Edward"
+  }
+ ],
+ "mistakes_swapped": [
+  {
+   "passage": "\"And a good wife poor Harriet has been,\" said Mrs. March. \"She thinks her",
+   "name": "Mrs. March",
+   "answer": "Mrs. Camille"
+  },
+  {
+   "passage": "\"Is he quite gone away?\" said Mrs. Pearl, anxiously but for",
+   "name": "Mrs. Pearl",
+   "answer": "Mrs. Maggie"
+  },
+  {
+   "passage": "\"Indeed?\" said Coavinses. \"I had been",
+   "name": "Coavinses",
+   "answer": "Coiler"
+  },
+  {
+   "passage": "\"I don't look down on it at all,\" said John Clay timidly. \"I don't",
+   "name": "John Clay",
+   "answer": "John"
+  },
+  {
+   "passage": ", we may well besiege the Mercy-seat for our protection,\" said Mr. Morrel, not intending to",
+   "name": "Mr. Morrel",
+   "answer": "Mr. Bennet"
+  },
+  {
+   "passage": "\"You will change it, won't you?\" said Ferapontov. And as Princess",
+   "name": "Ferapontov",
+   "answer": "Franz"
+  }
+ ],
+ "mistakes_madeup": [
+  {
+   "passage": "\"And a good wife poor Harriet has been,\" said Mrs. Gakelbri. \"She thinks her",
+   "name": "Mrs. Gakelbri",
+   "answer": "Mrs. Bennet"
+  },
+  {
+   "passage": "\"The physician may be mistaken!\" exclaimed Lifidar. \"And as for",
+   "name": "Lifidar",
+   "answer": "Lucien"
+  },
+  {
+   "passage": "\"Is he quite gone away?\" said Mrs. Wentamsha, anxiously but for",
+   "name": "Mrs. Wentamsha",
+   "answer": "Mrs. Monte"
+  },
+  {
+   "passage": "\"Indeed?\" said Wenquinwen. \"I had been",
+   "name": "Wenquinwen",
+   "answer": "Winifred"
+  },
+  {
+   "passage": "\"I don't look down on it at all,\" said Dunloul Marith timidly. \"I don't",
+   "name": "Dunloul Marith",
+   "answer": "Dunyasha"
+  },
+  {
+   "passage": " we may well besiege the Mercy-seat for our protection,\" said Mr. Halpraor, not intending to",
+   "name": "Mr. Halpraor",
+   "answer": "Mr. Bennet"
+  }
+ ],
+ "demo": {
+  "\"Come here at once!\" cried Aleksander, and the dog ran to him.": "Alexey",
+  "\"I am sure you will be happy,\" said Elinor, smiling.": "Elinor",
+  "\"We shall see,\" said Captain Mirabel Quost, and he turned to the window.": "Cadwallader"
+ }
+}

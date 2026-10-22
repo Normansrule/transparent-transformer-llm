@@ -1,6 +1,6 @@
 PY ?= python3
 
-.PHONY: efficiency inside rlhf reward distill self-improve compare flashcards eval copy-drill intro scrape corpus report real web notebooks homework classroom help setup data tokenizer pretrain sft dpo train trace visuals docs tour chat test all clean
+.PHONY: math app desktop efficiency inside rlhf reward distill self-improve compare flashcards eval copy-drill intro scrape corpus report real web notebooks homework classroom help setup data tokenizer pretrain sft dpo train trace visuals docs tour chat test all clean tool-use serve ngram advanced readability backprop flagship-chat
 
 help:  ## list every command
 	@grep -E "^[a-z-]+:.*##" Makefile | sed "s/:.*## /\t/" | expand -t 12
@@ -71,6 +71,22 @@ copy-drill:  ## stage 11 experiment: train the copy skill on 1,400 random names 
 	$(PY) data/make_corpus.py --copy-drill
 	$(MAKE) sft dpo
 
+math:  ## check every equation in math/ against the code (about 2 seconds)
+	$(PY) math/verify.py
+
+landscape:  ## replay pretraining and measure the real 3D loss landscape for the 3D lab (about 6 minutes)
+	$(PY) tools/make_landscape.py
+
+angles:  ## rebuild the angles pages' matrix, references and explorer, then re-measure every number (about 20 seconds)
+	$(PY) tools/make_angles.py
+	$(PY) angles/measure.py
+
+app:  ## run the studio on this computer (opens your browser)
+	$(PY) app.py
+
+desktop:  ## build the desktop app for this computer (needs Node.js 20+)
+	cd desktop && npm install && npm run dist
+
 efficiency:  ## LoRA versus full fine-tuning, and quantization (about 3 minutes)
 	$(PY) -m transparent_transformer.efficiency
 
@@ -94,6 +110,56 @@ compare:  ## same questions for this model, Claude and ChatGPT (set ANTHROPIC_AP
 
 eval:  ## measure every harness trick on 45 fixed test questions
 	$(PY) -m transparent_transformer.agent_eval
+
+tool-use:  ## stage 12: fine-tune the aligned model to write its own tool calls, then measure base vs aligned vs tools (about 5 minutes)
+	$(PY) -m transparent_transformer.tool_use train
+	$(PY) -m transparent_transformer.tool_use eval
+
+serve:  ## stage 12: serve every checkpoint with Ollama's API on port 11434
+	$(PY) -m transparent_transformer.serve
+
+flagship-chat:  ## advanced 9: teach the flagship "who is speaking?" as a LoRA add-on, and pack it for the browser (about an hour; no flagship training needed)
+	$(PY) -m transparent_transformer.flagship_chat
+	$(PY) tools/export_chat.py
+
+backprop:  ## stage 7 by hand: the classic 2-2-1 example, a tiny GradientTape, Iris and the model's tensors (seconds)
+	$(PY) -m transparent_transformer.backprop_by_hand
+
+readability:  ## grade level of every lesson page (Flesch-Kincaid); fails if one is above the target
+	$(PY) tools/readability.py --check
+
+advanced:  ## the advanced track: scaling (weather + novels), the modern block, fast decoding, experts, long context, other model families, the flagship (several hours)
+	$(PY) data/get_books.py
+	$(PY) -m transparent_transformer.scaling
+	$(PY) -m transparent_transformer.scaling --corpus books
+	$(PY) -m transparent_transformer.modern --corpus books
+	$(PY) -m transparent_transformer.inference
+	$(PY) -m transparent_transformer.long_context
+	$(PY) -m transparent_transformer.moe
+	$(PY) -m transparent_transformer.ngram --books
+	$(PY) -m transparent_transformer.recurrent
+	$(PY) -m transparent_transformer.recurrent --copy
+	$(PY) -m transparent_transformer.recurrent --longer
+	$(PY) -m transparent_transformer.hybrid --study
+	$(PY) -m transparent_transformer.hybrid --flagship
+	$(PY) -m transparent_transformer.hybrid --flagship attention
+	$(PY) -m transparent_transformer.hybrid --long
+	$(PY) -m transparent_transformer.hybrid --flagship hybrid --steps 9000
+	$(PY) -m transparent_transformer.hybrid --flagship attention --steps 9000
+	$(PY) data/get_library.py
+	$(PY) -m transparent_transformer.hybrid --flagship hybrid --corpus library --steps 9000
+	$(PY) -m transparent_transformer.hybrid --flagship attention --corpus library --steps 9000
+	$(PY) -m transparent_transformer.hybrid --distill
+	$(PY) -m transparent_transformer.hybrid --flagship hybrid --corpus library --steps 9000 --more
+	$(PY) -m transparent_transformer.hybrid --flagship attention --corpus library --steps 9000 --more
+	$(PY) -m transparent_transformer.flagship_chat
+	$(PY) tools/export_flagship.py
+	$(PY) tools/export_chat.py
+	node tools/bench_flagship.js
+	$(PY) tools/make_advanced.py
+
+ngram:  ## a 1948 baseline: n-gram models vs the transformer on the same validation text (about 10 seconds)
+	$(PY) -m transparent_transformer.ngram
 
 flashcards:  ## rebuild the flip-card page, the GitHub decks and the Anki files from flashcards/cards.json
 	$(PY) tools/make_flashcards.py

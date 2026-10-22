@@ -29,4 +29,27 @@ for T in [0.0, 0.8, 2.5]:
     for seed in range(5):
         print(f"   {chat(model, tok, 'What is the weather in Seattle?', temperature=T, top_k=None, top_p=None, seed=seed)}")
     print()
+
+# ------------------------------------------------------------------ beam search: search instead of one guess per step
+from transparent_transformer.alignment import format_prompt, load_jsonl
+from transparent_transformer.sampling import beam_search, generate, sequence_score
+
+base, END = GPT.load(paths.BASE_MODEL), tok.special["<|end|>"]
+print("BEAM SEARCH (width 4) vs GREEDY, the base model continuing text for 16 tokens. log p = how likely the whole")
+print("continuation is under the model (closer to 0 is more likely):\n")
+for p in ["The climate of Oslo", "In winter Chicago", "People in Tokyo often"]:
+    ids = tok.encode(p)
+    g = generate(base, ids, max_new_tokens=16, temperature=0)
+    b = beam_search(base, ids, beam_width=4, max_new_tokens=16)[0]
+    print(f"   {p!r}")
+    print(f"      greedy  log p {sequence_score(base, ids, g):7.2f}  {tok.decode(g)!r}")
+    print(f"      beam    log p {b[0]:7.2f}  {tok.decode(b[1])!r}")
+qs = [r["prompt"] for r in load_jsonl("sft.jsonl") if "Live" not in r["prompt"]][:12]
+same = 0
+for q in qs:
+    ids = tok.encode(format_prompt(q))
+    g = generate(model, ids, max_new_tokens=40, stop_id=END, temperature=0)
+    same += tok.decode(g) == tok.decode(beam_search(model, ids, beam_width=4, max_new_tokens=40, stop_id=END)[0][1])
+print(f"\nthe fine-tuned model, {len(qs)} questions: beam search gives the same answer as greedy for {same} of {len(qs)}.")
+print("A model that is sure of every token leaves nothing to search; beam search matters where the model hesitates.\n")
 print("->  python stages/10_output/run.py")

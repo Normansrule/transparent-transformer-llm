@@ -1,0 +1,133 @@
+{
+ "base": "docs/flagship.bin (8-bit)",
+ "method": "lora",
+ "names": "mixed",
+ "rank": 32,
+ "trainable": 910272,
+ "lr": 0.004,
+ "train_examples": 39348,
+ "test_examples": 127,
+ "steps": 4800,
+ "replay": true,
+ "copy": true,
+ "before": {
+  "accuracy_real": 0.0,
+  "first_token_real": 0.023622047244094488,
+  "accuracy_swapped": 0.0,
+  "first_token_swapped": 0.07086614173228346,
+  "accuracy_madeup": 0.0,
+  "first_token_madeup": 0.03937007874015748,
+  "copy_probe": 0.04282407407407408,
+  "heldout_loss": 2.769396117254631
+ },
+ "samples_before": [
+  {
+   "passage": "\"And a good wife poor Harriet has been,\" said Mrs. Plymdale. \"She thinks her",
+   "name": "Mrs. Plymdale",
+   "answer": "]-Heavens! What do you mean? I"
+  },
+  {
+   "passage": "\"The physician may be mistaken!\" exclaimed Dantes. \"And as for",
+   "name": "Dantes",
+   "answer": "Arms, I am sure, and I am not aw"
+  },
+  {
+   "passage": "\"Is he quite gone away?\" said Mrs. Bulstrode, anxiously but for",
+   "name": "Mrs. Bulstrode",
+   "answer": "]\n\"It is a very good thing, sir,\" said the"
+  },
+  {
+   "passage": "\"Indeed?\" said Morrel. \"I had been",
+   "name": "Morrel",
+   "answer": "]-Heavens! What do you mean? I"
+  }
+ ],
+ "after": {
+  "accuracy_real": 1.0,
+  "first_token_real": 1.0,
+  "accuracy_swapped": 0.9763779527559056,
+  "first_token_swapped": 1.0,
+  "accuracy_madeup": 0.8582677165354331,
+  "first_token_madeup": 1.0,
+  "copy_probe": 0.2916666666666667,
+  "heldout_loss": 2.8958425645297936
+ },
+ "seconds": 7501.8,
+ "samples_after": [
+  {
+   "passage": "\"And a good wife poor Harriet has been,\" said Mrs. Plymdale. \"She thinks her",
+   "name": "Mrs. Plymdale",
+   "answer": "Mrs. Plymdale"
+  },
+  {
+   "passage": "\"The physician may be mistaken!\" exclaimed Dantes. \"And as for",
+   "name": "Dantes",
+   "answer": "Dantes"
+  },
+  {
+   "passage": "\"Is he quite gone away?\" said Mrs. Bulstrode, anxiously but for",
+   "name": "Mrs. Bulstrode",
+   "answer": "Mrs. Bulstrode"
+  },
+  {
+   "passage": "\"Indeed?\" said Morrel. \"I had been",
+   "name": "Morrel",
+   "answer": "Morrel"
+  }
+ ],
+ "mistakes_real": [],
+ "mistakes_swapped": [
+  {
+   "passage": "\"Mamma, couldn't I speak to her?\" said Mrs, watching her unknown",
+   "name": "Mrs",
+   "answer": "Mrs. Mrs"
+  },
+  {
+   "passage": "\"Why, what's the matter with you?\" asked Miss Annushka, with exceeding sharpness.",
+   "name": "Miss Annushka",
+   "answer": "Miss Anushka"
+  },
+  {
+   "passage": "\"No, no, no,\" said Mr. Thesiger, understanding the condition.",
+   "name": "Mr. Thesiger",
+   "answer": "Mr. Standish"
+  }
+ ],
+ "mistakes_madeup": [
+  {
+   "passage": "\"I don't look down on it at all,\" said Kuzec Famote timidly. \"I don't",
+   "name": "Kuzec Famote",
+   "answer": "Kuzeci"
+  },
+  {
+   "passage": "or tale, if it is to be settled by nonsense of that sort,\" said Fihenuv, with disgust.",
+   "name": "Fihenuv",
+   "answer": "Fiheresuv"
+  },
+  {
+   "passage": "\"How do you mean for nothing?\" said Tuvu Ruru with a good-humored",
+   "name": "Tuvu Ruru",
+   "answer": "Tuvu"
+  },
+  {
+   "passage": "\"One more cheer for Cap'n Smollett,\" cried Rekuhaz Rozasori when the first",
+   "name": "Rekuhaz Rozasori",
+   "answer": "Rekuhazori"
+  },
+  {
+   "passage": "\"Nor I,\" said Nuge Rizobamu faintly. \"It's lucky",
+   "name": "Nuge Rizobamu",
+   "answer": "Nugezobam"
+  },
+  {
+   "passage": "\"It's dirty,\" replied Sarodaja Nifilu, making a grimace.",
+   "name": "Sarodaja Nifilu",
+   "answer": "Sarodajaja"
+  }
+ ],
+ "demo": {
+  "\"Come here at once!\" cried Aleksander, and the dog ran to him.": "Alexander",
+  "\"I am sure you will be happy,\" said Elinor, smiling.": "Elinor",
+  "\"We shall see,\" said Captain Mirabel Quost, and he turned to the window.": "Captain Mirabel"
+ }
+}

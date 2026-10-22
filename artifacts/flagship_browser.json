@@ -1,0 +1,134 @@
+{
+ "batch": {
+  "js": [
+   {
+    "tokens": 1,
+    "ms": 21.079209999999875
+   },
+   {
+    "tokens": 2,
+    "ms": 41.66922700000032
+   },
+   {
+    "tokens": 3,
+    "ms": 61.79938299999958
+   },
+   {
+    "tokens": 5,
+    "ms": 103.2943780000005
+   },
+   {
+    "tokens": 7,
+    "ms": 147.92034000000058
+   }
+  ],
+  "simd": [
+   {
+    "tokens": 1,
+    "ms": 1.4414949999918463
+   },
+   {
+    "tokens": 2,
+    "ms": 1.939131000006455
+   },
+   {
+    "tokens": 3,
+    "ms": 2.8494620000128634
+   },
+   {
+    "tokens": 5,
+    "ms": 3.86822299999767
+   },
+   {
+    "tokens": 7,
+    "ms": 5.356885000001057
+   }
+  ]
+ },
+ "speculative": [
+  {
+   "engine": "js",
+   "temperature": 0,
+   "k": 2,
+   "plain_ms": 31.134888216666656,
+   "fast_ms": 49.90077675666667,
+   "accepted": 146,
+   "proposed": 310,
+   "same_text": true
+  },
+  {
+   "engine": "js",
+   "temperature": 0,
+   "k": 4,
+   "plain_ms": 31.134888216666656,
+   "fast_ms": 58.553478246666664,
+   "accepted": 170,
+   "proposed": 524,
+   "same_text": true
+  },
+  {
+   "engine": "js",
+   "temperature": 0.7,
+   "k": 2,
+   "plain_ms": 30.731245523333346,
+   "fast_ms": 44.01464564333335,
+   "accepted": 158,
+   "proposed": 296,
+   "same_text": null
+  },
+  {
+   "engine": "js",
+   "temperature": 0.7,
+   "k": 4,
+   "plain_ms": 30.731245523333346,
+   "fast_ms": 58.44605633333335,
+   "accepted": 189,
+   "proposed": 492,
+   "same_text": null
+  },
+  {
+   "engine": "simd",
+   "temperature": 0,
+   "k": 2,
+   "plain_ms": 1.753479203333312,
+   "fast_ms": 2.6222531099999715,
+   "accepted": 146,
+   "proposed": 310,
+   "same_text": true
+  },
+  {
+   "engine": "simd",
+   "temperature": 0,
+   "k": 4,
+   "plain_ms": 1.753479203333312,
+   "fast_ms": 2.5992588200000077,
+   "accepted": 170,
+   "proposed": 524,
+   "same_text": true
+  },
+  {
+   "engine": "simd",
+   "temperature": 0.7,
+   "k": 2,
+   "plain_ms": 2.004347333333329,
+   "fast_ms": 3.0542305333333206,
+   "accepted": 158,
+   "proposed": 296,
+   "same_text": null
+  },
+  {
+   "engine": "simd",
+   "temperature": 0.7,
+   "k": 4,
+   "plain_ms": 2.004347333333329,
+   "fast_ms": 3.366346370000004,
+   "accepted": 186,
+   "proposed": 508,
+   "same_text": null
+  }
+ ],
+ "draft_ms": {
+  "js": 0.6633480000018608,
+  "simd": 0.09176500000467058
+ }
+}

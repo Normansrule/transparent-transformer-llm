@@ -1,0 +1,23 @@
+What does a perceptron compute?	z = w·x + b, then ŷ = 1 if z ≥ 0 else 0.
+The perceptron learning rule?	w ← w + η(y − ŷ)x and b ← b + η(y − ŷ): nothing changes when the prediction is right.
+Why is w perpendicular to the decision boundary?	For two points p, q on the boundary, w·(p − q) = (−b) − (−b) = 0.
+Novikoff's convergence theorem?	If some unit u separates the data with margin γ and every input has length ≤ R, the perceptron makes at most (R/γ)² mistakes.
+Why can't one perceptron learn XOR?	(0,1) and (1,0) need w₂+b ≥ 0 and w₁+b ≥ 0; adding gives w₁+w₂+b ≥ −b > 0, contradicting (1,1) → 0.
+Does the learning rate change a perceptron's mistakes from zero weights?	No. Weights are always η times a fixed vector, so every prediction is identical for any η > 0.
+Why is −∇L the steepest descent direction?	By Cauchy–Schwarz, ∇L·Δ ≥ −|∇L||Δ|, with equality when Δ points along −∇L.
+Largest stable step for gradient descent on ½wᵀAw?	η < 2/λ_max. Each eigen-direction is multiplied by (1 − ηλᵢ) per step.
+What is the condition number κ, and why does it matter?	λ_max/λ_min. Plain GD's best contraction per step is (κ−1)/(κ+1); momentum improves it to (√κ−1)/(√κ+1).
+Why does Adam divide by 1 − β^t?	Averages that start at zero are biased low: E[m_t] = (1 − β₁^t)·E[g]. Dividing removes the bias.
+How big is Adam's first step?	m̂/√v̂ = g/|g|, so every parameter moves by about η, whatever its gradient's size.
+How does AdamW differ from Adam with L2?	AdamW shrinks weights directly, θ ← (1 − ηλ)θ, instead of adding λθ to the gradient, where it would be divided by √v̂.
+What is the softmax Jacobian?	∂pᵢ/∂zⱼ = pᵢ(δᵢⱼ − pⱼ); backprop uses p ⊙ (d − ⟨d, p⟩).
+Gradient of cross-entropy with respect to the logits?	p − e_y: probabilities minus the one-hot answer. Sums to zero; every entry is in [−1, 1].
+What loss does uniform guessing give, and what is perplexity?	ln V (ln 768 = 6.644 here). Perplexity e^loss is the effective number of choices.
+Gradients of a linear layer Y = XW + b?	∂W = Xᵀ∂Y, ∂b = Σ rows of ∂Y, ∂X = ∂Y Wᵀ.
+Why divide attention scores by √d_h?	With unit-variance entries, Var(q·k) = d_h; dividing restores variance 1 and keeps the softmax out of saturation.
+Why does training cost about 6 × parameters × tokens?	2 operations per weight per token forward, 4 more backward (one for ∂X, one for ∂W).
+What is the exact solution of max E[r] − β·KL(π‖π_ref)?	π* ∝ π_ref · e^(r/β): the reference model re-weighted by exponentiated reward.
+Why does Z(x) cancel in DPO?	It is the same for both answers to one prompt, and Bradley–Terry only uses the difference of rewards.
+What is the log-derivative trick?	∇E[R] = E[R ∇log π], because ∇π = π∇log π. It is the basis of REINFORCE.
+Why does a baseline not bias REINFORCE?	E[b ∇log π] = b ∇Σπ = b ∇1 = 0, as long as b does not depend on the sampled answer.
+RMS error of uniform rounding with step s?	s/√12. Measured on this model's 8-bit weights: 0.000750, exactly as predicted.

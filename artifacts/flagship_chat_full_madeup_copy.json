@@ -1,0 +1,179 @@
+{
+ "base": "docs/flagship.bin (8-bit)",
+ "method": "full",
+ "names": "madeup",
+ "rank": null,
+ "trainable": 4724480,
+ "lr": 0.001,
+ "train_examples": 13116,
+ "test_examples": 127,
+ "steps": 2400,
+ "replay": true,
+ "copy": true,
+ "before": {
+  "accuracy_real": 0.0,
+  "first_token_real": 0.023622047244094488,
+  "accuracy_swapped": 0.0,
+  "first_token_swapped": 0.07086614173228346,
+  "accuracy_madeup": 0.0,
+  "first_token_madeup": 0.03937007874015748,
+  "copy_probe": 0.04282407407407408,
+  "heldout_loss": 2.769396117254631
+ },
+ "samples_before": [
+  {
+   "passage": "\"And a good wife poor Harriet has been,\" said Mrs. Plymdale. \"She thinks her",
+   "name": "Mrs. Plymdale",
+   "answer": "]-Heavens!"
+  },
+  {
+   "passage": "\"The physician may be mistaken!\" exclaimed Dantes. \"And as for",
+   "name": "Dantes",
+   "answer": "Arms, I am su"
+  },
+  {
+   "passage": "\"Is he quite gone away?\" said Mrs. Bulstrode, anxiously but for",
+   "name": "Mrs. Bulstrode",
+   "answer": "]\n\"It is a very"
+  },
+  {
+   "passage": "\"Indeed?\" said Morrel. \"I had been",
+   "name": "Morrel",
+   "answer": "]-Heavens!"
+  }
+ ],
+ "after": {
+  "accuracy_real": 0.12598425196850394,
+  "first_token_real": 0.8661417322834646,
+  "accuracy_swapped": 0.07086614173228346,
+  "first_token_swapped": 0.8661417322834646,
+  "accuracy_madeup": 0.8267716535433071,
+  "first_token_madeup": 1.0,
+  "copy_probe": 0.3761574074074074,
+  "heldout_loss": 2.847919424004429
+ },
+ "seconds": 2994.5,
+ "samples_after": [
+  {
+   "passage": "\"And a good wife poor Harriet has been,\" said Mrs. Plymdale. \"She thinks her",
+   "name": "Mrs. Plymdale",
+   "answer": "Mrs. Pararale"
+  },
+  {
+   "passage": "\"The physician may be mistaken!\" exclaimed Dantes. \"And as for",
+   "name": "Dantes",
+   "answer": "Dened"
+  },
+  {
+   "passage": "\"Is he quite gone away?\" said Mrs. Bulstrode, anxiously but for",
+   "name": "Mrs. Bulstrode",
+   "answer": "Mrs. Bululat"
+  },
+  {
+   "passage": "\"Indeed?\" said Morrel. \"I had been",
+   "name": "Morrel",
+   "answer": "Morag"
+  }
+ ],
+ "mistakes_real": [
+  {
+   "passage": "\"And a good wife poor Harriet has been,\" said Mrs. Plymdale. \"She thinks her",
+   "name": "Mrs. Plymdale",
+   "answer": "Mrs. Pararale"
+  },
+  {
+   "passage": "\"The physician may be mistaken!\" exclaimed Dantes. \"And as for",
+   "name": "Dantes",
+   "answer": "Dened"
+  },
+  {
+   "passage": "\"Is he quite gone away?\" said Mrs. Bulstrode, anxiously but for",
+   "name": "Mrs. Bulstrode",
+   "answer": "Mrs. Bululat"
+  },
+  {
+   "passage": "\"Indeed?\" said Morrel. \"I had been",
+   "name": "Morrel",
+   "answer": "Morag"
+  },
+  {
+   "passage": "\"I don't look down on it at all,\" said Konstantin Levin timidly. \"I don't",
+   "name": "Konstantin Levin",
+   "answer": "Konininon"
+  },
+  {
+   "passage": " we may well besiege the Mercy-seat for our protection,\" said Mr. Bulstrode, not intending to",
+   "name": "Mr. Bulstrode",
+   "answer": "Mr. Bulula"
+  }
+ ],
+ "mistakes_swapped": [
+  {
+   "passage": "\"And a good wife poor Harriet has been,\" said Mrs. March. \"She thinks her",
+   "name": "Mrs. March",
+   "answer": "Mrs. Mar"
+  },
+  {
+   "passage": "\"The physician may be mistaken!\" exclaimed Nancy. \"And as for",
+   "name": "Nancy",
+   "answer": "Nenon"
+  },
+  {
+   "passage": "\"Is he quite gone away?\" said Mrs. Pearl, anxiously but for",
+   "name": "Mrs. Pearl",
+   "answer": "Mrs. Pevar"
+  },
+  {
+   "passage": "\"Indeed?\" said Coavinses. \"I had been",
+   "name": "Coavinses",
+   "answer": "Covinines"
+  },
+  {
+   "passage": "\"I don't look down on it at all,\" said John Clay timidly. \"I don't",
+   "name": "John Clay",
+   "answer": "Johor"
+  },
+  {
+   "passage": ", we may well besiege the Mercy-seat for our protection,\" said Mr. Morrel, not intending to",
+   "name": "Mr. Morrel",
+   "answer": "Mr. Morag"
+  }
+ ],
+ "mistakes_madeup": [
+  {
+   "passage": "\"I don't look down on it at all,\" said Kuzec Famote timidly. \"I don't",
+   "name": "Kuzec Famote",
+   "answer": "Kuzec"
+  },
+  {
+   "passage": " well besiege the Mercy-seat for our protection,\" said Mr. Sebalijul, not intending to",
+   "name": "Mr. Sebalijul",
+   "answer": "Mr. Sebalij"
+  },
+  {
+   "passage": "\"Name him Demijohn, and call him Demi for short,\" said Kaletapa",
+   "name": "Kaletapa",
+   "answer": "Kalejoh"
+  },
+  {
+   "passage": " young relative of Mr. Casaubon's,\" said Sir Secuh, promptly. His good-nature",
+   "name": "Sir Secuh",
+   "answer": "Sir Tecuh"
+  },
+  {
+   "passage": " family, before one decides upon what he can do,\" replied Mrs. Lucogerov. \"One ought to",
+   "name": "Mrs. Lucogerov",
+   "answer": "Mrs. Lucoger"
+  },
+  {
+   "passage": "\"Ah! indeed!\" said Miss Fujekudef. \"I am very",
+   "name": "Miss Fujekudef",
+   "answer": "Miss Fujekude"
+  }
+ ],
+ "demo": {
+  "\"Come here at once!\" cried Aleksander, and the dog ran to him.": "Wonar",
+  "\"I am sure you will be happy,\" said Elinor, smiling.": "Faroron",
+  "\"We shall see,\" said Captain Mirabel Quost, and he turned to the window.": "Captain Wentifabm"
+ }
+}

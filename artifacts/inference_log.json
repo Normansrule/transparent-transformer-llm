@@ -1,0 +1,1451 @@
+{
+ "kv": [
+  {
+   "prompt": "The climate of Oslo",
+   "same": true,
+   "plain_s": 0.16741582000031485,
+   "cached_s": 0.02146160700067412,
+   "tokens_processed_plain": 1425,
+   "tokens_processed_cached": 53
+  },
+  {
+   "prompt": "In winter Chicago",
+   "same": true,
+   "plain_s": 0.15299850600058562,
+   "cached_s": 0.021684904000721872,
+   "tokens_processed_plain": 1425,
+   "tokens_processed_cached": 53
+  },
+  {
+   "prompt": "People in Tokyo often",
+   "same": true,
+   "plain_s": 0.13928086100168002,
+   "cached_s": 0.017698503001156496,
+   "tokens_processed_plain": 1475,
+   "tokens_processed_cached": 54
+  }
+ ],
+ "spec": [
+  {
+   "draft": "nano",
+   "target": "lesson",
+   "draft_params": 39392,
+   "target_params": 153344,
+   "rows": [
+    {
+     "prompt": "The climate of Oslo",
+     "same": true,
+     "target_passes": 9,
+     "accepted": 32,
+     "proposed": 35,
+     "target_s": 0.09818832599921734,
+     "spec_s": 0.06718873999852804,
+     "text": " is cold and clear. Summer in Oslo is mild and clear. Winter in Oslo is very cold and snowy.\nIf you visit Moscow in Russia, expect cold and cloudy days. Many",
+     "rounds": [
+      {
+       "guess": [
+        " is",
+        " cold",
+        " and",
+        " clear"
+       ],
+       "accepted": 4,
+       "target": "."
+      },
+      {
+       "guess": [
+        " Summer",
+        " in",
+        " Oslo",
+        " is"
+       ],
+       "accepted": 4,
+       "target": " mild"
+      },
+      {
+       "guess": [
+        " and",
+        " clear",
+        ".",
+        " Winter"
+       ],
+       "accepted": 4,
+       "target": " in"
+      },
+      {
+       "guess": [
+        " Oslo",
+        " is",
+        " very",
+        " cold"
+       ],
+       "accepted": 4,
+       "target": " and"
+      },
+      {
+       "guess": [
+        " snowy",
+        ".",
+        "\n",
+        "Weather"
+       ],
+       "accepted": 3,
+       "target": "If"
+      },
+      {
+       "guess": [
+        " you",
+        " visit",
+        " San",
+        " Diego"
+       ],
+       "accepted": 2,
+       "target": " Moscow"
+      },
+      {
+       "guess": [
+        " in",
+        " R",
+        "us",
+        "s"
+       ],
+       "accepted": 4,
+       "target": "ia"
+      },
+      {
+       "guess": [
+        ",",
+        " expect",
+        " cold",
+        " and"
+       ],
+       "accepted": 4,
+       "target": " cloudy"
+      },
+      {
+       "guess": [
+        " days",
+        ".",
+        " Many"
+       ],
+       "accepted": 3,
+       "target": " people"
+      }
+     ]
+    },
+    {
+     "prompt": "In winter Chicago",
+     "same": true,
+     "target_passes": 12,
+     "accepted": 29,
+     "proposed": 46,
+     "target_s": 0.0939061170010973,
+     "spec_s": 0.1004451959997823,
+     "text": " is cold and windy.\nWeather report for Miami: hot and humid, with a high of 81 degrees.\nThe climate of Paris is mild and cloudy. Summer in Paris is warm and sunny",
+     "rounds": [
+      {
+       "guess": [
+        " is",
+        " about",
+        " 5",
+        "5"
+       ],
+       "accepted": 1,
+       "target": " cold"
+      },
+      {
+       "guess": [
+        " and",
+        " clear",
+        ".",
+        "\n"
+       ],
+       "accepted": 1,
+       "target": " windy"
+      },
+      {
+       "guess": [
+        ".",
+        "\n",
+        "Weather",
+        " report"
+       ],
+       "accepted": 4,
+       "target": " for"
+      },
+      {
+       "guess": [
+        " Oslo",
+        ":",
+        " cold",
+        " and"
+       ],
+       "accepted": 0,
+       "target": " Miami"
+      },
+      {
+       "guess": [
+        ":",
+        " hot",
+        " and",
+        " humid"
+       ],
+       "accepted": 4,
+       "target": ","
+      },
+      {
+       "guess": [
+        " with",
+        " a",
+        " high",
+        " of"
+       ],
+       "accepted": 4,
+       "target": " 8"
+      },
+      {
+       "guess": [
+        "3",
+        " degrees",
+        ".",
+        "\n"
+       ],
+       "accepted": 0,
+       "target": "1"
+      },
+      {
+       "guess": [
+        " degrees",
+        ".",
+        "\n",
+        "Weather"
+       ],
+       "accepted": 3,
+       "target": "The"
+      },
+      {
+       "guess": [
+        " climate",
+        " of",
+        " Mexico",
+        " City"
+       ],
+       "accepted": 2,
+       "target": " Paris"
+      },
+      {
+       "guess": [
+        " is",
+        " mild",
+        " and",
+        " cloudy"
+       ],
+       "accepted": 4,
+       "target": "."
+      },
+      {
+       "guess": [
+        " Summer",
+        " in",
+        " Paris",
+        " is"
+       ],
+       "accepted": 4,
+       "target": " warm"
+      },
+      {
+       "guess": [
+        " and",
+        " sunny"
+       ],
+       "accepted": 2,
+       "target": "."
+      }
+     ]
+    },
+    {
+     "prompt": "People in Tokyo often",
+     "same": true,
+     "target_passes": 10,
+     "accepted": 31,
+     "proposed": 37,
+     "target_s": 0.12450850500135857,
+     "spec_s": 0.07630174900077691,
+     "text": " watch the cherry trees.\nThe climate of Oslo is cold and clear. Summer in Oslo is mild and clear. Winter in Oslo is very cold and snowy.\nThe climate",
+     "rounds": [
+      {
+       "guess": [
+        " wat",
+        "ch",
+        " the",
+        " c"
+       ],
+       "accepted": 4,
+       "target": "he"
+      },
+      {
+       "guess": [
+        "r",
+        "ry",
+        " t",
+        "rees"
+       ],
+       "accepted": 4,
+       "target": "."
+      },
+      {
+       "guess": [
+        "\n",
+        "Weather",
+        " report",
+        " for"
+       ],
+       "accepted": 1,
+       "target": "The"
+      },
+      {
+       "guess": [
+        " climate",
+        " of",
+        " Rome",
+        " is"
+       ],
+       "accepted": 2,
+       "target": " Oslo"
+      },
+      {
+       "guess": [
+        " is",
+        " cold",
+        " and",
+        " clear"
+       ],
+       "accepted": 4,
+       "target": "."
+      },
+      {
+       "guess": [
+        " Summer",
+        " in",
+        " Oslo",
+        " is"
+       ],
+       "accepted": 4,
+       "target": " mild"
+      },
+      {
+       "guess": [
+        " and",
+        " clear",
+        ".",
+        " Winter"
+       ],
+       "accepted": 4,
+       "target": " in"
+      },
+      {
+       "guess": [
+        " Oslo",
+        " is",
+        " very",
+        " cold"
+       ],
+       "accepted": 4,
+       "target": " and"
+      },
+      {
+       "guess": [
+        " snowy",
+        ".",
+        "\n",
+        "Weather"
+       ],
+       "accepted": 3,
+       "target": "The"
+      },
+      {
+       "guess": [
+        " climate"
+       ],
+       "accepted": 1,
+       "target": " of"
+      }
+     ]
+    },
+    {
+     "prompt": "The weather in Los Angeles is",
+     "same": true,
+     "target_passes": 12,
+     "accepted": 29,
+     "proposed": 42,
+     "target_s": 0.1115259669986699,
+     "spec_s": 0.109476342000562,
+     "text": " usually sunny and warm. A normal day in Los Angeles is about 75 degrees.\nQuestions people ask about the weather: What is the weather like in Dubai? What is the weather in Dubai?",
+     "rounds": [
+      {
+       "guess": [
+        " sunny",
+        " and",
+        " warm",
+        "."
+       ],
+       "accepted": 0,
+       "target": " usually"
+      },
+      {
+       "guess": [
+        " sunny",
+        " and",
+        " warm",
+        "."
+       ],
+       "accepted": 4,
+       "target": " A"
+      },
+      {
+       "guess": [
+        " normal",
+        " day",
+        " in",
+        " Los"
+       ],
+       "accepted": 4,
+       "target": " Angeles"
+      },
+      {
+       "guess": [
+        " is",
+        " about",
+        " 7",
+        "5"
+       ],
+       "accepted": 4,
+       "target": " degrees"
+      },
+      {
+       "guess": [
+        ".",
+        "\n",
+        "The",
+        " climate"
+       ],
+       "accepted": 2,
+       "target": "Questions"
+      },
+      {
+       "guess": [
+        " people",
+        " ask",
+        " about",
+        " the"
+       ],
+       "accepted": 4,
+       "target": " weather"
+      },
+      {
+       "guess": [
+        ":",
+        " What",
+        " is",
+        " the"
+       ],
+       "accepted": 4,
+       "target": " weather"
+      },
+      {
+       "guess": [
+        " like",
+        " in",
+        " San",
+        " Diego"
+       ],
+       "accepted": 2,
+       "target": " Dubai"
+      },
+      {
+       "guess": [
+        "?",
+        " What",
+        " is",
+        " the"
+       ],
+       "accepted": 4,
+       "target": " weather"
+      },
+      {
+       "guess": [
+        " like",
+        " in",
+        " Beijing"
+       ],
+       "accepted": 0,
+       "target": " in"
+      },
+      {
+       "guess": [
+        " Anchorage",
+        "?"
+       ],
+       "accepted": 0,
+       "target": " Dubai"
+      },
+      {
+       "guess": [
+        "?"
+       ],
+       "accepted": 1,
+       "target": " What"
+      }
+     ]
+    },
+    {
+     "prompt": "Summer in Madrid",
+     "same": true,
+     "target_passes": 9,
+     "accepted": 31,
+     "proposed": 36,
+     "target_s": 0.11540681900078198,
+     "spec_s": 0.07306053700085613,
+     "text": ". The weather in Madrid is usually sunny and dry. In summer it is very hot and dry and in winter it is cool and clear. People in Madrid often eat dinner late.\nQuestions",
+     "rounds": [
+      {
+       "guess": [
+        " is",
+        " usually",
+        " sunny",
+        " and"
+       ],
+       "accepted": 0,
+       "target": "."
+      },
+      {
+       "guess": [
+        " The",
+        " weather",
+        " in",
+        " Madrid"
+       ],
+       "accepted": 4,
+       "target": " is"
+      },
+      {
+       "guess": [
+        " usually",
+        " sunny",
+        " and",
+        " dry"
+       ],
+       "accepted": 4,
+       "target": "."
+      },
+      {
+       "guess": [
+        " In",
+        " summer",
+        " it",
+        " is"
+       ],
+       "accepted": 4,
+       "target": " very"
+      },
+      {
+       "guess": [
+        " hot",
+        " and",
+        " dry",
+        " and"
+       ],
+       "accepted": 4,
+       "target": " in"
+      },
+      {
+       "guess": [
+        " winter",
+        " it",
+        " is",
+        " warm"
+       ],
+       "accepted": 3,
+       "target": " cool"
+      },
+      {
+       "guess": [
+        " and",
+        " clear",
+        ".",
+        " People"
+       ],
+       "accepted": 4,
+       "target": " in"
+      },
+      {
+       "guess": [
+        " Madrid",
+        " often",
+        " eat",
+        " d"
+       ],
+       "accepted": 4,
+       "target": "inner"
+      },
+      {
+       "guess": [
+        " l",
+        "ate",
+        ".",
+        "\n"
+       ],
+       "accepted": 4,
+       "target": "Questions"
+      }
+     ]
+    },
+    {
+     "prompt": "If you visit Seattle",
+     "same": true,
+     "target_passes": 9,
+     "accepted": 31,
+     "proposed": 36,
+     "target_s": 0.10282412200103863,
+     "spec_s": 0.08809074400051031,
+     "text": " in Washington, expect cloudy and rainy days. Many people there carry an umbrella.\nThe climate of Paris is mild and cloudy. Summer in Paris is warm and sunny. Winter in",
+     "rounds": [
+      {
+       "guess": [
+        " in",
+        " W",
+        "as",
+        "h"
+       ],
+       "accepted": 4,
+       "target": "ing"
+      },
+      {
+       "guess": [
+        "ton",
+        ",",
+        " expect",
+        " cloudy"
+       ],
+       "accepted": 4,
+       "target": " and"
+      },
+      {
+       "guess": [
+        " rainy",
+        " days",
+        ".",
+        " Many"
+       ],
+       "accepted": 4,
+       "target": " people"
+      },
+      {
+       "guess": [
+        " there",
+        " carry",
+        " an",
+        " umbrella"
+       ],
+       "accepted": 4,
+       "target": "."
+      },
+      {
+       "guess": [
+        "\n",
+        "Weather",
+        " report",
+        " for"
+       ],
+       "accepted": 1,
+       "target": "The"
+      },
+      {
+       "guess": [
+        " climate",
+        " of",
+        " San",
+        " Francisco"
+       ],
+       "accepted": 2,
+       "target": " Paris"
+      },
+      {
+       "guess": [
+        " is",
+        " mild",
+        " and",
+        " cloudy"
+       ],
+       "accepted": 4,
+       "target": "."
+      },
+      {
+       "guess": [
+        " Summer",
+        " in",
+        " Paris",
+        " is"
+       ],
+       "accepted": 4,
+       "target": " warm"
+      },
+      {
+       "guess": [
+        " and",
+        " sunny",
+        ".",
+        " Winter"
+       ],
+       "accepted": 4,
+       "target": " in"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "draft": "lesson",
+   "target": "medium",
+   "draft_params": 153344,
+   "target_params": 899840,
+   "rows": [
+    {
+     "prompt": "The climate of Oslo",
+     "same": true,
+     "target_passes": 10,
+     "accepted": 31,
+     "proposed": 37,
+     "target_s": 0.333077024000886,
+     "spec_s": 0.21100828599992383,
+     "text": " is cold and clear. Summer in Oslo is mild and clear. Winter in Oslo is very cold and snowy.\nWeather report for Beijing: dry and windy, with a high of 60 degrees.",
+     "rounds": [
+      {
+       "guess": [
+        " is",
+        " cold",
+        " and",
+        " clear"
+       ],
+       "accepted": 4,
+       "target": "."
+      },
+      {
+       "guess": [
+        " Summer",
+        " in",
+        " Oslo",
+        " is"
+       ],
+       "accepted": 4,
+       "target": " mild"
+      },
+      {
+       "guess": [
+        " and",
+        " clear",
+        ".",
+        " Winter"
+       ],
+       "accepted": 4,
+       "target": " in"
+      },
+      {
+       "guess": [
+        " Oslo",
+        " is",
+        " very",
+        " cold"
+       ],
+       "accepted": 4,
+       "target": " and"
+      },
+      {
+       "guess": [
+        " snowy",
+        ".",
+        "\n",
+        "If"
+       ],
+       "accepted": 3,
+       "target": "Weather"
+      },
+      {
+       "guess": [
+        " report",
+        " for",
+        " San",
+        " Diego"
+       ],
+       "accepted": 2,
+       "target": " Beijing"
+      },
+      {
+       "guess": [
+        ":",
+        " dry",
+        " and",
+        " windy"
+       ],
+       "accepted": 4,
+       "target": ","
+      },
+      {
+       "guess": [
+        " with",
+        " a",
+        " high",
+        " of"
+       ],
+       "accepted": 4,
+       "target": " 6"
+      },
+      {
+       "guess": [
+        "2",
+        " degrees",
+        "."
+       ],
+       "accepted": 0,
+       "target": "0"
+      },
+      {
+       "guess": [
+        " degrees",
+        "."
+       ],
+       "accepted": 2,
+       "target": "\n"
+      }
+     ]
+    },
+    {
+     "prompt": "In winter Chicago",
+     "same": true,
+     "target_passes": 9,
+     "accepted": 32,
+     "proposed": 36,
+     "target_s": 0.337360813999112,
+     "spec_s": 0.17407487200034666,
+     "text": " is a city in Illinois. The weather in Chicago is usually windy and cool. In summer it is warm and humid and in winter it is cold and snowy. People in Chicago often",
+     "rounds": [
+      {
+       "guess": [
+        " is",
+        " cold",
+        " and",
+        " windy"
+       ],
+       "accepted": 1,
+       "target": " a"
+      },
+      {
+       "guess": [
+        " city",
+        " in",
+        " I",
+        "nd"
+       ],
+       "accepted": 3,
+       "target": "ll"
+      },
+      {
+       "guess": [
+        "in",
+        "o",
+        "is",
+        "."
+       ],
+       "accepted": 4,
+       "target": " The"
+      },
+      {
+       "guess": [
+        " weather",
+        " in",
+        " Chicago",
+        " is"
+       ],
+       "accepted": 4,
+       "target": " usually"
+      },
+      {
+       "guess": [
+        " windy",
+        " and",
+        " cool",
+        "."
+       ],
+       "accepted": 4,
+       "target": " In"
+      },
+      {
+       "guess": [
+        " summer",
+        " it",
+        " is",
+        " warm"
+       ],
+       "accepted": 4,
+       "target": " and"
+      },
+      {
+       "guess": [
+        " humid",
+        " and",
+        " in",
+        " winter"
+       ],
+       "accepted": 4,
+       "target": " it"
+      },
+      {
+       "guess": [
+        " is",
+        " cold",
+        " and",
+        " snowy"
+       ],
+       "accepted": 4,
+       "target": "."
+      },
+      {
+       "guess": [
+        " People",
+        " in",
+        " Chicago",
+        " often"
+       ],
+       "accepted": 4,
+       "target": " walk"
+      }
+     ]
+    },
+    {
+     "prompt": "People in Tokyo often",
+     "same": true,
+     "target_passes": 9,
+     "accepted": 32,
+     "proposed": 35,
+     "target_s": 0.36679884499972104,
+     "spec_s": 0.20657057000062196,
+     "text": " watch the cherry trees.\nWind is air that moves from a place with high pressure to a place with low pressure.\nThe climate of San Francisco",
+     "rounds": [
+      {
+       "guess": [
+        " wat",
+        "ch",
+        " the",
+        " c"
+       ],
+       "accepted": 4,
+       "target": "he"
+      },
+      {
+       "guess": [
+        "r",
+        "ry",
+        " t",
+        "rees"
+       ],
+       "accepted": 4,
+       "target": "."
+      },
+      {
+       "guess": [
+        "\n",
+        "The",
+        " climate",
+        " of"
+       ],
+       "accepted": 1,
+       "target": "W"
+      },
+      {
+       "guess": [
+        "ind",
+        " is",
+        " air",
+        " that"
+       ],
+       "accepted": 4,
+       "target": " m"
+      },
+      {
+       "guess": [
+        "o",
+        "v",
+        "es",
+        " from"
+       ],
+       "accepted": 4,
+       "target": " a"
+      },
+      {
+       "guess": [
+        " place",
+        " with",
+        " high",
+        " pressure"
+       ],
+       "accepted": 4,
+       "target": " to"
+      },
+      {
+       "guess": [
+        " a",
+        " place",
+        " with",
+        " l"
+       ],
+       "accepted": 4,
+       "target": "ow"
+      },
+      {
+       "guess": [
+        " pressure",
+        ".",
+        "\n",
+        "The"
+       ],
+       "accepted": 4,
+       "target": " climate"
+      },
+      {
+       "guess": [
+        " of",
+        " San",
+        " Francisco"
+       ],
+       "accepted": 3,
+       "target": " is"
+      }
+     ]
+    },
+    {
+     "prompt": "The weather in Los Angeles is",
+     "same": true,
+     "target_passes": 10,
+     "accepted": 31,
+     "proposed": 40,
+     "target_s": 0.42831512699922314,
+     "spec_s": 0.23765647300024284,
+     "text": " usually sunny and warm. In summer it is hot and dry and in winter it is mild and clear. People in Los Angeles often go to the beach.\nIf you visit Seoul in South",
+     "rounds": [
+      {
+       "guess": [
+        " usually",
+        " sunny",
+        " and",
+        " warm"
+       ],
+       "accepted": 4,
+       "target": "."
+      },
+      {
+       "guess": [
+        " A",
+        " normal",
+        " day",
+        " in"
+       ],
+       "accepted": 0,
+       "target": " In"
+      },
+      {
+       "guess": [
+        " summer",
+        " it",
+        " is",
+        " hot"
+       ],
+       "accepted": 4,
+       "target": " and"
+      },
+      {
+       "guess": [
+        " dry",
+        " and",
+        " in",
+        " winter"
+       ],
+       "accepted": 4,
+       "target": " it"
+      },
+      {
+       "guess": [
+        " is",
+        " mild",
+        " and",
+        " clear"
+       ],
+       "accepted": 4,
+       "target": "."
+      },
+      {
+       "guess": [
+        " People",
+        " in",
+        " Los",
+        " Angeles"
+       ],
+       "accepted": 4,
+       "target": " often"
+      },
+      {
+       "guess": [
+        " go",
+        " to",
+        " the",
+        " beach"
+       ],
+       "accepted": 4,
+       "target": "."
+      },
+      {
+       "guess": [
+        "\n",
+        "Weather",
+        " report",
+        " for"
+       ],
+       "accepted": 1,
+       "target": "If"
+      },
+      {
+       "guess": [
+        " you",
+        " visit",
+        " Miami",
+        " in"
+       ],
+       "accepted": 2,
+       "target": " Seoul"
+      },
+      {
+       "guess": [
+        " in",
+        " S",
+        "out",
+        "h"
+       ],
+       "accepted": 4,
+       "target": " "
+      }
+     ]
+    },
+    {
+     "prompt": "Summer in Madrid",
+     "same": true,
+     "target_passes": 11,
+     "accepted": 30,
+     "proposed": 43,
+     "target_s": 0.3687670600011188,
+     "spec_s": 0.25230666500101506,
+     "text": " is usually sunny and dry. A normal day in Madrid is about 61 degrees.\nIf you visit London in England, expect cloudy and rainy days. Many people there carry an umbrella",
+     "rounds": [
+      {
+       "guess": [
+        ".",
+        " The",
+        " weather",
+        " in"
+       ],
+       "accepted": 0,
+       "target": " is"
+      },
+      {
+       "guess": [
+        " about",
+        " Los",
+        " Angeles",
+        " is"
+       ],
+       "accepted": 0,
+       "target": " usually"
+      },
+      {
+       "guess": [
+        " sunny",
+        " and",
+        " dry",
+        "."
+       ],
+       "accepted": 4,
+       "target": " A"
+      },
+      {
+       "guess": [
+        " normal",
+        " day",
+        " in",
+        " Madrid"
+       ],
+       "accepted": 4,
+       "target": " is"
+      },
+      {
+       "guess": [
+        " about",
+        " 6",
+        "6",
+        " degrees"
+       ],
+       "accepted": 2,
+       "target": "1"
+      },
+      {
+       "guess": [
+        " degrees",
+        ".",
+        "\n",
+        "Questions"
+       ],
+       "accepted": 3,
+       "target": "If"
+      },
+      {
+       "guess": [
+        " you",
+        " visit",
+        " Dubai",
+        " in"
+       ],
+       "accepted": 2,
+       "target": " London"
+      },
+      {
+       "guess": [
+        " in",
+        " E",
+        "n",
+        "g"
+       ],
+       "accepted": 4,
+       "target": "land"
+      },
+      {
+       "guess": [
+        ",",
+        " expect",
+        " cloudy",
+        " and"
+       ],
+       "accepted": 4,
+       "target": " rainy"
+      },
+      {
+       "guess": [
+        " days",
+        ".",
+        " Many",
+        " people"
+       ],
+       "accepted": 4,
+       "target": " there"
+      },
+      {
+       "guess": [
+        " carry",
+        " an",
+        " umbrella"
+       ],
+       "accepted": 3,
+       "target": "."
+      }
+     ]
+    },
+    {
+     "prompt": "If you visit Seattle",
+     "same": true,
+     "target_passes": 9,
+     "accepted": 31,
+     "proposed": 36,
+     "target_s": 0.351680313999168,
+     "spec_s": 0.21850054999958957,
+     "text": " in Washington, expect cloudy and rainy days. Many people there carry an umbrella.\nIf you visit Dubai in the United Arab Emirates",
+     "rounds": [
+      {
+       "guess": [
+        " in",
+        " W",
+        "as",
+        "h"
+       ],
+       "accepted": 4,
+       "target": "ing"
+      },
+      {
+       "guess": [
+        "ton",
+        ",",
+        " expect",
+        " cloudy"
+       ],
+       "accepted": 4,
+       "target": " and"
+      },
+      {
+       "guess": [
+        " rainy",
+        " days",
+        ".",
+        " Many"
+       ],
+       "accepted": 4,
+       "target": " people"
+      },
+      {
+       "guess": [
+        " there",
+        " carry",
+        " an",
+        " umbrella"
+       ],
+       "accepted": 4,
+       "target": "."
+      },
+      {
+       "guess": [
+        "\n",
+        "The",
+        " climate",
+        " of"
+       ],
+       "accepted": 1,
+       "target": "If"
+      },
+      {
+       "guess": [
+        " you",
+        " visit",
+        " Moscow",
+        " in"
+       ],
+       "accepted": 2,
+       "target": " Dubai"
+      },
+      {
+       "guess": [
+        " in",
+        " the",
+        " U",
+        "n"
+       ],
+       "accepted": 4,
+       "target": "it"
+      },
+      {
+       "guess": [
+        "e",
+        "d",
+        " Ar",
+        "a"
+       ],
+       "accepted": 4,
+       "target": "b"
+      },
+      {
+       "guess": [
+        " E",
+        "m",
+        "ir",
+        "at"
+       ],
+       "accepted": 4,
+       "target": "es"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "memory": {
+  "GPT-2 small": {
+   "layers": 12,
+   "heads": 12,
+   "kv_heads": 12,
+   "head_dim": 64,
+   "context": 1024,
+   "MiB": 36.0,
+   "MiB_without_gqa": 36.0
+  },
+  "LLaMA 2 7B": {
+   "layers": 32,
+   "heads": 32,
+   "kv_heads": 32,
+   "head_dim": 128,
+   "context": 4096,
+   "MiB": 2048.0,
+   "MiB_without_gqa": 2048.0
+  },
+  "LLaMA 3 8B": {
+   "layers": 32,
+   "heads": 32,
+   "kv_heads": 8,
+   "head_dim": 128,
+   "context": 8192,
+   "MiB": 1024.0,
+   "MiB_without_gqa": 4096.0
+  },
+  "LLaMA 3 70B": {
+   "layers": 80,
+   "heads": 64,
+   "kv_heads": 8,
+   "head_dim": 128,
+   "context": 8192,
+   "MiB": 2560.0,
+   "MiB_without_gqa": 20480.0
+  },
+  "Mistral 7B": {
+   "layers": 32,
+   "heads": 32,
+   "kv_heads": 8,
+   "head_dim": 128,
+   "context": 8192,
+   "MiB": 1024.0,
+   "MiB_without_gqa": 4096.0
+  }
+ },
+ "modern_kv": {
+  "same": true,
+  "bytes_gqa": 27648,
+  "bytes_mha": 55296,
+  "tokens": 53
+ },
+ "spec_sample": {
+  "temperature": 1.0,
+  "rows": [
+   {
+    "prompt": "The climate of Oslo",
+    "passes": 11,
+    "text": " is cold and clear. Summer in Oslo is mild and clear. Winter in Oslo is very cold and snowy.\nWeather report for Toronto: cool and changeable, with a high of 42 degrees."
+   },
+   {
+    "prompt": "In winter Chicago",
+    "passes": 11,
+    "text": " is cloudy and in Chicago is usually windy and cool. A normal day in Chicago is about 52 degrees.\nThe climate of Rome is sunny and warm. Summer in Rome is hot and dry."
+   },
+   {
+    "prompt": "People in Tokyo often",
+    "passes": 10,
+    "text": " eat outside.\nThe climate of Oslo is cold and clear. Summer in Oslo is mild and clear. Winter in Oslo is very cold and snowy.\nSeattle is usually cloudy and rainy. A"
+   },
+   {
+    "prompt": "The weather in Los Angeles is",
+    "passes": 10,
+    "text": " usually sunny and warm. A normal day in Los Angeles is about 75 degrees.\nWeather report for San Diego: sunny and mild, with a high of 77 degrees.\nSnow forms when"
+   },
+   {
+    "prompt": "Summer in Madrid",
+    "passes": 9,
+    "text": ". The weather in Madrid is usually sunny and dry. In summer it is very hot and dry and in winter it is cool and clear. People in Madrid often eat dinner late.\nIf"
+   },
+   {
+    "prompt": "If you visit Seattle",
+    "passes": 9,
+    "text": " in Washington, expect cloudy and rainy days. Many people there carry an umbrella.\nThe climate of Lisbon is sunny and mild. Summer in Lisbon is warm and dry. Winter in"
+   }
+  ]
+ }
+}

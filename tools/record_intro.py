@@ -3,7 +3,7 @@ Records the intro film (docs/intro.html) frame by frame into assets/intro.gif, f
 GitHub READMEs cannot run JavaScript, but they do play GIFs, so this is how the film reaches github.com.
 
     pip install playwright && python -m playwright install chromium     # once
-    sudo apt install -y ffmpeg                                           # once
+    sudo apt install -y ffmpeg gifsicle                                  # once (gifsicle is optional: smaller GIFs)
     python tools/record_intro.py            # about a minute
 
 Because the film is a pure function of time, every frame is exact: no screen-recording jitter.
@@ -48,6 +48,8 @@ async def main() -> None:
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS), "-i", str(frames / "f%04d.png"), "-i", str(pal),
                     "-lavfi", f"{scale} [x]; [x][1:v] paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle", "-loop", "0", str(out)], check=True)
     shutil.rmtree(frames)
+    if shutil.which("gifsicle"):                    # optional (sudo apt install gifsicle): about 45% smaller, same look
+        subprocess.run(["gifsicle", "-O3", "--lossy=60", "-b", str(out)], check=True)
     print(f"wrote {out.relative_to(ROOT)}  ({out.stat().st_size / 1e6:.1f} MB, {n} frames)")
 
 

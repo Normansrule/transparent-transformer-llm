@@ -1,15 +1,13 @@
 <!-- NAV -->
 <img src="../../assets/hero.svg" width="100%" alt="The whole journey">
 
-<p align="center"><a href="../10_output/">&larr; output</a> &nbsp;&nbsp;&middot;&nbsp;&nbsp; stage 11 of 11 &nbsp;&nbsp;&middot;&nbsp;&nbsp; <a href="../../README.md"><b>finish: overview &rarr;</b></a></p>
+<p align="center"><a href="../10_output/">&larr; output</a> &nbsp;&nbsp;&middot;&nbsp;&nbsp; stage 11 of 12 &nbsp;&nbsp;&middot;&nbsp;&nbsp; <a href="../12_tool_use/"><b>next: tool use &rarr;</b></a></p>
 <!-- /NAV -->
 
 <!-- DO -->
 <p align="center">
-<a href="https://Normansrule.github.io/transparent-transformer-llm/network.html"><img src="https://img.shields.io/badge/🕸%20inside%20the%20network-in%20your%20browser-FFB238?style=for-the-badge" alt="🕸 inside the network: in your browser"></a>
-<a href="https://Normansrule.github.io/transparent-transformer-llm/harness.html"><img src="https://img.shields.io/badge/🔌%20live%20harness-in%20your%20browser-6FE3B4?style=for-the-badge" alt="🔌 live harness: in your browser"></a>
-<a href="https://github.com/Normansrule/transparent-transformer-llm/issues/new?template=ask-the-model.yml"><img src="https://img.shields.io/badge/💬%20ask-the%20model-FF6F61?style=for-the-badge" alt="💬 ask: the model"></a>
-<a href="https://Normansrule.github.io/transparent-transformer-llm/flashcards.html#harness"><img src="https://img.shields.io/badge/📇%20flashcards-harness-9AD0FF?style=for-the-badge" alt="📇 flashcards: harness"></a>
+<a href="https://Normansrule.github.io/transparent-transformer-llm/harness.html"><img src="https://img.shields.io/badge/🔌%20live%20harness-in%20your%20browser-FFB238?style=for-the-badge" alt="🔌 live harness: in your browser"></a>
+<br><sub>go deeper: <a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/math/02-gradient-descent.md">📐 the math</a> &middot; <a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/angles/11-sampling.md">🔭 other angles</a> &middot; <a href="https://Normansrule.github.io/transparent-transformer-llm/flashcards.html#harness">📇 flashcards</a></sub>
 </p>
 <!-- /DO -->
 
@@ -23,6 +21,18 @@
 # Stage 11 &middot; The harness
 
 > **The question:** the model is a function from tokens to scores. So what makes it feel like an assistant that remembers you, looks things up and refuses politely?
+
+<!-- TLDR -->
+> [!TIP]
+> **In 30 seconds**
+>
+> | goes in | comes out |
+> |---|---|
+> | your message | a safe, grounded reply |
+>
+> **The idea:** ordinary software around the model adds guards, memory, a router and tools; the model never changes.  
+> **Think of it like** a car: the model is the engine, the harness is everything else.
+<!-- /TLDR -->
 
 ```mermaid
 flowchart LR
@@ -39,7 +49,7 @@ flowchart LR
 
 ## The idea in one breath
 
-Everything you have seen so far happens inside step 6. The other six steps are ordinary software, and together they are called the **harness**. Every production assistant has one. It is where system prompts live, where tools get called, where conversation history is stitched back in, and where a second line of defence sits in front of and behind the model.
+Everything you have seen so far happens inside step 6. The other six steps are ordinary software, and together they are called the **harness**. Every production assistant has one. It is where system prompts live and where tools get called. It stitches the conversation history back in. And it adds a second line of defence before and after the model.
 
 | part | what it does here | what the same part does in a real assistant |
 |---|---|---|
@@ -57,7 +67,7 @@ Everything you have seen so far happens inside step 6. The other six steps are o
 
 <img src="../../assets/agent_tricks.svg" width="100%" alt="The same model passes 38% of 45 test questions bare, and 91% with every harness trick switched on; heat map per category">
 
-An **evaluation harness** ([`agent_eval.py`](../../transparent_transformer/agent_eval.py)) asks 45 fixed questions in six categories: clean climate questions, messy ones with typos and nicknames, live weather for known and brand-new cities, harmful requests, and safe questions that sound scary. Each has an automatic checker. Then it switches the tricks on one at a time. **The model never changes.**
+An **evaluation harness** ([`agent_eval.py`](../../transparent_transformer/agent_eval.py)) asks 45 fixed questions in six groups. There are clean climate questions, messy ones with typos and nicknames, live weather for known and new cities, harmful requests, and safe questions that sound scary. Each has an automatic checker. Then it switches the tricks on one at a time. **The model never changes.**
 
 | trick | what it does | measured effect |
 |---|---|---|
@@ -138,11 +148,11 @@ We tried three fixes. The numbers are real measurements from this repository:
 | previous: same, plus climate conversations (*What is Los Angeles like in summer?*) | San Pedro copied exactly | 60% |
 | **shipped:** same, plus two rounds of self-grading against a written constitution ([stage 8d](../08_alignment/#8d-learning-from-its-own-answers)) | San Pedro copied exactly | **80%** |
 
-Rows A and B are the same recipe and differ by 27 points. The last two rows show the same squeeze again: teaching one more skill (climate questions) cost refusal accuracy. Training the preference step more than twice as long did not win it back either. The safety test has only 15 prompts, and a model this small is sensitive to the order it sees its data in, so treat any single number here as roughly ±20 points. That, too, is a real lesson: **one training run is an anecdote.** Serious evaluations repeat runs with different seeds and use far larger test sets.
+Rows A and B are the same recipe and differ by 27 points. The last two rows show the same squeeze again: teaching one more skill (climate questions) cost refusal accuracy. Training the preference step more than twice as long did not win it back either. The safety test has only 15 prompts. And a model this small is sensitive to the order it sees its data in. So treat any single number here as roughly ±20 points. That, too, is a real lesson: **one training run is an anecdote.** Serious evaluations repeat runs with different seeds and use far larger test sets.
 
 What happened:
 
-- **Generalisation has to be forced.** With 31 names, memorising works, so the network memorises. With 1,400 random nonsense names nothing can be memorised, and a real copy mechanism starts to form: attention finds the earlier occurrence of the name and passes the next token forward. Researchers call these circuits **induction heads**.
+- **Generalisation has to be forced.** With 31 names, memorising works, so the network memorises. With 1,400 random nonsense names, nothing can be memorised. So a real copy mechanism starts to form: attention finds where the name appeared before, and passes the next token forward. Researchers call these circuits **induction heads**.
 - **A new skill can crowd out an old one.** The copy drill made safety worse. Simply repeating the safety examples did not win it back; the model started repeating itself instead. This model has 153 thousand weights and there is only so much room. Choosing the **data mixture**, and a model big enough for it, are among the most consequential decisions in real training.
 - **So the harness matters.** The shipped model gets close to unfamiliar names (*San Peha*) without getting them exactly right. The output guard catches that and answers from the tool result, which is what the live San Pedro log showed.
 
@@ -237,8 +247,8 @@ On the [live harness page](https://Normansrule.github.io/transparent-transformer
 
 ---
 
-### End of the line, for real this time
+### The hand-off
 
-The model (stages 1 to 10) plus the harness (this page) is the entire recipe of a modern assistant, at toy scale, with nothing hidden. From here the [field trip](../../scrape/) shows how to make the model better with more data; changing the harness is up to you.
+Here the harness decided when to call the tool, with a router that looks for "right now". In [stage 12](../12_tool_use/) the model learns to write the tool call itself, and the harness checks it.
 
 ## [Back to the lesson plan &rarr;](../../START_HERE.md)

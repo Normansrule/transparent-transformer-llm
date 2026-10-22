@@ -2,37 +2,27 @@
 
 <h1 align="center">transparent-transformer-llm</h1>
 
-<p align="center"><b>A complete language model you can see straight through.</b><br>
-Every stage visual. Every gradient written by hand. Every trick measured. Runs in your browser.</p>
+<p align="center"><b>A complete language model you can see straight through, and train yourself.</b><br>
+Every stage visual. Every gradient written by hand. Every equation checked against the code.</p>
 
 <p align="center">
-<a href="stages/01_input/"><img src="https://img.shields.io/badge/▶%20start-lesson%201-6FE3B4?style=for-the-badge" alt="▶ start lesson 1"></a>
-<a href="https://Normansrule.github.io/transparent-transformer-llm/"><img src="https://img.shields.io/badge/🧪%20live-classroom-FFB238?style=for-the-badge" alt="🧪 live classroom"></a>
-<a href="https://Normansrule.github.io/transparent-transformer-llm/flashcards.html"><img src="https://img.shields.io/badge/📇%20study-113%20flashcards-9AD0FF?style=for-the-badge" alt="📇 study 159 flashcards"></a>
-<a href="understand/"><img src="https://img.shields.io/badge/🧭%20understand-8%20frames-C9A7FF?style=for-the-badge" alt="🧭 understand 6 frames"></a>
+<a href="https://Normansrule.github.io/transparent-transformer-llm/app.html"><img src="https://img.shields.io/badge/🖥️%20open-the%20studio-FF6F61?style=for-the-badge" alt="open the studio"></a>
+<a href="stages/01_input/"><img src="https://img.shields.io/badge/▶%20start-lesson%201-6FE3B4?style=for-the-badge" alt="start lesson 1"></a>
+<a href="https://Normansrule.github.io/transparent-transformer-llm/train.html"><img src="https://img.shields.io/badge/🏋️%20train-your%20own%20model-FFB238?style=for-the-badge" alt="train your own model"></a>
+<a href="math/"><img src="https://img.shields.io/badge/📐%20do-the%20math-C9A7FF?style=for-the-badge" alt="do the math"></a>
 </p>
 
-<br>
+## 🧭 How to learn with it
 
-## 🧭 Pick your path
+Five steps, from "what is this?" to "how does ChatGPT do it?". Each has a tool in the [studio](https://Normansrule.github.io/transparent-transformer-llm/app.html) (works offline, installable) and pages here on GitHub.
 
-<table>
-<tr>
-<td align="center" width="33%"><a href="START_HERE.md"><b>🟢<br>New here?</b></a><br><sub>the lesson plan, in 3 minutes</sub></td>
-<td align="center" width="33%"><a href="https://Normansrule.github.io/transparent-transformer-llm/"><b>🧪<br>Play with the real model</b></a><br><sub>type a question, watch every stage</sub></td>
-<td align="center" width="33%"><a href="flashcards/"><b>📇<br>Flashcards</b></a><br><sub>159 cards, 13 decks, flip or read</sub></td>
-</tr>
-<tr>
-<td align="center" width="33%"><a href="https://Normansrule.github.io/transparent-transformer-llm/perceptron.html"><b>🧠<br>The perceptron</b></a><br><sub>draw a digit, watch neurons fire</sub></td>
-<td align="center" width="33%"><a href="https://Normansrule.github.io/transparent-transformer-llm/network.html"><b>🕸️<br>Inside the network</b></a><br><sub>every layer, every neuron, step by step</sub></td>
-<td align="center" width="33%"><a href="https://Normansrule.github.io/transparent-transformer-llm/harness.html"><b>🧰<br>The harness</b></a><br><sub>guards, tools, memory: live weather</sub></td>
-</tr>
-<tr>
-<td align="center" width="33%"><a href="https://Normansrule.github.io/transparent-transformer-llm/parameters.html"><b>📏<br>Parameters</b></a><br><sub>13 thousand to 175 billion, with sliders</sub></td>
-<td align="center" width="33%"><a href="understand/"><b>🧭<br>Understand the why</b></a><br><sub>AIMA, agents, history, minds, what comes next</sub></td>
-<td align="center" width="33%"><a href="scrape/"><b>🌍<br>Field trip</b></a><br><sub>scrape real data, train a bigger model</sub></td>
-</tr>
-</table>
+| | step | in the studio | on GitHub |
+|:-:|---|---|---|
+| 1 | **See it work.** Type a question and watch every stage turn it into an answer. | [🧪 classroom](https://Normansrule.github.io/transparent-transformer-llm/) · [🕸️ inside the network](https://Normansrule.github.io/transparent-transformer-llm/network.html) | [the 12 lessons](#the-course) · [🟢 start here](START_HERE.md) |
+| 2 | **Do the math.** Every equation, derived, with sliders and 3D surfaces to build intuition. | [📐 math lab](https://Normansrule.github.io/transparent-transformer-llm/math.html) · [🧊 3D lab](https://Normansrule.github.io/transparent-transformer-llm/3d.html) | [6 math chapters](math/) |
+| 3 | **Build it.** Train a transformer from scratch on your own text, and see one training step worked out by hand. | [🏋️ train your own](https://Normansrule.github.io/transparent-transformer-llm/train.html) | [10 exercises](classroom/) |
+| 4 | **Use it.** Wrap the model in guards, memory and tools, then teach it to write its own tool calls. | [🧰 the harness](https://Normansrule.github.io/transparent-transformer-llm/harness.html) · [🔧 tool use](https://Normansrule.github.io/transparent-transformer-llm/agent.html) | [lessons 11–12](stages/11_harness/) |
+| 5 | **Scale it up.** More parameters, the LLaMA-style block, and the tricks that make chat fast, measured. | [📈 advanced lab](https://Normansrule.github.io/transparent-transformer-llm/advanced.html) · [📏 parameters](https://Normansrule.github.io/transparent-transformer-llm/parameters.html) | [advanced track](advanced/) |
 
 ## 🎬 One question, start to finish
 
@@ -41,15 +31,11 @@ you   ›  What is Los Angeles like in summer?
 model ›  In summer Los Angeles is usually hot and dry. People there often go to the beach.
 ```
 
-That answer came from **153,344 numbers**, trained in this repository in about four minutes on one laptop processor, with **no PyTorch and no hidden steps**: plain NumPy, every gradient written by hand under the code it belongs to, and a test that proves the calculus. The animation above is those numbers at work, and [the live classroom](https://Normansrule.github.io/transparent-transformer-llm/) replays it with any question you type.
+That answer came from **153,344 numbers**. They were trained in this repository in about four minutes, on one laptop processor. There is **no PyTorch and no hidden step**: plain NumPy, every gradient written by hand, and tests that prove the calculus.
 
-## 🧠 The building block inside: the perceptron
+<a id="the-course"></a>
 
-<a href="https://Normansrule.github.io/transparent-transformer-llm/perceptron.html"><img src="assets/perceptron.gif" width="100%" alt="Handwritten digits flowing through a 784-16-16-10 multi-layer perceptron: neurons brighten with activation, weights glow blue and red as the signal passes, the right digit lights up"></a>
-
-<p align="center"><sub>A real 784 → 16 → 16 → 10 network, 13,002 weights, trained here with hand-written backpropagation. <a href="https://Normansrule.github.io/transparent-transformer-llm/perceptron.html"><b>Draw your own digit</b></a> and click any neuron to see what it looks for. Every transformer block contains one of these. <a href="perceptron/">Lesson →</a></sub></p>
-
-## 🗺️ The course: eleven stages, one prompt
+## 🗺️ The course: twelve stages, one prompt
 
 | | stage | the question it answers | | stage | the question it answers |
 |:-:|---|---|:-:|---|---|
@@ -58,94 +44,86 @@ That answer came from **153,344 numbers**, trained in this repository in about f
 | 3 | [**Embedding**](stages/03_embedding/) | how can a number mean something? | 9 | [**Sampling**](stages/09_sampling/) | how is one word chosen? |
 | 4 | [**Transformer**](stages/04_transformer/) | what is the machine in the middle? | 10 | [**Output**](stages/10_output/) | how does it know when to stop? |
 | 5 | [**Attention**](stages/05_attention_closeup/) | how do words look at each other? | 11 | [**Harness**](stages/11_harness/) | what turns a model into an assistant? |
-| 6 | [**Pretraining**](stages/06_pretraining/) | where does knowledge come from? | 🌍 | [**Field trip**](scrape/) | what does real data change? |
+| 6 | [**Pretraining**](stages/06_pretraining/) | where does knowledge come from? | 12 | [**Tool use**](stages/12_tool_use/) | can the model write its own tool calls? |
+| 🧠 | [**The perceptron**](perceptron/) | what does one neuron compute? | 📚 | [**Textbooks**](textbooks/) | where is each chapter of *AIMA* and *Learning Deep Learning*? |
 
-Every lesson follows the same rhythm: **🎯 predict → 👀 watch → 📖 read → 🧪 try → ✍️ build** (one small function, checked automatically) → **📇 review** with flashcards.
+Every lesson opens with a **30-second summary**: what goes in, what comes out, the idea, and an everyday comparison. Then it follows the same rhythm: **🎯 predict → 👀 watch → 📖 read → 🧪 try → ✍️ build** one small function, checked automatically. New words are in the [glossary](GLOSSARY.md).
 
-## 🧰 The agent around the model: tricks, measured
+## 🏋️ Train your own model
 
-<img src="assets/harness_pipeline.svg" width="100%" alt="A message travelling through nine harness parts: input guard, memory, normalizer, router, tool call, prompt builder, model, retry, output guard">
+<a href="https://Normansrule.github.io/transparent-transformer-llm/train.html"><img src="assets/train.png" width="100%" alt="The train page: model settings on the left; on the right the loss falling from random guessing, the learning-rate schedule, the gradient length, a sample of what the model writes, and one training step worked out by hand"></a>
+
+Pick text (the weather corpus or your own), a model size and a number of steps, and press train. The page shows the loss falling and what the model writes as it learns. It also works out **one real training step by hand**: the probabilities, the loss $`-\ln p`$, the gradient $`p - 1`$ on each score, and the AdamW update of one weight, with the actual numbers. Press **✏️ work it out yourself** to hide the answers and calculate them, then look **inside your model**: its attention patterns and which words it has learned are alike.
+
+Four one-click **experiments** let you guess first, then see what goes wrong. Try training on a tiny slice of text, a learning rate 30 times too high or too low, or one block instead of two. Your previous run stays on the chart in grey for comparison.
+
+| where | engine | the lesson model (153,344 numbers, 1,500 steps) |
+|---|---|---|
+| 🌐 [the website](https://Normansrule.github.io/transparent-transformer-llm/train.html) or the desktop app | JavaScript, in your browser, on up to 8 threads | about 5 to 15 minutes, depending on the computer; the quick preset under a minute |
+| 🐍 `python app.py` | the repository's NumPy code | about 3 minutes, and it repeats the shipped model's training run exactly |
+
+Both engines do the same arithmetic: [`tests/test_trainer_js.py`](tests/test_trainer_js.py) checks the JavaScript tokenizer, loss, every gradient and three AdamW steps against the Python code. Save your model and open it in Python with `python tools/import_browser_model.py my-model.json`.
+
+## 📐 Do the math
+
+<table><tr>
+<td width="50%"><a href="https://Normansrule.github.io/transparent-transformer-llm/3d.html#descent"><img src="assets/descent3d.gif" alt="A 3D valley-shaped loss surface: plain gradient descent (red) zig-zags from wall to wall, momentum (amber) swings wide, Adam (green) runs along the floor"></a></td>
+<td width="50%"><a href="https://Normansrule.github.io/transparent-transformer-llm/3d.html#landscape"><img src="assets/landscape3d.gif" alt="This model's real loss landscape on the plane of its training path: a ball travels from the random starting weights down into the basin of the shipped model"></a></td>
+</tr><tr>
+<td><sub>Gradient descent in 3D: click any point to see the downhill arrow, the tangent plane and the contour it crosses at right angles.</sub></td>
+<td><sub>This model's real loss landscape: its training path from loss 6.66 to 0.39. Also a <a href="assets/3d/loss_landscape.stl">3D-printable file</a>.</sub></td>
+</tr></table>
+
+| chapter | you will be able to derive |
+|---|---|
+| [1 · The perceptron](math/01-perceptron.md) | the update rule, why it always converges, why XOR needs two layers |
+| [2 · Gradient descent](math/02-gradient-descent.md) | the largest safe step $`2/\lambda_{\max}`$, momentum, Adam's bias correction, this model's AdamW |
+| [3 · Softmax and cross-entropy](math/03-softmax-and-cross-entropy.md) | why the gradient on the scores is $`\mathbf{p} - \mathbf{e}_y`$; temperature, top-k, top-p |
+| [4 · Backpropagation through the transformer](math/04-backprop-through-the-transformer.md) | the backward pass of every layer, the exact parameter count, the 6 × parameters × tokens rule |
+| [5 · Alignment](math/05-alignment-math.md) | Direct Preference Optimization (DPO) from first principles |
+| [6 · LoRA and quantization](math/06-efficiency-math.md) | low-rank updates and rounding error |
+
+[`math/verify.py`](math/verify.py) re-checks all 28 claims against the code. For the same ideas seen from physics, statistics, neuroscience and history, see [🔭 many angles](angles/).
+
+## 🧰 From model to assistant
 
 <img src="assets/agent_tricks.svg" width="100%" alt="The same model passes 38% of 45 test questions bare and 91% with every harness trick on; heat map per category">
 
-**Same weights, 38% → 91%**, just by improving the software around the model. Every trick has an on/off switch on the [live harness page](https://Normansrule.github.io/transparent-transformer-llm/harness.html), and the surprises are part of the lesson: retrying added nothing, because this model's mistakes are systematic, not random. [Stage 11 →](stages/11_harness/#tips-and-tricks-measured)
+**Same weights, 38% → 91%**, just by improving the software around the model: guards, memory, a normalizer, a router and a live weather tool. Every trick has an on/off switch on the [live harness page](https://Normansrule.github.io/transparent-transformer-llm/harness.html). [Lesson 11 →](stages/11_harness/)
 
-## 🔁 The model learns from itself
+Then the model takes over the router's job. We fine-tune it on tool calls, following the CSC 411/511 GPT-2 agent project. Now it writes `<tool>weather Tokyo</tool>` itself: **well-formed tool calls go from 0% to 97%**, with the same 153,344 parameters and no loss of safety. Copying unseen names stays hard (59% right arguments) until a one-line argument check lifts it to 97%. The checkpoints run behind Ollama's `/api/generate` (`python -m transparent_transformer.serve`), and the [tool-use page](https://Normansrule.github.io/transparent-transformer-llm/agent.html) runs the agent in your browser. [Lesson 12 →](stages/12_tool_use/)
 
-<img src="assets/self_improve.svg" width="100%" alt="Before and after self-improvement: held-out harmful requests refused rise from 60% to 80% with no increase in wrongly refused safe questions">
+## 📈 Scale it up: toward ChatGPT-class design
 
-A miniature of how production assistants are aligned: the model answers each prompt eight times, a six-line **written constitution** grades every answer, and the model trains on its best versus its worst. On request wordings it never practised, refusals of harmful requests rose from **60% to 80%**, with no increase in refusing safe questions. [Stage 8d →](stages/08_alignment/#8d-learning-from-its-own-answers)
+The same recipe at six sizes, 39 thousand to 2.8 million parameters. On eight public-domain novels (1.8 million tokens), every step up helps (held-out loss 4.00 → 3.19) and nothing is memorised. On the small, repetitive weather text, size buys nothing at all. **More parameters pay off only with more data**, which is why frontier models train on trillions of tokens. Then the parts that changed after GPT-2, measured the same way:
 
-Then **distillation**: the full system (harness plus model) answers messy questions, and the bare model learns to answer them itself. It tripled its score on question shapes it never practised, and taught a sharp lesson on the way: plain fine-tuning quietly erased its honesty until preference training was re-run. [Stage 8e →](stages/08_alignment/#8e-distillation-teach-the-weights-what-the-harness-knows)
+| chapter | what you see, measured |
+|---|---|
+| [1 · More parameters](advanced/01-more-parameters.md) | six sizes, 39 thousand to 2.8 million parameters, on a small text and on 40 times more: when bigger helps and when it only memorises |
+| [2 · The modern block](advanced/02-the-modern-block.md) | GPT-2 → LLaMA style (RMSNorm, RoPE, SwiGLU, grouped-query attention), one change at a time, every gradient by hand: same size, held-out loss 3.526 → 3.338, more than making the model 2.7 times bigger; RoPE the biggest single gain |
+| [3 · The KV cache](advanced/03-kv-cache.md) | identical tokens with 1,425 → 53 tokens of work, about 7 times faster; why the cache, not the weights, limits how many users fit on a GPU |
+| [4 · Speculative decoding](advanced/04-speculative-decoding.md) | a small draft writes for a bigger model: identical text, about 10 big-model passes instead of 40, up to 1.7 times faster |
+| [5 · From this model to ChatGPT](advanced/05-from-this-model-to-chatgpt.md) | every stage, side by side with published numbers for GPT-3, LLaMA 3 and ChatGPT |
+| [6 · Mixture of experts](advanced/06-mixture-of-experts.md) | 4 expert MLPs per block and a router, built by hand: 2 experts per token match a dense model 2.5 times the size at 60% of the work; the experts specialise on their own; and a gating trap we found by measuring |
+| [7 · Long context](advanced/07-long-context.md) | trained on 64 tokens, reading 256: loss 4.73 far past the window, 3.40 after position interpolation and a 200-step fine-tune |
+| [8 · Other model families](advanced/08-other-model-families.md) | an RNN, an LSTM and a Mamba-like gated recurrence, each built by hand at the same size, against two transformers and simple count tables: who wins, at what memory cost, and why chat models still use attention |
+| [9 · The flagship](advanced/09-the-flagship.md) | the biggest model here: 4.7 million parameters, attention and recurrence mixed, checked against an all-attention rival and a scaling curve, trained three times longer, running in your browser in under a millisecond per token (a WebAssembly kernel), and answering "who is speaking?" there too, with a 1.8 MB LoRA add-on |
 
-Finally a **reward model**, the scoring component of the RLHF recipe, which picks the best of 8 answers. It ranks 97% of held-out pairs correctly, yet a retrained version that was *more* accurate on climate pairs chose *worse* answers: reward hacking, measured. [Stage 8f →](stages/08_alignment/#8f-a-reward-model-and-spending-compute-at-answer-time)
+Try them in the [📈 advanced lab](https://Normansrule.github.io/transparent-transformer-llm/advanced.html). You can rotate RoPE, size a KV cache, watch speculative decoding, see what each expert learned and compare model families. Size any model from GPT-2 to Mixtral in the [📏 parameters explorer](https://Normansrule.github.io/transparent-transformer-llm/parameters.html).
 
-And **reinforcement learning against that reward model**, with and without a KL leash: without it, answers got less clear (90% → 83% clear sentences; 87% with the leash). Small, honest effects. [Stage 8g →](stages/08_alignment/#8g-reinforcement-learning-against-the-reward-model-with-and-without-a-leash) · [How Claude and ChatGPT do it at scale →](understand/8-claude-and-chatgpt.md)
+## 🔬 Go deeper
 
-## 🔬 Looking inside: where it keeps what it knows
-
-<a href="https://Normansrule.github.io/transparent-transformer-llm/inside.html"><img src="assets/causal_trace.svg" width="100%" alt="Causal tracing heatmap: the city's facts start on the city tokens and are moved by block 1's attention to the last position"></a>
-
-**Causal tracing** pastes one internal vector between a "Seattle" run and a "Singapore" run to find where the city's facts travel: they start on the city's tokens and block 1's attention carries them to the last position. A **sparse autoencoder** turns the 256 tangled neurons into 512 readable features: 51% → **82%** single-minded, including features for city names split by their role in the sentence. [Explore it live →](https://Normansrule.github.io/transparent-transformer-llm/inside.html) · [Lesson →](interpretability/)
-
-## ⚡ Making it cheaper
-
-<img src="assets/efficiency.svg" width="100%" alt="LoRA versus full fine-tuning for teaching six new cities, and file size versus quality at 32, 8 and 4 bits">
-
-**LoRA** teaches six new cities by training 8,192 numbers (5%) and, with replay, keeps refusals at 80% where full fine-tuning dropped to 60%. Without replay, though, LoRA wrecked the model: small adapters, big changes. **Quantization** stores the model in 4 bits at one-seventh the size for a loss increase of about 0.01. Measuring it also uncovered the **alignment tax**: chat fine-tuning raised loss on plain text from 0.37 to 5.15. [Lesson →](efficiency/)
-
-## 🧭 Understand the why: eight frames of reference
-
-<a href="understand/"><img src="assets/course_map.svg" width="100%" alt="Map of the course: history, what is AI, agents, agent = harness + model, the transformer, training, AI at work, minds and machines"></a>
-
-<table>
-<tr>
-<td width="50%"><a href="understand/1-what-is-ai.md"><img src="assets/ai_four_approaches.svg" alt="Four definitions of AI"></a><br><b><a href="understand/1-what-is-ai.md">1 · What is AI?</a></b> Four definitions, and why "acting rationally" won.</td>
-<td width="50%"><a href="understand/2-agents.md"><img src="assets/agent_loop.svg" alt="The agent loop"></a><br><b><a href="understand/2-agents.md">2 · Agents</a></b> <i>Agent = architecture + program</i> is the same idea as <i>agent = harness + model</i>.</td>
-</tr>
-<tr>
-<td><a href="understand/3-coding-agents.md"><img src="assets/six_components.svg" alt="Six components of a coding agent"></a><br><b><a href="understand/3-coding-agents.md">3 · Coding agents</a></b> The six components, mapped onto this repo and the GPT-2 agent project.</td>
-<td><a href="understand/4-history.md"><img src="assets/timeline.svg" alt="Timeline 1943 to 2026"></a><br><b><a href="understand/4-history.md">4 · History</a></b> From an artificial neuron in 1943 to AI in 86% of game studios.</td>
-</tr>
-<tr>
-<td><a href="understand/5-minds-and-machines.md"><img src="assets/theories_of_mind.svg" alt="Four theories of consciousness"></a><br><b><a href="understand/5-minds-and-machines.md">5 · Minds and machines</a></b> Orch OR, IIT and others: could this model ever be conscious?</td>
-<td><a href="understand/6-ai-at-work.md"><img src="assets/adoption.svg" alt="51% to 85.8% adoption"></a><br><b><a href="understand/6-ai-at-work.md">6 · AI at work</a></b> How professionals use these tools, and the guardrails they keep.</td>
-</tr>
-<tr>
-<td><a href="understand/7-beyond-the-transformer.md"><img src="assets/ar_vs_diffusion.svg" alt="Autoregressive versus diffusion generation"></a><br><b><a href="understand/7-beyond-the-transformer.md">7 · Beyond the transformer</a></b> Mixture of experts, state space models, diffusion and reasoning models. <a href="https://Normansrule.github.io/transparent-transformer-llm/beyond.html">Try them on the real model →</a></td>
-<td><a href="understand/8-claude-and-chatgpt.md"><img src="assets/three_scales.svg" alt="This model, Claude and ChatGPT compared stage by stage"></a><br><b><a href="understand/8-claude-and-chatgpt.md">8 · Claude and ChatGPT</a></b> The same recipe at a different scale, and a tool to measure both yourself.</td>
-</tr>
-</table>
-
-## 📇 Flashcards
-
-<a href="https://Normansrule.github.io/transparent-transformer-llm/flashcards.html"><img src="assets/flashcards.svg" width="100%" alt="A flashcard flipping from question to answer"></a>
-
-**159 cards in 13 decks**, from tokens to theories of consciousness. [Flip them on the website](https://Normansrule.github.io/transparent-transformer-llm/flashcards.html) (it remembers what you know), [read them on GitHub](flashcards/), or [import them into Anki](flashcards/anki/). Try three right here:
-
-<details><summary><b>🔟 What is the residual stream?</b></summary>
-
-> The shared channel of token vectors flowing through the transformer. Every block reads it and **adds** its result; nothing overwrites it.
-
-</details>
-<details><summary><b>🤖 Agent = ? + ?</b> (two answers)</summary>
-
-> AIMA: **architecture + program**. The coding-agent course: **harness + model**. Same idea: the model only predicts; the code around it decides and acts.
-
-</details>
-<details><summary><b>📏 Why is GPT-2 small 124 million parameters in the paper but 163 million in some code?</b></summary>
-
-> **Weight tying.** Reusing the embedding table as the output layer saves exactly 50,257 × 768 = 38,597,376 numbers.
-
-</details>
-
-## 📏 How big is big?
-
-<a href="https://Normansrule.github.io/transparent-transformer-llm/parameters.html"><img src="assets/parameters.svg" width="100%" alt="Parameter counts on a log scale from the perceptron's 13,002 to GPT-3's 175 billion"></a>
-
-Same recipe, different dials. The [parameters explorer](https://Normansrule.github.io/transparent-transformer-llm/parameters.html) builds any transformer with sliders and reproduces GPT-2 and GPT-3 to the digit.
-
-<br>
+| topic | what it shows, measured on this model |
+|---|---|
+| [**Alignment, four ways**](stages/08_alignment/#8d-learning-from-its-own-answers) | self-improvement against a written constitution (refusals 60% → 80%), distillation, a reward model (97% on held-out pairs) and RLHF with and without a KL leash |
+| [**Looking inside**](interpretability/) | causal tracing finds where a city's facts travel; a sparse autoencoder turns 256 tangled neurons into 512 readable features |
+| [**Making it cheaper**](efficiency/) | LoRA trains 5% of the weights; 4-bit quantization is one-seventh the size for about 0.01 more loss |
+| [**Many angles**](angles/) | twelve ideas through physics, statistics, neuroscience, linguistics, hardware, history and the critics, with 193 references |
+| [**Textbooks**](textbooks/) | every chapter of *AIMA* (4th edition) and Ekman's *Learning Deep Learning* mapped to a lesson or lab; new for the map: an n-gram baseline (5-gram loss 0.59 vs the transformer's 0.35) and beam search |
+| [**Understand the why**](understand/) | eight frames: what AI is, agents, coding agents, history, minds and machines, AI at work, new architectures, Claude and ChatGPT |
+| [**Parameters**](https://Normansrule.github.io/transparent-transformer-llm/parameters.html) | build any transformer with sliders; GPT-2 and GPT-3 reproduced to the digit |
+| [**Flashcards**](flashcards/) | 292 cards in 19 decks: flip them online, read them here, or import them into Anki |
+| [**Field trip**](scrape/) | scrape real weather data for 160 cities and train a model three times bigger |
 
 <details>
 <summary><h2>🛠️ Run it yourself</h2></summary>
@@ -157,35 +135,16 @@ git clone https://github.com/Normansrule/transparent-transformer-llm.git && cd t
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
-python -m transparent_transformer.trace "What is Los Angeles like in summer?"   # every stage, animated in the terminal
+python app.py                                      # the studio on this computer, with the fast Python training engine
+python -m transparent_transformer.trace "What is Los Angeles like in summer?"   # every stage, in the terminal
 python chat.py                                     # talk to it
-python -m transparent_transformer.harness "What is the weather in San Pedro right now?"   # the full agent, live weather
-python -m transparent_transformer.agent_eval       # measure every harness trick
-python -m transparent_transformer.self_improve     # stage 8d: learn from its own answers (about 6 minutes)
-python -m transparent_transformer.distill          # stage 8e: teach the weights what the harness knows
-python -m transparent_transformer.reward_model     # stage 8f: a reward model and best-of-8
-python -m transparent_transformer.rlhf             # stage 8g: reinforcement learning, with and without a KL leash
-python -m transparent_transformer.interpret        # look inside: causal tracing and a sparse autoencoder
-python -m transparent_transformer.efficiency       # LoRA versus full fine-tuning, and quantization
-python tools/compare_assistants.py                 # same questions for Claude and ChatGPT (needs API keys)
+python -m transparent_transformer.serve            # every checkpoint behind Ollama's /api/generate
 python classroom/check.py                          # grade your exercises
 python -m pytest -q                                # prove the hand-written calculus
-make help                                          # everything else
+make help                                          # every other command, one line each
 ```
 
-Rebuild from nothing with `make train` (about 4 minutes), then `make classroom` to regenerate every page, diagram, notebook and flashcard.
-
-</details>
-
-<details>
-<summary><h2>🌍 Field trip: real data</h2></summary>
-
-The lesson model learned from made-up sentences about 32 cities. The [field trip](scrape/) scrapes two years of real daily weather for 160 cities from Open-Meteo plus Wikipedia text, trains a model three times bigger, and grades it against the real numbers.
-
-```bash
-python -m scrape.run                 # about 25 minutes, polite and resumable
-nohup make real > /tmp/real.log 2>&1 &   # 30 to 60 minutes, resumes if interrupted
-```
+Rebuild from nothing with `make train` (about 4 minutes), then `make classroom` to regenerate every page, diagram, notebook and flashcard. The desktop app's installers are on the [Releases page](https://github.com/Normansrule/transparent-transformer-llm/releases) ([details](desktop/)).
 
 </details>
 
@@ -195,28 +154,34 @@ nohup make real > /tmp/real.log 2>&1 &   # 30 to 60 minutes, resumes if interrup
 ```
 transparent-transformer-llm/
 ├── START_HERE.md            the lesson plan
-├── stages/                  11 lessons: README.md (visual page) + run.py (live demo) each
-├── understand/              8 frames: AIMA, agents, coding agents, history, minds, AI at work, new architectures, Claude vs ChatGPT
-├── flashcards/              159 cards: cards.json (source), README.md (on GitHub), anki/ (import files)
-├── perceptron/              side trip: a 784-16-16-10 perceptron trained from scratch
-├── transparent_transformer/ the model, one short file per idea, plus harness.py and agent_eval.py
+├── ROADMAP.md               what changed each round, and what is next
+├── stages/                  12 lessons: README.md (visual page) + run.py (live demo) each
+├── transparent_transformer/ the model, one short file per idea; train_job.py trains it for the studio
+├── math/                    6 chapters deriving every equation, and verify.py that checks them
+├── angles/                  12 ideas through 16 lenses, 193 references, measure.py that checks the numbers
 ├── classroom/               ten exercises, the grader, solutions, quiz bank
+├── docs/                    the studio and website: every interactive tool; trainer.js trains in the browser
+├── desktop/                 the desktop app (Electron); installers built by GitHub Actions
+├── advanced/                scale it up: more parameters, the modern block, the KV cache, speculative decoding, ChatGPT
+├── textbooks/               AIMA and Learning Deep Learning, chapter by chapter, mapped to the repository
+├── understand/  perceptron/  interpretability/  efficiency/  scrape/   the side trips
+├── flashcards/              292 cards: cards.json (source), README.md (on GitHub), anki/ (import files)
 ├── notebooks/               one executed notebook per lesson
-├── scrape/  data_real/      the field trip: polite scraper and the corpus built from it
-├── docs/                    the website: classroom, intro, perceptron, network, harness, parameters, flashcards
-├── assets/                  every animated diagram, generated from real numbers
-├── tools/                   the generators for diagrams, pages, notebooks, flashcards, GIFs
-└── tests/                   11 tests: gradients, harness, parameters, flashcards, scraper
+├── assets/                  every diagram and animation, generated from real numbers; 3d/ holds the printable landscape
+├── tools/                   the generators, and import_browser_model.py for models trained in the studio
+└── tests/                   every gradient, every derived equation, the browser trainer against Python, the harness, the app
 ```
 
 </details>
 
-## 📚 Credits and further reading
+## 🛣️ What's next
 
-- Stuart Russell and Peter Norvig, *Artificial Intelligence: A Modern Approach* (frames 1 and 2).
-- Sebastian Raschka, [*Components of a Coding Agent*](https://magazine.sebastianraschka.com/p/components-of-a-coding-agent), [mini-coding-agent](https://github.com/rasbt/mini-coding-agent) and [*Build a Large Language Model (From Scratch)*](https://github.com/rasbt/LLMs-from-scratch) (frame 3).
-- Andrej Karpathy, [nanoGPT](https://github.com/karpathy/nanoGPT); 3Blue1Brown, *Neural networks* video series; Vaswani et al., [*Attention Is All You Need*](https://arxiv.org/abs/1706.03762).
-- Hameroff and Penrose, [*Consciousness in the universe*](https://doi.org/10.1016/j.plrev.2013.08.002) (2014); Rasmussen, Hameroff et al., *Physica D* 42 (1990) (frame 5).
-- Weather data: [Open-Meteo](https://open-meteo.com) (CC BY 4.0). Text: Wikipedia (CC BY-SA 4.0).
+The [roadmap](ROADMAP.md) lists what changed in each round and the next steps, each with a clear "done when".
+
+## 📚 Credits
+
+- Stuart Russell and Peter Norvig, *Artificial Intelligence: A Modern Approach*, 4th edition; Magnus Ekman, *Learning Deep Learning* (both Pearson; see [textbooks](textbooks/)); the CSU Dominguez Hills CSC 411/511 project *Adapting a Language Model for Agentic Tool Use*; Sebastian Raschka, [*Build a Large Language Model (From Scratch)*](https://github.com/rasbt/LLMs-from-scratch) and [*Components of a Coding Agent*](https://magazine.sebastianraschka.com/p/components-of-a-coding-agent).
+- Andrej Karpathy, [nanoGPT](https://github.com/karpathy/nanoGPT); 3Blue1Brown, [*Neural networks*](https://www.3blue1brown.com/topics/neural-networks); Vaswani et al., [*Attention Is All You Need*](https://arxiv.org/abs/1706.03762).
+- Weather data: [Open-Meteo](https://open-meteo.com) (CC BY 4.0). Text: Wikipedia (CC BY-SA 4.0). three.js and KaTeX (MIT), bundled for offline use.
 
 <p align="center"><sub>MIT licence. Built to be taught from: fork it, change it, measure what you changed.</sub></p>

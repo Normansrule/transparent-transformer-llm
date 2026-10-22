@@ -112,7 +112,7 @@
   const rowNorms = (x, T) => Array.from({ length: T }, (_, t) => { let s = 0; for (let i = 0; i < D; i++) s += x[t * D + i] ** 2; return Math.sqrt(s); });
 
   // ------------------------------------------------------------- forward pass
-  function forward(w, ids, capture) {
+  function forward(w, ids, capture, from) {          // from: also return the logits of every position >= from
     const T = ids.length, x = new Float32Array(T * D), cap = { attention: [], attnNorms: [], mlpNorms: [], streamNorms: [] };
     for (let t = 0; t < T; t++) for (let i = 0; i < D; i++)                       // stage 3: embedding
       x[t * D + i] = w["embed.tok"][ids[t] * D + i] + w["embed.pos"][t * D + i];
@@ -153,9 +153,10 @@
       if (capture) { cap.stream.push(Float32Array.from(x)); cap.attention.push(maps); (cap.mlpHidden ||= []).push(up); (cap.mlpPre ||= []).push(pre); (cap.attnOut ||= []).push(att); (cap.mlpOut ||= []).push(mlp); (cap.ln1 ||= []).push(n1); (cap.ln2 ||= []).push(n2); (cap.qkv ||= []).push(qkv); cap.attnNorms.push(rowNorms(att, T)); cap.mlpNorms.push(rowNorms(mlp, T)); cap.streamNorms.push(rowNorms(x, T)); }
     }
     const hfin = layerNorm(x, T, w["ln_f.g"], w["ln_f.b"]);
-    const logits = new Float64Array(V), o = (T - 1) * D;                          // only the LAST position is needed
-    for (let v = 0; v < V; v++) { let s = 0; for (let i = 0; i < D; i++) s += hfin[o + i] * w["embed.tok"][v * D + i]; logits[v] = s; }
-    return { logits, cap };
+    const at = o => { const l = new Float64Array(V); for (let v = 0; v < V; v++) { let s = 0; for (let i = 0; i < D; i++) s += hfin[o * D + i] * w["embed.tok"][v * D + i]; l[v] = s; } return l; };
+    const logits = at(T - 1);                                                     // usually only the LAST position is needed
+    const rows = from === undefined ? null : Array.from({ length: T - from }, (_, k) => (from + k === T - 1 ? logits : at(from + k)));
+    return { logits, cap, rows };
   }
 
   // ----------------------------------------------------------------- sampling
@@ -236,6 +237,7 @@
     return { T, ids, pieces: ids.map(piece), cap, logits, probs: p, top: top(p, p, 8), weights: w };
   }
   function logitsFor(name, ids) { return forward(weights(name), ids.slice(-CTX), false).logits; }
+  function logitsFrom(name, ids, from) { return forward(weights(name), ids, false, from).rows; }   // checking several guesses in one pass
 
   // ------------------------------------------ the whole journey, as one object
   function buildTrace(prompt, o, staticTrace) {
@@ -261,7 +263,7 @@
   }
 
   return { encode, encodeUpTo, decode, piece, mergeSteps, forward, weights, generate, textOf, formatPrompt, buildTrace, sampleNext,
-           neighbours, tokenMap, logitsFor, inspect, softmax, D, V, H, HD, DFF: cfg.d_ff, gelu, config: cfg, nMerges: M.merges.length, mergeRule: k => [piece(M.merges[k][0]), piece(M.merges[k][1]), piece(256 + k), (M.merge_counts || [])[k]] };
+           neighbours, tokenMap, logitsFor, logitsFrom, inspect, softmax, D, V, H, HD, DFF: cfg.d_ff, gelu, config: cfg, nMerges: M.merges.length, mergeRule: k => [piece(M.merges[k][0]), piece(M.merges[k][1]), piece(256 + k), (M.merge_counts || [])[k]] };
   }
   root.createEngine = createEngine;
   if (root.MODEL) root.Engine = createEngine(root.MODEL);

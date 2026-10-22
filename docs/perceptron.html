@@ -25,7 +25,7 @@ body.rec .wrap>*:not(#netwrap){display:none}body.rec .wrap{padding:0;max-width:n
 </style></head><body><div class="wrap">
 <h1>The perceptron, layer by layer</h1>
 <p class="sub">The classic picture of a neural network: 784 input neurons (the pixels of a 28 × 28 image), two hidden layers of 16, and 10 outputs, one per digit. <b>13,002 numbers</b>, trained in this repository with hand-written backpropagation. Draw a digit and watch the signal flow. Click any neuron to see what it is looking for.
-<a href="beyond.html">🚀 beyond</a> &middot; <a href="parameters.html">parameters</a> &middot; <a href="flashcards.html">📇 flashcards</a> &middot; <a href="inside.html">🔬 inside</a> &middot; <a href="index.html">classroom</a> &middot; <a href="intro.html">32-second intro</a> &middot; <a href="network.html">the transformer's own MLP</a></p>
+<a href="beyond.html">🚀 beyond</a> &middot; <a href="parameters.html">parameters</a> &middot; <a href="flashcards.html">📇 flashcards</a> &middot; <a href="inside.html">🔬 inside</a> &middot; <a href="math.html">📐 math lab</a> &middot; <a href="angles.html">🔭 many angles</a> &middot; <a href="3d.html">🧊 3D lab</a> &middot; <a href="train.html">🏋️ train your own</a> &middot; <a href="index.html">classroom</a> &middot; <a href="intro.html">32-second intro</a> &middot; <a href="network.html">the transformer's own MLP</a></p>
 <div id="netwrap"><div class="top">
   <div class="card"><canvas id="pad" width="280" height="280"></canvas>
     <div class="row" style="justify-content:center"><button class="go" id="clear">clear</button><button id="demo">▶ demo</button><button id="next">next sample</button></div>
@@ -46,6 +46,7 @@ body.rec .wrap>*:not(#netwrap){display:none}body.rec .wrap{padding:0;max-width:n
 <li>Each neuron in the next layer is a <b>perceptron</b>: it multiplies every input by its own <b>weight</b> (the lines: blue positive, red negative), adds them up, adds a <b>bias</b>, and squashes the total into 0..1 with the <b>sigmoid</b> <code>σ(z) = 1 / (1 + e^-z)</code>.</li>
 <li>The second hidden layer does the same thing to the first layer's 16 activations. Layers build on layers.</li>
 <li>The 10 outputs are scored the same way; <b>softmax</b> turns them into probabilities. The brightest wins.</li>
+<li>Every equation on this page, derived and checked against the code: <a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/math/01-perceptron.md">math chapter 1</a>; train one perceptron step by step in the <a href="math.html#perceptron">math lab</a>.</li>
 <li>Where did the 13,002 numbers come from? <b>Backpropagation</b>, the same hand-written calculus as <a href="https://github.com/Normansrule/transparent-transformer-llm/tree/main/stages/07_backpropagation">stage 7</a>, run over 30,000 generated digits. Code: <a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/perceptron/train_digits.py">perceptron/train_digits.py</a>.</li>
 <li><b>The connection to the language model:</b> every transformer block contains exactly this, a Multi-Layer Perceptron (MLP), 64 → 256 → 64 with a smoother switch (GELU) in place of the sigmoid. <a href="network.html">See it lit up on the real prompt</a> at step 7.</li>
 </ol></div>

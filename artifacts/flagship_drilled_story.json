@@ -1,0 +1,45 @@
+{
+ "base": "docs/flagship.bin (8-bit)",
+ "steps": 3000,
+ "every": 4,
+ "peak": 0.0003,
+ "curve": [
+  {
+   "step": 0,
+   "heldout_loss": 2.769396117254631,
+   "copy_probe": 0.04282407407407408
+  },
+  {
+   "step": 500,
+   "heldout_loss": 2.8207661205306733,
+   "copy_probe": 0.11458333333333333
+  },
+  {
+   "step": 1000,
+   "heldout_loss": 2.8163459067650933,
+   "copy_probe": 0.15856481481481483
+  },
+  {
+   "step": 1500,
+   "heldout_loss": 2.812335108552263,
+   "copy_probe": 0.19560185185185186
+  },
+  {
+   "step": 2000,
+   "heldout_loss": 2.8029841635947945,
+   "copy_probe": 0.2013888888888889
+  },
+  {
+   "step": 2500,
+   "heldout_loss": 2.796248100538159,
+   "copy_probe": 0.22800925925925927
+  },
+  {
+   "step": 3000,
+   "heldout_loss": 2.7931840201783102,
+   "copy_probe": 0.23958333333333334
+  }
+ ],
+ "kind": "story",
+ "seconds": 3550.9
+}

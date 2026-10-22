@@ -20,3 +20,4 @@ TOKENIZER = ARTIFACTS / "tokenizer.json"
 BASE_MODEL = ARTIFACTS / "base.npz"          # after stage 6  (pretraining)
 SFT_MODEL = ARTIFACTS / "sft.npz"            # after stage 8a (Supervised Fine-Tuning)
 ALIGNED_MODEL = ARTIFACTS / "aligned.npz"    # after stage 8b (Direct Preference Optimization)
+TOOLS_MODEL = ARTIFACTS / "tools.npz"        # after stage 12 (fine-tuned to call tools)

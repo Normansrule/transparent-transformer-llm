@@ -1,6 +1,6 @@
 # Start here
 
-You are about to follow one sentence, *What is Los Angeles like in summer?*, all the way through a working language model, and then build the pieces yourself. No account, no install, no maths beyond multiplying and adding. About four hours, in ten lessons of 10 to 35 minutes.
+You are about to follow one sentence, *What is Los Angeles like in summer?*, all the way through a working language model, and then build the pieces yourself. No account, no install, no maths beyond multiplying and adding (and, when you want it, [a math track](math/) that derives every equation). About four hours, in eleven lessons of 10 to 35 minutes.
 
 ## How a lesson works
 
@@ -35,7 +35,7 @@ flowchart LR
       direction LR
       L9["9 Sampling"] --> L10["10 Output"]
     end
-    C --> H11["11 Harness"] --> F(["Field trip: real data"])
+    C --> H11["11 Harness"] --> H12["12 Tool use"] --> ADV(["Advanced: scale it up"]) --> F(["Field trip: real data"])
 ```
 
 | lesson | after it you can explain... | you build | time |
@@ -52,16 +52,25 @@ flowchart LR
 | [9 Sampling](stages/09_sampling/) | temperature, top-k, top-p | `temperature_top_k` | 20 min |
 | [10 Output](stages/10_output/) | the generation loop and how it knows when to stop | `generate` | 15 min |
 | [11 The harness](stages/11_harness/) | guards, memory, tools, streaming: the software around the model | tweak `harness.py` | 25 min |
+| [12 Tool use](stages/12_tool_use/) | how a model learns to write its own tool calls; an agent loop; a model server with Ollama's API; base vs aligned vs tools, measured | add a third tool to `tool_use.py` | 30 min |
+| [Advanced: scale it up](advanced/) | what more parameters buy and when they do not; the LLaMA-style block (RMSNorm, RoPE, SwiGLU, grouped-query attention); the KV cache; speculative decoding; what is different in ChatGPT; mixture of experts; long context; other model families (RNN, LSTM, Mamba-like); the flagship, a 4.7-million-parameter hybrid you can run | switch on each modern part and measure it; run speculative decoding in the [advanced lab](https://Normansrule.github.io/transparent-transformer-llm/advanced.html) | 60 min |
+| [Side trip: the textbooks](textbooks/) | where each chapter of *AIMA* (4th edition) and *Learning Deep Learning* lives in this repository | an n-gram baseline, beam search | 20 min |
 | [Side trip: parameters](https://Normansrule.github.io/transparent-transformer-llm/parameters.html) | why models are big, where parameters live, what they cost | build a model with sliders | 15 min |
 | [Side trip: looking inside](interpretability/) | where the model stores a fact, and readable features from tangled neurons | causal tracing, a sparse autoencoder | 25 min |
 | [Side trip: making it cheaper](efficiency/) | adapting with 5% of the weights; storing them in 4 bits | LoRA, quantization | 20 min |
+| [Side trip: the math, derived](math/) | every equation in the code, proved and checked: perceptron convergence, gradient descent to AdamW, backpropagation, DPO | step a perceptron, race optimizers and do backpropagation by hand in the [math lab](https://Normansrule.github.io/transparent-transformer-llm/math.html) | 60 min, at your pace |
+| [Build: train your own model](https://Normansrule.github.io/transparent-transformer-llm/train.html) | how a transformer learns from nothing: tokenizer, loss, gradients and AdamW, one real step worked out by hand | train on the weather corpus or your own text | 20 min |
+| [Side trip: the 3D lab](https://Normansrule.github.io/transparent-transformer-llm/3d.html) | why −∇L points downhill, why plain gradient descent zig-zags, and this model's real loss landscape | orbit the surfaces; click to probe the gradient | 20 min |
+| [Side trip: many angles](angles/) | each idea through physics, statistics, neuroscience, linguistics, hardware, history and its critics | follow one lens across every idea in the [angles explorer](https://Normansrule.github.io/transparent-transformer-llm/angles.html) | 60 min, at your pace |
 | [Field trip](scrape/) | where training data comes from, polite web scraping, measuring a model | your own dataset and model | 90 min, mostly waiting |
 
-Two more pages on the site go under the hood: [inside the network](https://Normansrule.github.io/transparent-transformer-llm/network.html) walks every layer and perceptron with real activations, and [the harness](https://Normansrule.github.io/transparent-transformer-llm/harness.html) runs the whole assistant loop with a live weather lookup.
+Two more pages go under the hood. [Inside the network](https://Normansrule.github.io/transparent-transformer-llm/network.html) walks through every layer with real numbers. [The harness](https://Normansrule.github.io/transparent-transformer-llm/harness.html) runs the whole assistant loop with a live weather lookup.
 
-**Understand the why, not just the how.** Six short, visual [frames of reference](understand/) connect this model to the textbook view of AI (AIMA), the theory of agents, how coding agents are built, history, the debate about machine consciousness, and how AI is used at work.
+**Prefer one window?** Every interactive tool is in the [studio app](https://Normansrule.github.io/transparent-transformer-llm/app.html), installable from the browser or downloadable for [Windows, macOS and Linux](desktop/).
 
-**Remember it.** [159 flashcards](flashcards/) in ten decks: flip them [on the website](https://Normansrule.github.io/transparent-transformer-llm/flashcards.html), click through them on GitHub, or import them into Anki.
+**Understand the why, not just the how.** Eight short, visual [frames of reference](understand/) link this model to the bigger picture. They cover the textbook view of AI, agents, coding agents, history, machine minds and AI at work.
+
+**Remember it.** [292 flashcards](flashcards/) in nineteen decks: flip them [on the website](https://Normansrule.github.io/transparent-transformer-llm/flashcards.html), click through them on GitHub, or import them into Anki.
 
 Words you will meet along the way are in the [glossary](GLOSSARY.md).
 
@@ -69,7 +78,7 @@ Words you will meet along the way are in the [glossary](GLOSSARY.md).
 
 All three use the same checker. Pick whichever is easiest for you.
 
-**In the browser, no install.** Fork this repository (the *Fork* button, top right) so you have a copy you can edit. Open `classroom/exercises/ex01.py` in your fork, press the pencil icon, replace the `raise NotImplementedError` line with your code, and commit. Within a minute the *homework* run appears in your fork's **Actions** tab; open it, then **Summary**, for a table like this:
+**In the browser, no install.** Fork this repository (the *Fork* button, top right) so you have a copy you can edit. Open `classroom/exercises/ex01.py` in your fork, press the pencil icon, replace the `raise NotImplementedError` line with your code, and commit. Within a minute, a *homework* run appears in your fork's **Actions** tab. Open it, then **Summary**, to see a table like this:
 
 | exercise | lesson | result |
 |---|---|---|
@@ -92,7 +101,7 @@ Stuck for more than ten honest minutes? The lesson page has the idea, the matchi
 
 ## Ask the model anything
 
-Open an issue with a title that starts with `Ask:` ([this form does it for you](https://github.com/Normansrule/transparent-transformer-llm/issues/new?template=ask-the-model.yml)). A robot runs your question through all ten stages and replies with the tokens, what each attention head looked at, what the three checkpoints said, and the sampling odds. Good first questions: a city, `What is fog?`, and `What is the weather in Lisbon?` (it gets Lisbon wrong, on purpose; lesson 8 explains why).
+Open an issue with a title that starts with `Ask:` ([this form does it for you](https://github.com/Normansrule/transparent-transformer-llm/issues/new?template=ask-the-model.yml)). A robot runs your question through every stage. It replies with the tokens, what each attention head looked at, what each checkpoint said, and the odds of each next word. Good first questions: a city, `What is fog?`, and `What is the weather in Lisbon?` (it gets Lisbon wrong, on purpose; lesson 8 explains why).
 
 ## Using this to teach a group
 

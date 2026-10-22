@@ -1,0 +1,64 @@
+# Builds the desktop app on real Windows, macOS and Linux machines, and attaches the installers to a GitHub Release.
+#   run it:   git tag v1.0.0 && git push origin v1.0.0        (or: Actions tab -> "desktop app" -> Run workflow)
+name: desktop app
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build the installers
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"     # no code-signing certificate: builds are unsigned
+        run: |
+          npm install --no-audit --no-fund
+          npm run dist
+      - name: Smoke-test the Linux app (opens it, visits four tools, checks each loaded)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q xvfb
+          mkdir -p shots
+          TT_SMOKE=$PWD/shots xvfb-run -a desktop/dist/*.AppImage --appimage-extract-and-run --no-sandbox | tee smoke.log
+          grep -q "SMOKE" smoke.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: studio-${{ matrix.os }}
+          path: |
+            desktop/dist/*.exe
+            desktop/dist/*.dmg
+            desktop/dist/*.AppImage
+            desktop/dist/*.deb
+          if-no-files-found: error
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: installers
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: installers/*
+          body: |
+            **Transparent Transformer Studio** — the whole course as a desktop app. Everything runs on your computer.
+            | your computer | download |
+            |---|---|
+            | Windows | `...-Setup-*.exe` (installer) or `...-Portable-*.exe` (no install) |
+            | macOS (Apple Silicon or Intel) | the `.dmg` matching your Mac |
+            | Linux | `.AppImage` (make it executable, then run) or `.deb` |
+            These builds are not code-signed. Windows may show "Windows protected your PC": click **More info → Run anyway**. On macOS, right-click the app and choose **Open** the first time.

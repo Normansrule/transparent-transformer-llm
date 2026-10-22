@@ -1,0 +1,91 @@
+{
+ "runs": [
+  {
+   "name": "recurrence, then attention",
+   "pattern": "ra",
+   "seed": 0,
+   "params": 153472,
+   "best_val": 3.2854120108914118,
+   "seconds": 218.4
+  },
+  {
+   "name": "attention, then recurrence",
+   "pattern": "ar",
+   "seed": 0,
+   "params": 153472,
+   "best_val": 3.3093164973619285,
+   "seconds": 247.8
+  },
+  {
+   "name": "recurrence, then attention",
+   "pattern": "ra",
+   "seed": 1,
+   "params": 153472,
+   "best_val": 3.283143147588144,
+   "seconds": 221.2
+  },
+  {
+   "name": "attention, then recurrence",
+   "pattern": "ar",
+   "seed": 1,
+   "params": 153472,
+   "best_val": 3.302611084755578,
+   "seconds": 222.3
+  }
+ ],
+ "copy": {
+  "recurrence, then attention | 8": {
+   "name": "recurrence, then attention",
+   "length": 8,
+   "accuracy": 1.0,
+   "seconds": 22.6
+  },
+  "recurrence, then attention | 32": {
+   "name": "recurrence, then attention",
+   "length": 32,
+   "accuracy": 1.0,
+   "seconds": 94.0
+  },
+  "attention, then recurrence | 8": {
+   "name": "attention, then recurrence",
+   "length": 8,
+   "accuracy": 1.0,
+   "seconds": 22.0
+  },
+  "attention, then recurrence | 32": {
+   "name": "attention, then recurrence",
+   "length": 32,
+   "accuracy": 1.0,
+   "seconds": 93.3
+  }
+ },
+ "long": {
+  "recurrence, then attention": [
+   3.2643193777774258,
+   3.374080149984252,
+   3.8279284078115356
+  ],
+  "attention, then recurrence": [
+   3.288228514742375,
+   3.2955478566377865,
+   3.6281026651963777
+  ]
+ },
+ "long_window": {
+  "attention only": [
+   3.328967442965569,
+   3.286155209243348,
+   3.3547748879186035
+  ],
+  "recurrence, then attention": [
+   3.2643193777774258,
+   3.211150559994805,
+   3.302650428148553
+  ],
+  "attention, then recurrence": [
+   3.288228514742375,
+   3.2237163904081028,
+   3.330066224606028
+  ]
+ }
+}

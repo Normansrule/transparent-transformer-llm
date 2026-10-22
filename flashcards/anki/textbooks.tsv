@@ -1,0 +1,6 @@
+What does beam search keep that greedy decoding throws away?	The k most likely partial answers at every step, not just one, so a weaker first token can still lead to the most likely sentence.
+Is beam search guaranteed to find a more likely answer than greedy?	No. The greedy path can be pruned from the beam. It is a better heuristic, not a guarantee.
+When does beam search change nothing?	When the model is sure of every token: the best path is the greedy one.
+What is an n-gram language model?	A table of counts: P(next | last n-1 tokens) = count(context, next) / count(context), smoothed so unseen contexts do not get probability zero.
+Why does the transformer beat a 5-gram on the same text?	It sees 64 tokens of context instead of 4, and its embeddings share what it learns between similar contexts; a count table cannot.
+Encoder-decoder, encoder-only, decoder-only: which is this model, and GPT?	Decoder-only: causal attention, trained to predict the next token. BERT is encoder-only; the original transformer and T5 are encoder-decoder.

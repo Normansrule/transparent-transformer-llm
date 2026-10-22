@@ -1,0 +1,25 @@
+{
+ "base": "docs/flagship.bin (8-bit)",
+ "steps": 3000,
+ "every": 3,
+ "peak": 0.001,
+ "curve": [
+  {
+   "step": 0,
+   "heldout_loss": 2.769396117254631,
+   "copy_probe": 0.04282407407407408
+  },
+  {
+   "step": 500,
+   "heldout_loss": 2.8510024928457907,
+   "copy_probe": 0.047453703703703706
+  },
+  {
+   "step": 1000,
+   "heldout_loss": 2.850381179314342,
+   "copy_probe": 0.05092592592592592
+  }
+ ],
+ "stopped_at": 1000,
+ "note": "stopped early: held-out loss rose and the copy probe did not move"
+}

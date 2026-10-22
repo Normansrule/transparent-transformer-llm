@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scale it up: the advanced lab</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0F2A47;--deep:#0B1E33;--grid:#1B3F66;--panel:#143556;--ink:#DCE9F5;--muted:#7FA3C7;--amber:#FFB238;--coral:#FF6F61;--mint:#6FE3B4;--cyan:#5CC8FF;--sans:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans)}.wrap{max-width:1180px;margin:0 auto;padding:22px 16px 70px}
+h1{font-size:clamp(26px,4vw,40px);margin:0 0 4px;line-height:1.1}h2{font-size:23px;margin:0 0 4px}h3{font-size:16px;margin:14px 0 6px}
+.sub{color:var(--muted);margin:0 0 12px;max-width:92ch}a{color:var(--cyan)}code{font-family:var(--mono);color:var(--cyan);font-size:.9em}
+.toc{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}.toc a{border:1px solid var(--muted);border-radius:999px;padding:3px 12px;font-size:14px;text-decoration:none;color:var(--ink)}
+section{background:var(--panel);border:1px solid var(--grid);border-radius:14px;padding:16px 18px;margin-top:18px}
+.tldr{background:rgba(111,227,180,.08);border:1px solid rgba(111,227,180,.35);border-radius:12px;padding:10px 14px;margin:8px 0 12px;font-size:15px}
+.tldr b{color:var(--mint)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}@media(max-width:860px){.two{grid-template-columns:1fr}}
+.card{background:var(--deep);border-radius:12px;padding:12px 14px}
+svg text{font-family:var(--sans);fill:var(--muted);font-size:12px}svg .lbl{fill:var(--ink);font-size:12.5px}
+.tip{position:fixed;pointer-events:none;background:var(--deep);border:1px solid var(--muted);border-radius:8px;padding:6px 10px;font-size:13px;display:none;z-index:9;max-width:260px}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{padding:5px 8px;border-bottom:1px solid var(--grid);text-align:left}th{color:var(--muted);font-weight:500}td.n,th.n{text-align:right;font-family:var(--mono)}
+.take{margin:8px 0 0;font-size:15px}.take b{color:var(--amber)}
+.blocks{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}.blk{background:var(--deep);border-radius:12px;padding:12px}
+.blk h3{margin:0 0 8px}.part{border:1.5px solid var(--grid);border-radius:8px;padding:6px 10px;margin:6px 0;font-size:14px}.part.new{border-color:var(--amber)}.part small{display:block;color:var(--muted);font-size:12.5px}
+.row{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:8px 0;font-size:14px}.row label{display:flex;gap:6px;align-items:center}
+input[type=range]{accent-color:var(--amber)}input[type=text]{font:600 15px var(--mono);color:var(--amber);background:var(--bg);border:1.5px solid var(--muted);border-radius:9px;padding:8px 12px;min-width:0;flex:1}
+button{font:inherit;color:inherit;cursor:pointer}.go{background:var(--amber);color:#0B1E33;border:0;border-radius:9px;padding:8px 14px;font-weight:700}.ghost{background:none;border:1.5px solid var(--muted);border-radius:9px;padding:6px 12px}
+select{font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--muted);border-radius:8px;padding:4px 8px}
+.big{font:700 34px var(--mono);color:var(--mint)}.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.kpi{background:var(--deep);border-radius:10px;padding:10px 12px}.kpi b{display:block;font:600 20px var(--mono)}.kpi span{font-size:12.5px;color:var(--muted)}
+.toks{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}.tk{font:12.5px var(--mono);padding:2px 6px;border-radius:5px;background:var(--grid);white-space:pre}
+.tk.ok{background:#1d5a52;color:var(--mint)}.tk.no{background:#5a2a2a;color:var(--coral);text-decoration:line-through}.tk.tg{background:#174a6b;color:var(--cyan);font-weight:600}.tk.cached{opacity:.45}.tk.now{background:var(--amber);color:#0B1E33}
+.round{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:4px 0;font-size:13px;color:var(--muted)}
+.memwrap{position:relative;height:30px;background:var(--deep);border-radius:8px;overflow:hidden;margin:8px 0}.memwrap i{position:absolute;left:0;top:0;bottom:0;background:var(--cyan);border-radius:8px;transition:width .25s}.memwrap em{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--coral)}
+.note{color:var(--muted);font-size:13.5px}
+@media(max-width:700px){.blocks,.kpis{grid-template-columns:1fr}table{display:block;overflow-x:auto;white-space:nowrap}#samples table{white-space:normal}}
+</style></head><body><div class="wrap">
+<h1>Scale it up: the advanced lab</h1>
+<p class="sub">What separates this 153,344-parameter model from ChatGPT-class models, measured on models you can open. More parameters, the modern block of today's open chat models, and the two tricks that make chat fast. Every number here comes from code in the repository. <a href="parameters.html">📏 parameters explorer</a> &middot; <a href="app.html">studio</a> &middot; <a href="https://github.com/Normansrule/transparent-transformer-llm/tree/main/advanced">the advanced track</a></p>
+<div class="toc"><a href="#scale">1 More parameters</a><a href="#modern">2 The modern block</a><a href="#kv">3 The KV cache</a><a href="#spec">4 Speculative decoding</a><a href="#chatgpt">5 To ChatGPT</a><a href="#moe">6 Mixture of experts</a><a href="#long">7 Long context</a><a href="#families">8 Other model families</a><a href="#flagship">9 The flagship</a></div>
+
+<section id="scale"><h2>1 · More parameters</h2>
+<div class="tldr"><b>In 30 seconds.</b> The same recipe at six sizes, from 39 thousand to 2.8 million parameters, on a small text and on 40 times more. With little text, bigger models only memorise and gain nothing. With enough text, every step up helps: <b>parameters and data have to grow together.</b></div>
+<div class="two"><div class="card"><h3>Weather text: little to learn</h3><div id="chartW"></div><p class="take" id="takeW"></p></div>
+<div class="card"><h3>Eight novels: 40 times more text</h3><div id="chartD"></div><p class="take" id="takeD"></p></div></div>
+<p class="note">Solid: loss on held-out text (lower is better). Dashed: loss on the training text at the same checkpoint; the space between the lines is memorisation. Each size trains up to 3,000 steps and keeps its best held-out checkpoint. Hover a point for details.</p>
+<h3>What each size writes, after "It was a" (trained on the novels, greedy)</h3><div id="samples"></div>
+<details style="margin-top:8px"><summary class="note">table view</summary><div id="scaletable"></div></details>
+</section>
+
+<section id="modern"><h2>2 · The modern block</h2>
+<div class="tldr"><b>In 30 seconds.</b> Today's open chat models (LLaMA, Mistral, Qwen and others) keep GPT-2's skeleton and swap four parts. Here each swap is switched on one at a time, at the same 153 thousand parameters, with every gradient written by hand.</div>
+<div class="blocks"><div class="blk"><h3>GPT-2 block (stages 1 to 10)</h3>
+ <div class="part">LayerNorm<small>subtract the mean, divide by the spread</small></div>
+ <div class="part">attention, 4 heads, each with its own K and V<small>position: a learned vector added at the input</small></div>
+ <div class="part">MLP: up → GELU → down<small>2 matrices, with biases</small></div></div>
+ <div class="blk"><h3>LLaMA-style block</h3>
+ <div class="part new">RMSNorm<small>divide by the root-mean-square only: simpler, works as well</small></div>
+ <div class="part new">attention, 4 query heads sharing 2 K/V groups (GQA)<small>position: RoPE rotates queries and keys by an angle</small></div>
+ <div class="part new">SwiGLU: down( SiLU(gate) × up )<small>3 matrices, no biases; one branch decides how much of the other passes</small></div></div></div>
+<h3>Measured: held-out loss as the parts change (each dot is one training run)</h3>
+<div class="two"><div class="card"><h3>Eight novels: much more to learn</h3><div id="ladderD"></div><p class="take" id="takeMD"></p></div>
+<div class="card"><h3>Weather text: little to learn</h3><div id="ladder"></div><p class="take" id="takeM"></p></div></div>
+<p class="note">Dots: individual runs from different random starts. White tick: their average. Lower is better; each axis is zoomed in, so small gaps look large.</p>
+<h3>RoPE, by hand: why rotating encodes <i>relative</i> position</h3>
+<div class="two"><div class="card"><svg id="rope" viewBox="-60 -10 380 280" width="100%" style="max-width:380px;display:block;margin:auto"></svg></div>
+<div class="card"><div class="row"><label>query position m <input type="range" id="m" min="0" max="40" value="7"> <b id="mv"></b></label></div>
+<div class="row"><label>key position n <input type="range" id="n" min="0" max="40" value="3"> <b id="nv"></b></label></div>
+<div class="row"><button class="ghost" id="shift">shift both by +5</button><button class="ghost" id="reset">reset</button></div>
+<div class="big" id="dotv"></div><div class="note" id="dotnote"></div>
+<p class="note">The arrows show the first pair of numbers of a 16-number query and key, each rotated by its position times a frequency. The attention score is the dot product of the whole rotated vectors. Shift both positions by the same amount: the angle between them, and the score, do not change. Only the distance m − n matters.</p></div></div>
+</section>
+
+<section id="kv"><h2>3 · The KV cache</h2>
+<div class="tldr"><b>In 30 seconds.</b> Earlier tokens never change, so neither do their keys and values. Keep them, and each new token costs one row of work instead of a full re-run. The output is identical; the price is memory.</div>
+<div class="row"><label><input type="checkbox" id="cacheOn" checked> use the cache</label><button class="ghost" id="kvstep">next token ▸</button><button class="ghost" id="kvreset">reset</button></div>
+<div class="card"><div class="note">tokens the model must push through its layers for this step:</div><div class="toks" id="kvtoks"></div>
+<div class="kpis" style="margin-top:8px"><div class="kpi"><b id="kvA"></b><span>tokens processed so far, with no cache</span></div><div class="kpi"><b id="kvB"></b><span>with the cache</span></div><div class="kpi"><b id="kvC"></b><span>work saved</span></div></div></div>
+<h3>Measured on the lesson model (50 new tokens, greedy)</h3><div id="kvtable"></div>
+<h3>The price: memory, for one conversation</h3>
+<div class="row"><label>model <select id="mm"></select></label><label>context <input type="range" id="ctx" min="10" max="17" step="1"> <b id="ctxv"></b> tokens</label><label>users at once <input type="range" id="users" min="1" max="64" value="1"> <b id="uv"></b></label><label><input type="checkbox" id="gqa" checked> grouped-query attention</label></div>
+<div class="memwrap"><i id="membar"></i><em id="h100"></em></div><div class="note" id="memnote"></div>
+</section>
+
+<section id="spec"><h2>4 · Speculative decoding, live</h2>
+<div class="tldr"><b>In 30 seconds.</b> A small draft model guesses the next few tokens; the bigger target model checks them all in one pass. Keep the guesses up to the first wrong one, then use the target's token. The text is exactly the target's own; it just needs fewer passes of the big model.</div>
+<div class="row"><input type="text" id="sp" value="In winter Chicago" maxlength="40" aria-label="prompt"><label>guesses per round <input type="range" id="k" min="1" max="6" value="4"> <b id="kv2"></b></label><button class="go" id="sgo">Generate 40 tokens</button></div>
+<div class="note" id="spwho"></div>
+<div id="rounds"></div>
+<div class="kpis" style="margin-top:8px"><div class="kpi"><b id="sA"></b><span>passes of the target model (40 without the draft)</span></div><div class="kpi"><b id="sB"></b><span>draft guesses accepted</span></div><div class="kpi"><b id="sC"></b><span>same text as the target alone?</span></div></div>
+<h3>Measured in Python</h3><div id="spectable"></div>
+</section>
+
+<section id="chatgpt"><h2>5 · From this model to ChatGPT</h2>
+<div class="tldr"><b>In 30 seconds.</b> Almost nothing is conceptually new. The steps are the ones you have built; the data, the size and the engineering grow by factors of millions.</div>
+<table><tr><th></th><th>here</th><th>at scale (published)</th></tr>
+<tr><td>text</td><td>188 thousand characters</td><td>GPT-3: 300 billion tokens; LLaMA 3: about 15 trillion</td></tr>
+<tr><td>vocabulary</td><td>768 tokens</td><td>50,257 (GPT-2, GPT-3) to 128,256 (LLaMA 3)</td></tr>
+<tr><td>parameters</td><td>153,344</td><td>175 billion (GPT-3); 8 to 405 billion (LLaMA 3)</td></tr>
+<tr><td>context</td><td>64 tokens</td><td>2,048 (GPT-3) to 128 thousand (LLaMA 3.1)</td></tr>
+<tr><td>block</td><td>GPT-2 style (and the LLaMA style above)</td><td>LLaMA style; some use mixture of experts</td></tr>
+<tr><td>post-training</td><td>SFT, DPO, a reward model, RLHF (stage 8)</td><td>the same families: InstructGPT's SFT + reward model + RLHF; LLaMA 3's SFT + DPO</td></tr>
+<tr><td>serving</td><td>KV cache, speculative decoding, 4-bit</td><td>the same, plus batching many users together</td></tr></table>
+<p class="note">ChatGPT's own architecture and data are not published. Details and sources: <a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/advanced/05-from-this-model-to-chatgpt.md">advanced 5</a>.</p>
+</section>
+<section id="moe"><h2>6 · Mixture of experts</h2>
+<div class="tldr"><b>In 30 seconds.</b> Replace each MLP with 4 expert MLPs and a small router. Each token uses only its top 1 or 2 experts: more parameters, about the same work per token. Mixtral 8x7B does this with 8 experts, 2 per token.</div>
+<div id="moetable"></div><p class="take" id="takeMoE"></p>
+<h3>What the router learned: which tokens each expert gets (last block, held-out text)</h3><div class="kpis" id="experts" style="grid-template-columns:repeat(4,minmax(0,1fr))"></div>
+<p class="note">For each expert: its share of all tokens, and tokens it receives far more often than average (with how often that token goes to it).</p>
+</section>
+
+<section id="long"><h2>7 · Long context</h2>
+<div class="tldr"><b>In 30 seconds.</b> Trained on 64-token windows, the model reads 256. RoPE lets it try; squeezing positions (interpolation) reuses the trained angles; a short fine-tune at the new length does the rest.</div>
+<div class="card"><div id="longchart"></div></div><p class="take" id="takeL"></p>
+<p class="note">Loss at each position of 256-token windows of held-out text, averaged over the windows and smoothed over 16 positions. The dashed line marks the end of the 64-token training window. Lower is better. The first few positions have little text to look back on, so their loss is higher everywhere.</p>
+</section>
+<section id="families"><h2>8 · Other model families</h2>
+<div class="tldr"><b>In 30 seconds.</b> A transformer keeps every earlier token and looks back at them. A recurrent model keeps one small state and updates it after each token, like notes on a single index card. Here an RNN, an LSTM and a Mamba-like gated recurrence, each about 150 thousand parameters, race the two transformers on the same novels. A count table (n-gram) runs too.</div>
+<div class="two"><div class="card"><h3>Held-out loss on the novels (lower is better)</h3><div id="fambars"></div></div>
+<div class="card"><h3>Memory while writing</h3><div class="row"><label>tokens written so far <input type="range" id="famT" min="0" max="1000" value="600"></label><b id="famTv" style="font-family:var(--mono)"></b></div><div id="fammem"></div>
+<p class="note">A transformer stores a key and a value for every earlier token (the KV cache, advanced 3). A recurrent model stores one fixed state. 16-bit numbers. Log scale from 100 bytes to 100 MB: each sixth of the bar is 10 times more.</p></div></div>
+<div id="famtable"></div><p class="take" id="takeF"></p>
+<h3>Where attention wins: copying, and reading past the training length</h3><div id="famcopy"></div><p class="take" id="takeC"></p>
+<h3>Five times more training</h3><div id="famlonger"></div>
+<h3>What each one writes after "It was a"</h3><div id="famsamples"></div>
+</section>
+<section id="flagship"><h2>9 · The flagship: a bigger, hybrid model</h2>
+<div class="tldr"><b>In 30 seconds.</b> Chapter 8 found that recurrence predicts the novels best and needs little memory, but only attention can copy exactly. A hybrid stacks both kinds of block. The flagship has 4.7 million parameters, the biggest model in this repository: four recurrence blocks and two attention blocks. It races an all-attention rival of the same size, and a line fitted through chapter 1's six sizes. Then you can write with it, here in your browser.</div>
+<h3>Step 1: which hybrid? (lesson size, 153 thousand parameters)</h3><div id="studytable"></div><p class="take" id="takeS"></p>
+<div class="two"><div class="card"><h3>Step 2: loss against size</h3><div id="flagchart"></div></div><div class="card"><h3>Training: 3,000 and 9,000 steps on the novels, and 18,000 on the library (held-out novels)</h3><div id="flagcurves"></div></div></div>
+<p class="take" id="takeFl"></p>
+<div class="card" style="margin-top:14px"><h3 style="margin-top:0">Write with the flagship</h3>
+<div class="row"><input type="text" id="fprompt" value="It was a dark night, and"><button class="go" id="fgo">Write</button></div>
+<div class="row"><label>weights <select id="fvar"></select></label><span class="note" id="fvarnote"></span><label><input type="checkbox" id="fsimd" checked> WebAssembly SIMD (integer dot products, 8 at a time)</label></div>
+<div class="row"><label><input type="checkbox" id="fspec"> speculative decoding: a 153-thousand-parameter draft, distilled from the flagship, guesses 2 tokens; the flagship checks them in one pass (advanced 4)</label><span class="note" id="fspecnote"></span></div>
+<div class="row"><label>temperature <input type="range" id="ftemp" min="0" max="15" value="7"> <b id="ftempv" style="font-family:var(--mono)"></b></label><label>new tokens <input type="range" id="fnum" min="20" max="400" step="20" value="120"> <b id="fnumv" style="font-family:var(--mono)"></b></label></div>
+<div id="fout" style="font:15px/1.6 var(--mono);white-space:pre-wrap;background:var(--bg);border-radius:10px;padding:12px;min-height:90px"></div>
+<div class="kpis" style="margin-top:10px"><div class="kpi"><b id="fspeed">–</b><span id="fspeedlbl">milliseconds per token, one thread</span></div><div class="kpi"><b id="fmem">–</b><span>memory carried between tokens now: 64-token window of keys and values in 2 attention blocks, plus 4 fixed states</span></div><div class="kpi"><b id="fmem2">–</b><span>what 6 attention blocks with a full KV cache would carry at this length</span></div></div>
+<p class="note" id="fnote">Runs on your device: nothing is sent anywhere. The attention blocks look back over the last 64 tokens (a sliding window, as in Mistral); the recurrence blocks carry everything older. So memory stops growing after 64 tokens.</p></div>
+<div class="card" style="margin-top:14px" id="chatcard"><h3 style="margin-top:0">Ask the flagship: who is speaking?</h3>
+<p class="note" id="cnote">A first step towards chat. The same 8-bit flagship, plus a LoRA add-on (low-rank adaptation: a small change to every weight matrix) trained on "who is speaking?" questions. A third of the training names were swapped and a third made up, and a copying drill was mixed in, so the model has to read the name instead of remembering one. Write a line of dialogue with <i>said</i>, <i>cried</i>, <i>replied</i> or <i>asked</i>, with a name it has never read. Its misses are near-copies, such as <i>Alexander</i> for <i>Aleksander</i>.</p>
+<textarea id="cpass" rows="3" style="width:100%;box-sizing:border-box;font:15px/1.5 var(--mono);background:var(--bg);color:var(--ink);border:1.5px solid var(--muted);border-radius:10px;padding:10px">"The physician may be mistaken!" exclaimed Cizos. "And as for</textarea>
+<div class="row"><button class="go" id="cgo">Who is speaking?</button><button class="ghost" id="cex">a passage it never saw</button><span class="note" id="cexnote"></span></div>
+<div class="kpis"><div class="kpi"><b id="cans" style="color:var(--amber)">–</b><span>its answer (greedy, until &lt;|end|&gt;)</span></div><div class="kpi"><b id="creal">–</b><span>right on held-out passages, real names</span></div><div class="kpi"><b id="cswap">–</b><span>the same passages, another book's names</span></div><div class="kpi"><b id="cfake">–</b><span>the same passages, made-up names</span></div><div class="kpi"><b id="csize">–</b><span>download: the add-on, on top of the 8-bit flagship</span></div></div></div>
+</section>
+</div><div class="tip" id="tip"></div>
+<script src="model.js"></script><script src="engine.js"></script><script src="model_nano.js"></script><script src="advanced.js"></script><script src="advanced_data.js"></script><script src="flagship_meta.js"></script><script src="flagship_chat_meta.js"></script><script src="flagship_kernel.js"></script><script src="flagship.js"></script>
+<script>
+const $=s=>document.querySelector(s), A=window.Advanced, D=window.ADV||{}, esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const shown=t=>esc(t).replace(/\n/g,"⏎"), fmt=n=>n>=1e6?(n/1e6).toPrecision(3)+" M":n>=1e3?Math.round(n/1e3)+" K":String(n), tip=$("#tip");
+function hover(el,html){ el.addEventListener("mousemove",e=>{tip.innerHTML=html;tip.style.display="block";tip.style.left=Math.min(e.clientX+14,innerWidth-270)+"px";tip.style.top=(e.clientY+14)+"px";}); el.addEventListener("mouseleave",()=>tip.style.display="none"); }
+// ---------------------------------------------------------------- 1. scaling charts
+function chart(el, L, colour){
+  if(!L||!L.runs.length){ el.innerHTML='<p class="note">Not measured yet: python -m transparent_transformer.scaling</p>'; return null; }
+  const W=520,H=300,m={l:48,r:16,t:14,b:40}, R=L.runs, xs=R.map(r=>Math.log10(r.params)), ys=R.flatMap(r=>[r.best_val,r.train_loss_at_best]);
+  const x0=Math.min(...xs)-0.1,x1=Math.max(...xs)+0.1, y0=Math.max(0,Math.min(...ys)*0.92), y1=Math.max(...ys)*1.05;
+  const X=v=>m.l+(Math.log10(v)-x0)/(x1-x0)*(W-m.l-m.r), Y=v=>H-m.b-(v-y0)/(y1-y0)*(H-m.t-m.b);
+  let g=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="loss against parameters">`;
+  for(let i=0;i<=4;i++){ const v=y0+(y1-y0)*i/4; g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#1B3F66"/><text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end">${v.toFixed(2)}</text>`; }
+  R.forEach(r=>{ g+=`<text x="${X(r.params)}" y="${H-m.b+16}" text-anchor="middle">${fmt(r.params)}</text>`; });
+  g+=`<text x="${(W+m.l)/2}" y="${H-6}" text-anchor="middle">parameters (log scale)</text>`;
+  const path=k=>R.map((r,i)=>`${i?"L":"M"}${X(r.params).toFixed(1)},${Y(r[k]).toFixed(1)}`).join("");
+  g+=`<path d="${path("train_loss_at_best")}" fill="none" stroke="${colour}" stroke-width="2" stroke-dasharray="5 4" opacity=".6"/>`;
+  g+=`<path d="${path("best_val")}" fill="none" stroke="${colour}" stroke-width="2"/>`;
+  const best=R.reduce((a,b)=>b.best_val<a.best_val?b:a);
+  R.forEach((r,i)=>{ g+=`<circle data-i="${i}" cx="${X(r.params)}" cy="${Y(r.best_val)}" r="${r===best?7:5}" fill="${colour}" stroke="#0B1E33" stroke-width="2"/>`;
+    g+=`<circle data-i="${i}" cx="${X(r.params)}" cy="${Y(r.train_loss_at_best)}" r="4" fill="#0B1E33" stroke="${colour}" stroke-width="2" opacity=".8"/>`; });
+  const lr=R[R.length-1], close=Math.abs(Y(lr.best_val)-Y(lr.train_loss_at_best))<24, lastBest=best===lr;
+  g+=`<text class="lbl" x="${X(lr.params)-4}" y="${Y(Math.max(lr.best_val,lr.train_loss_at_best))-(close?24:12)}" text-anchor="end">held-out${lastBest?` (best: ${best.name})`:""}</text>`;
+  g+=`<text class="lbl" x="${X(lr.params)-4}" y="${Y(Math.min(lr.best_val,lr.train_loss_at_best))+(close?22:18)}" text-anchor="end">training${close?" (dashed, nearly the same)":""}</text>`;
+  if(!lastBest) g+=`<text class="lbl" x="${X(best.params)}" y="${Y(best.best_val)+22}" text-anchor="middle">best: ${best.name}</text>`;
+  el.innerHTML=g+"</svg>";
+  el.querySelectorAll("circle").forEach(c=>{ const r=R[+c.dataset.i]; hover(c,`<b>${r.name}</b>: ${r.params.toLocaleString()} parameters<br>${r.n_layers} blocks, width ${r.d_model}<br>held-out loss ${r.best_val.toFixed(3)} · training ${r.train_loss_at_best.toFixed(3)}<br>${(L.train_tokens/r.params).toFixed(2)} training tokens per parameter<br>best at step ${r.best_step}`); });
+  return best;
+}
+const bw=chart($("#chartW"),D.weather,"#5CC8FF"), bd=chart($("#chartD"),D.books,"#FFB238");
+if(bw){ const L=D.weather; $("#takeW").innerHTML=`72 times the parameters, no gain: held-out loss stays between <b>${Math.min(...L.runs.map(r=>r.best_val)).toFixed(3)} and ${Math.max(...L.runs.map(r=>r.best_val)).toFixed(3)}</b>, and the smallest is (just) the best. A few hundred templated sentences are learned completely by the smallest model.`; }
+if(bd){ const L=D.books; { const a=L.runs[0], z=L.runs[L.runs.length-1], gap=Math.max(...L.runs.map(r=>Math.abs(r.best_val-r.train_loss_at_best))); $("#takeD").innerHTML=`Every step up helps: <b>${a.best_val.toFixed(2)} → ${z.best_val.toFixed(2)}</b>, and the largest is the best. Training and held-out loss stay within ${gap.toFixed(2)} of each other: with ${(L.train_tokens/1e6).toFixed(1)} million tokens there is little to memorise. Chinchilla's rule of thumb: about 20 training tokens per parameter.`; } }
+if(D.books&&D.books.samples) $("#samples").innerHTML=`<table>${D.books.runs.filter(r=>D.books.samples[r.name]!==undefined).map(r=>`<tr><td style="white-space:nowrap;vertical-align:top"><b>${r.name}</b><br><span class="note">${fmt(r.params)}</span></td><td style="font-family:var(--mono);font-size:13px">It was a<span style="color:var(--amber)">${esc(D.books.samples[r.name]).replace(/\n/g," ⏎ ")}</span></td></tr>`).join("")}</table>`;
+$("#scaletable").innerHTML=["weather","books"].filter(k=>D[k]).map(k=>`<table><tr><th>${k}</th><th class="n">parameters</th><th class="n">tokens per parameter</th><th class="n">held-out loss</th><th class="n">training loss</th><th class="n">best step</th></tr>${D[k].runs.map(r=>`<tr><td>${r.name}</td><td class="n">${r.params.toLocaleString()}</td><td class="n">${(D[k].train_tokens/r.params).toFixed(2)}</td><td class="n">${r.best_val.toFixed(3)}</td><td class="n">${r.train_loss_at_best.toFixed(3)}</td><td class="n">${r.best_step}</td></tr>`).join("")}</table>`).join("<br>");
+// ---------------------------------------------------------------- 2. modern ladder, RoPE
+function drawLadder(el, takeEl, R){ if(!R||!R.length){ el.innerHTML='<p class="note">Not measured yet: python -m transparent_transformer.modern</p>'; return; }
+  const all=R.flatMap(r=>r.vals), pad=(Math.max(...all)-Math.min(...all))*0.15+0.002, lo=Math.min(...all)-pad, hi=Math.max(...all)+pad, W=460, rowH=34, H=R.length*rowH+30, l=200;
+  const X=v=>l+(v-lo)/(hi-lo)*(W-l-16);
+  let g=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="held-out loss per block design">`;
+  for(let i=0;i<=3;i++){ const v=lo+(hi-lo)*i/3; g+=`<line x1="${X(v)}" x2="${X(v)}" y1="0" y2="${H-24}" stroke="#1B3F66"/><text x="${X(v)}" y="${H-8}" text-anchor="middle">${v.toFixed(3)}</text>`; }
+  R.forEach((r,i)=>{ const y=i*rowH+18, mean=r.vals.reduce((a,b)=>a+b)/r.vals.length;
+    g+=`<text class="lbl" x="${l-10}" y="${y+4}" text-anchor="end">${esc(r.name.replace(" (stages 1-10)","").replace(" (LLaMA-style)",""))}</text>`;
+    r.vals.forEach(v=>{ g+=`<circle cx="${X(v)}" cy="${y}" r="5" fill="${i===R.length-1?"#FFB238":"#5CC8FF"}" opacity=".8"/>`; });
+    g+=`<line x1="${X(mean)}" x2="${X(mean)}" y1="${y-11}" y2="${y+11}" stroke="#DCE9F5" stroke-width="3"/><rect data-i="${i}" x="0" y="${y-14}" width="${W}" height="28" fill="transparent"/>`; });
+  el.innerHTML=g+`</svg>`;
+  el.querySelectorAll("rect").forEach(c=>{ const r=R[+c.dataset.i]; hover(c,`<b>${esc(r.name)}</b><br>${r.params.toLocaleString()} parameters<br>held-out loss: ${r.vals.map(v=>v.toFixed(3)).join(", ")}`); });
+  const avg=r=>r.vals.reduce((a,b)=>a+b)/r.vals.length, first=avg(R[0]), last=avg(R[R.length-1]);
+  takeEl.innerHTML=`GPT-2 block → LLaMA-style block, same size: average held-out loss <b>${first.toFixed(3)} → ${last.toFixed(3)}</b> (${last<first?"better":"worse"} by ${Math.abs(first-last).toFixed(3)}).`; }
+drawLadder($("#ladderD"),$("#takeMD"),D.modern_books); drawLadder($("#ladder"),$("#takeM"),D.modern);
+const rq=[0.9,0.3,-0.5,0.8,0.2,-0.7,0.4,0.6,0.5,-0.2,0.7,0.1,-0.4,0.3,0.9,-0.6], rk=[0.7,-0.4,0.3,0.5,-0.8,0.2,0.6,-0.1,0.4,0.8,-0.3,0.5,0.2,-0.6,0.1,0.7];
+function ropeDraw(){ const m=+$("#m").value, n=+$("#n").value; $("#mv").textContent=m; $("#nv").textContent=n;
+  const q=A.ropeVec(rq,m), k=A.ropeVec(rk,n), s=A.dot(q,k)/4;
+  $("#dotv").textContent=s.toFixed(4); $("#dotnote").textContent=`attention score (dot product / √16) for distance m − n = ${m-n}`;
+  const c=130, r=100, a=(v,i)=>[v[i],v[i+8]], arrow=(p,col,lab)=>{ const L=Math.hypot(p[0],p[1])||1, x=c+p[0]/L*r, y=c-p[1]/L*r; return `<line x1="${c}" y1="${c}" x2="${x}" y2="${y}" stroke="${col}" stroke-width="4" stroke-linecap="round"/><circle cx="${x}" cy="${y}" r="6" fill="${col}"/><text x="${x+(x>c?8:-8)}" y="${y+(y>c?16:-8)}" text-anchor="${x>c?"start":"end"}" style="fill:${col};font-weight:600">${lab}</text>`; };
+  $("#rope").innerHTML=`<circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="#1B3F66" stroke-width="2"/>`+arrow(a(q,0),"#FFB238",`query @ ${m}`)+arrow(a(k,0),"#5CC8FF",`key @ ${n}`); }
+["#m","#n"].forEach(s=>$(s).oninput=ropeDraw); $("#shift").onclick=()=>{ $("#m").value=Math.min(40,+$("#m").value+5); $("#n").value=Math.min(40,+$("#n").value+5); ropeDraw(); }; $("#reset").onclick=()=>{ $("#m").value=7; $("#n").value=3; ropeDraw(); }; ropeDraw();
+// ---------------------------------------------------------------- 3. KV cache
+const KVT=["The"," climate"," of"," Oslo"," is"," cold"," and"," clear","."," Summer"," in"," Oslo"," is"," mild"]; let kvN=4;
+function kvDraw(){ const on=$("#cacheOn").checked; $("#kvtoks").innerHTML=KVT.slice(0,kvN).map((t,i)=>`<span class="tk ${i===kvN-1?"now":on?"cached":""}">${esc(t)}</span>`).join("");
+  let a=0; for(let i=4;i<=kvN;i++) a+=i; const b=4+(kvN-4); $("#kvA").textContent=a; $("#kvB").textContent=b; $("#kvC").textContent=a?Math.round((1-b/a)*100)+"%":"0%"; }
+$("#kvstep").onclick=()=>{ kvN=Math.min(KVT.length,kvN+1); kvDraw(); }; $("#kvreset").onclick=()=>{ kvN=4; kvDraw(); }; $("#cacheOn").onchange=kvDraw; kvDraw();
+if(D.kv&&D.kv.length) $("#kvtable").innerHTML=`<table><tr><th>prompt</th><th>same tokens</th><th class="n">tokens pushed through</th><th class="n">time without → with</th></tr>${D.kv.map(r=>`<tr><td>${esc(r.prompt)}</td><td>${r.same?"✓ yes":"✗ no"}</td><td class="n">${r.tokens_processed_plain.toLocaleString()} → ${r.tokens_processed_cached}</td><td class="n">${(r.plain_s*1000).toFixed(0)} ms → ${(r.cached_s*1000).toFixed(0)} ms (${(r.plain_s/r.cached_s).toFixed(1)}×)</td></tr>`).join("")}</table>`;
+const RL=D.real||{}; $("#mm").innerHTML=Object.keys(RL).map(n=>`<option ${n==="LLaMA 3 70B"?"selected":""}>${n}</option>`).join(""); $("#ctx").value=13;
+function mem(){ const r=RL[$("#mm").value]; if(!r) return; const ctx=2**+$("#ctx").value, u=+$("#users").value, kvh=$("#gqa").checked?r.kv_heads:r.heads;
+  $("#ctxv").textContent=ctx.toLocaleString(); $("#uv").textContent=u;
+  const gb=A.kvBytes(r.layers,kvh,r.head_dim,ctx)*u/2**30, cap=160; $("#membar").style.width=Math.min(100,gb/cap*100)+"%"; $("#h100").style.left=(80/cap*100)+"%";
+  $("#memnote").innerHTML=`<b style="color:var(--ink);font-size:18px">${gb<1?(gb*1024).toFixed(0)+" MiB":gb.toFixed(1)+" GiB"}</b> of cache (16-bit): 2 (K and V) × ${r.layers} layers × ${kvh} K/V heads × ${r.head_dim} numbers × ${ctx.toLocaleString()} tokens × ${u} user${u>1?"s":""}. Red line: one 80 GB graphics card.${r.kv_heads<r.heads?` Grouped-query attention shares each K and V across ${r.heads/r.kv_heads} heads: ${r.heads/r.kv_heads}× less.`:" This model has no grouped-query attention."}`; }
+["#mm","#ctx","#users","#gqa"].forEach(s=>$(s).oninput=mem); $("#mm").onchange=mem; mem();
+// ---------------------------------------------------------------- 4. speculative decoding, live
+const E=window.Engine, EN=window.MODEL_NANO&&window.createEngine?createEngine(window.MODEL_NANO):null;
+$("#k").oninput=()=>$("#kv2").textContent=$("#k").value; $("#kv2").textContent=$("#k").value;
+if(E&&EN) $("#spwho").textContent=`draft: nano, ${(39392).toLocaleString()} parameters · target: the lesson's base model, 153,344 parameters · both run in your browser`;
+async function spec(){ if(!(E&&EN)){ $("#rounds").innerHTML='<p class="note">The draft model file is missing: python tools/export_web.py</p>'; return; }
+  const ids=E.encode($("#sp").value), k=+$("#k").value; $("#rounds").innerHTML="";
+  const r=A.speculative(EN,"nano",E,"base",ids,40,k), ref=E.generate("base",ids,{temperature:0,maxNew:40}).map(s=>s.id);
+  for(const [i,rd] of r.rounds.entries()){ const row=document.createElement("div"); row.className="round";
+    row.innerHTML=`<span style="min-width:62px">round ${i+1}</span>`+rd.guess.map((t,j)=>`<span class="tk ${j<rd.accepted?"ok":"no"}">${shown(E.piece(t))}</span>`).join("")+`<span>→ target adds</span><span class="tk tg">${shown(E.piece(rd.target))}</span>`;
+    $("#rounds").appendChild(row); await new Promise(res=>setTimeout(res,90)); }
+  $("#sA").textContent=r.passes; $("#sB").textContent=`${r.accepted} / ${r.proposed}`; $("#sC").textContent=r.tokens.join()===ref.join()?"✓ identical":"✗ differs"; }
+$("#sgo").onclick=spec; spec();
+// ---------------------------------------------------------------- 6. mixture of experts
+(function(){ const M=D.moe; if(!M||!M.runs.length){ $("#moetable").innerHTML='<p class="note">Not measured yet: python -m transparent_transformer.moe</p>'; return; }
+  const ord=["dense, same work per token","4 experts, top-1","4 experts, top-1, renormalised weights","4 experts, top-2","dense, same total size"];
+  const names=[...new Set(M.runs.map(r=>r.name))].sort((a,b)=>(ord.indexOf(a)+99)%99-(ord.indexOf(b)+99)%99), g=n=>M.runs.filter(r=>r.name===n), avg=rs=>rs.reduce((a,r)=>a+r.best_val,0)/rs.length;
+  $("#moetable").innerHTML=`<table><tr><th>model</th><th class="n">parameters</th><th class="n">used per token</th><th class="n">held-out loss, each run</th><th class="n">average</th></tr>${names.map(n=>{const rs=g(n);return `<tr><td>${esc(n)}</td><td class="n">${rs[0].params.toLocaleString()}</td><td class="n">${rs[0].active.toLocaleString()}</td><td class="n">${rs.map(r=>r.best_val.toFixed(3)).join(", ")}</td><td class="n"><b>${avg(rs).toFixed(3)}</b></td></tr>`;}).join("")}</table>`;
+  const d=g(names[0]), t1=g("4 experts, top-1"), big=g("dense, same total size");
+  const t2=g("4 experts, top-2");
+  if(d.length&&t1.length&&big.length&&t2.length) $("#takeMoE").innerHTML=`Same work per token, 2.5 times the parameters: <b>${avg(d).toFixed(3)} → ${avg(t1).toFixed(3)}</b>. With 2 experts per token: <b>${avg(t2).toFixed(3)}</b>, as good as a dense model that uses all its parameters for every token (${avg(big).toFixed(3)}) at 60% of its work.`;
+  const ex=(M.runs.find(r=>r.experts&&r.name==="4 experts, top-1")||M.runs.find(r=>r.experts)||{}).experts||[];
+  $("#experts").innerHTML=ex.map((e,i)=>`<div class="kpi"><b>expert ${i+1} · ${Math.round(100*e.share)}%</b><span>${e.tokens.slice(0,6).map((t,j)=>`<span class="tk" style="margin:2px">${shown(t)}</span> ${Math.round(100*e.how_often[j])}%`).join(" ")}</span></div>`).join(""); })();
+// ---------------------------------------------------------------- 7. long context
+(function(){ const L=D.long; if(!L){ $("#longchart").innerHTML='<p class="note">Not measured yet: python -m transparent_transformer.long_context</p>'; return; }
+  const cols={"RoPE, as trained":"#FF6F61","position interpolation":"#FFB238","RoPE + 200 steps at 256":"#5CC8FF","interpolation + 200 steps at 256":"#6FE3B4"};
+  const sm=c=>c.map((_,i)=>{ const a=Math.max(0,i-8), b=Math.min(c.length,i+8); let s=0; for(let k=a;k<b;k++) s+=c[k]; return s/(b-a); });
+  const curves=Object.entries(L.curves).map(([n,c])=>[n,sm(c)]), all=curves.flatMap(([,c])=>c.slice(4));
+  const W=900,H=320,m={l:46,r:210,t:12,b:36}, y0=Math.min(...all)*0.98, y1=Math.max(...all)*1.02, X=i=>m.l+i/(L.length-1)*(W-m.l-m.r), Y=v=>H-m.b-(v-y0)/(y1-y0)*(H-m.t-m.b);
+  let g=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="loss by position">`;
+  for(let i=0;i<=4;i++){ const v=y0+(y1-y0)*i/4; g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#1B3F66"/><text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end">${v.toFixed(2)}</text>`; }
+  [0,64,128,192,255].forEach(p=>g+=`<text x="${X(p)}" y="${H-m.b+16}" text-anchor="middle">${p}</text>`);
+  g+=`<text x="${(W-m.r+m.l)/2}" y="${H-4}" text-anchor="middle">position in the 256-token window</text><line x1="${X(L.trained)}" x2="${X(L.trained)}" y1="${m.t}" y2="${H-m.b}" stroke="#7FA3C7" stroke-dasharray="4 4"/><text x="${X(L.trained)+6}" y="${m.t+12}">trained up to here</text>`;
+  const ends=curves.map(([n,c])=>[n,Y(c[c.length-1])]).sort((a,b)=>a[1]-b[1]); for(let i=1;i<ends.length;i++) if(ends[i][1]-ends[i-1][1]<15) ends[i][1]=ends[i-1][1]+15;
+  curves.forEach(([n,c])=>{ g+=`<path d="${c.map((v,i)=>`${i?"L":"M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join("")}" fill="none" stroke="${cols[n]||"#DCE9F5"}" stroke-width="2"/>`; });
+  ends.forEach(([n,y])=>{ g+=`<circle cx="${W-m.r+8}" cy="${y-4}" r="4" fill="${cols[n]}"/><text class="lbl" x="${W-m.r+16}" y="${y}">${esc(n)}</text>`; });
+  $("#longchart").innerHTML=g+"</svg>";
+  const b=L.bands, f=n=>b[n]?b[n][2].toFixed(2):"–";
+  $("#takeL").innerHTML=`Average loss at positions 128 to 255: as trained <b>${f("RoPE, as trained")}</b>, interpolated <b>${f("position interpolation")}</b>, and after 200 steps at 256 tokens: <b>${f("RoPE + 200 steps at 256")}</b> (plain) and <b>${f("interpolation + 200 steps at 256")}</b> (interpolated).`; })();
+// ---------------------------------------------------------------- 8. other model families
+(function(){ const F=D.families; if(!F){ $("#famtable").innerHTML='<p class="note">Not measured yet: python -m transparent_transformer.recurrent</p>'; return; }
+  const avg=r=>r.vals.reduce((a,b)=>a+b,0)/r.vals.length, R=F.rows, NG=F.ngram||{};
+  const cols={rnn:"#FF6F61",lstm:"#FFB238",ssm:"#6FE3B4",attention:"#5CC8FF",ngram:"#7FA3C7"};
+  const short=n=>n.replace(/\s*\(.*\)/,""), bars=[...R.map(r=>({n:short(r.name),v:avg(r),c:cols[r.kind],p:r.params.toLocaleString()+" parameters"})),
+              ...Object.entries(NG).map(([k,r])=>({n:k+"-gram count table",v:r.loss,c:cols.ngram,p:r.numbers.toLocaleString()+" numbers stored"}))].sort((a,b)=>a.v-b.v);
+  const W=420,rowH=28,H=bars.length*rowH+10,lx=165, lo=3.0, hi=Math.max(...bars.map(b=>b.v))+0.05, X=v=>lx+(v-lo)/(hi-lo)*(W-lx-60);
+  let g=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="held-out loss by model">`;
+  bars.forEach((b,i)=>{ const y=i*rowH+4; g+=`<g data-i="${i}"><text class="lbl" x="${lx-8}" y="${y+16}" text-anchor="end">${esc(b.n)}</text><rect x="${lx}" y="${y+3}" width="${X(b.v)-lx}" height="${rowH-10}" rx="4" fill="${b.c}"/><text x="${X(b.v)+6}" y="${y+16}">${b.v.toFixed(3)}</text></g>`; });
+  $("#fambars").innerHTML=g+`</svg><p class="note">Bars start at 3.0. Grey: count tables, which store many more numbers.</p>`;
+  $("#fambars").querySelectorAll("g[data-i]").forEach(el=>hover(el,esc(bars[+el.dataset.i].n)+"<br>"+bars[+el.dataset.i].p));
+  const mem=()=>{ const T=Math.round(Math.pow(10,$("#famT").value/1000*5)); $("#famTv").textContent=T.toLocaleString();
+    const items=R.map(r=>({n:short(r.name)+(r.kind==='attention'&&!r.long_ok&&T>64?' (cannot go past 64 in practice)':''),b:r.state_bytes!=null?r.state_bytes:r.kv_bytes_per_token*T,c:cols[r.kind]})), lo=2, hi=8;
+    const kb=b=>b>=1e9?(b/1e9).toFixed(1)+" GB":b>=1e6?(b/1e6).toFixed(1)+" MB":b>=1e3?(b/1e3).toFixed(1)+" KB":b+" bytes";
+    $("#fammem").innerHTML=items.map(i=>`<div style="font-size:13px;margin-top:6px">${esc(i.n)} · <b style="font-family:var(--mono)">${kb(i.b)}</b></div><div class="memwrap" style="height:14px;margin:3px 0"><i style="width:${Math.max(1,100*(Math.log10(Math.max(i.b,100))-lo)/(hi-lo))}%;background:${i.c}"></i></div>`).join(""); };
+  $("#famT").oninput=mem; mem();
+  const how={rnn:"one state vector, squashed by tanh",lstm:"a state plus a gated memory lane",ssm:"a state mixed by an input-dependent gate",attention:"keeps every earlier token and looks back"};
+  $("#famtable").innerHTML=`<table><tr><th>model</th><th>how it remembers the past</th><th class="n">parameters</th><th class="n">held-out loss, each run</th><th class="n">average</th><th class="n">training time, 3,000 steps</th></tr>${R.map(r=>`<tr><td>${esc(r.name)}</td><td>${how[r.kind]}</td><td class="n">${r.params.toLocaleString()}</td><td class="n">${r.vals.map(v=>v.toFixed(3)).join(", ")}</td><td class="n"><b>${avg(r).toFixed(3)}</b></td><td class="n">${r.seconds?Math.round(r.seconds/60*10)/10+" min":"–"}</td></tr>`).join("")}</table><p class="note">Same novels, tokenizer and training budget; two runs each. Times are rough: one CPU (central processing unit) core, with other jobs running.</p>`;
+  const by=k=>R.find(r=>r.kind===k), ll=R.find(r=>r.name.includes("LLaMA")), n5=NG["5"];
+  if(by("ssm")&&ll&&n5) $("#takeF").innerHTML=`At this size and this short training, the <b>gated recurrence wins among the neural models (${avg(by("ssm")).toFixed(3)})</b>, ahead of the LLaMA-style transformer (${avg(ll).toFixed(3)}). The plain RNN (${avg(by("rnn")).toFixed(3)}) only ties GPT-2's block. A 5-gram table beats them all (${n5.loss.toFixed(3)}), but it stores ${Math.round(n5.numbers/ll.params)} times more numbers.`;
+  const P=F.profile, CP=F.copy; let h="";
+  if(CP&&Object.keys(CP.runs).length){ const lens=[...new Set(Object.values(CP.runs).map(r=>r.length))].sort((a,b)=>a-b), names=[...new Set(Object.values(CP.runs).map(r=>r.name))];
+    h+=`<div class="card" style="margin-bottom:10px"><b>The copy task.</b> <span class="note">See n random tokens, then the same n again. To predict the repeat, a model must recall each token exactly. Trained from scratch on this task; ${CP.symbols} symbols, so guessing gets about ${Math.round(100/CP.symbols)}% right.</span><table><tr><th>model</th>${lens.map(n=>`<th class="n">repeat ${n} tokens</th>`).join("")}</tr>${names.map(n=>`<tr><td>${esc(n)}</td>${lens.map(L=>{const r=CP.runs[n+" | "+L]; if(!r) return '<td class="n">–</td>'; const a=Math.round(100*r.accuracy); return `<td class="n"><span style="display:inline-block;width:60px;height:8px;background:var(--grid);border-radius:4px;margin-right:6px;vertical-align:middle"><i style="display:block;height:8px;width:${a*0.6}px;background:${a>80?"var(--mint)":a>30?"var(--amber)":"var(--coral)"};border-radius:4px"></i></span>${a}%</td>`;}).join("")}</tr>`).join("")}</table></div>`; }
+  if(P) h+=`<div class="card"><b>Reading 256 tokens</b> <span class="note">after training on 64, with no fine-tune (held-out loss, lower is better).</span><table><tr><th>model</th><th class="n">positions 0–63</th><th class="n">64–127</th><th class="n">128–255</th></tr>${Object.entries(P.long).map(([n,l])=>`<tr><td>${esc(n)}</td>${l.map(v=>`<td class="n">${v.toFixed(3)}</td>`).join("")}</tr>`).join("")}<tr><td>transformer, GPT-2 style</td><td class="n" colspan="3">cannot: its position table stops at 64</td></tr></table></div>`;
+  $("#famcopy").innerHTML=h||'<p class="note">Not measured yet: python -m transparent_transformer.recurrent --copy</p>';
+  if(F.copy_take) $("#takeC").innerHTML=F.copy_take;
+  const Lg=F.longer;
+  if(Lg) $("#famlonger").innerHTML=`<table><tr><th>model</th><th class="n">at step 3,000 of 15,000</th><th class="n">best in 15,000 steps</th><th class="n">at step</th></tr>${Object.entries(Lg).map(([n,r])=>`<tr><td>${esc(n)}</td><td class="n">${(r.val_loss[r.val_steps.indexOf(3000)]||NaN).toFixed(3)}</td><td class="n"><b>${r.best_val.toFixed(3)}</b></td><td class="n">${r.best_step.toLocaleString()}</td></tr>`).join("")}</table><p class="note">The learning rate is planned over 15,000 steps here, so step 3,000 is not the same as the 3,000-step runs above.</p>`;
+  else $("#famlonger").innerHTML='<p class="note">Not measured yet: python -m transparent_transformer.recurrent --longer</p>';
+  $("#famsamples").innerHTML=`<table>${R.filter(r=>r.sample).map(r=>`<tr><td>${esc(r.name)}</td><td style="font-family:var(--mono);font-size:13px">It was a${shown(r.sample)}</td></tr>`).join("")}</table><p class="note">Greedy: always the most likely next token, so every model falls into loops sooner or later.</p>`; })();
+// ---------------------------------------------------------------- 9. the flagship
+(function(){ const FL=D.flagship, Fm=D.families; if(!FL){ $("#studytable").innerHTML='<p class="note">Not measured yet: python -m transparent_transformer.hybrid --study</p>'; return; }
+  const avg=a=>a.reduce((x,y)=>x+y,0)/a.length, pct=c=>c?Math.round(100*c.accuracy)+"%":"–", st=FL.study;
+  if(st&&st.runs.length&&Fm){ const cp=(Fm.copy||{}).runs||{}, prof=Fm.profile||{long:{}}, rows=[];
+    [["transformer, LLaMA style","attention only","aa"],["gated linear recurrence (2 blocks, width 64)","recurrence only","rr"]].forEach(([n,l,p])=>{ const r=Fm.rows.find(x=>x.name===n); if(r) rows.push({l:l,p:p,params:r.params,vals:r.vals,c8:cp[n+" | 8"],c32:cp[n+" | 32"],lb:(prof.long||{})[n],lw:p==="rr"?(prof.long||{})[n]:(st.long_window||{})[l]}); });
+    [...new Set(st.runs.map(r=>r.name))].forEach(n=>{ const rs=st.runs.filter(r=>r.name===n); rows.push({l:n,p:rs[0].pattern,params:rs[0].params,vals:rs.map(r=>r.best_val),c8:st.copy[n+" | 8"],c32:st.copy[n+" | 32"],lb:st.long[n],lw:(st.long_window||{})[n],hyb:1}); });
+    $("#studytable").innerHTML=`<table><tr><th>design</th><th>blocks</th><th class="n">parameters</th><th class="n">held-out loss</th><th class="n">copy 8 tokens</th><th class="n">copy 32 tokens</th><th class="n">tokens 128–255, full attention</th><th class="n">with a 64-token window</th></tr>${rows.map(r=>`<tr${r.hyb?' style="background:rgba(111,227,180,.06)"':""}><td>${esc(r.l)}</td><td><code>${r.p}</code></td><td class="n">${r.params.toLocaleString()}</td><td class="n"><b>${avg(r.vals).toFixed(3)}</b></td><td class="n">${pct(r.c8)}</td><td class="n">${pct(r.c32)}</td><td class="n">${r.lb?r.lb[2].toFixed(3):"–"}</td><td class="n">${r.lw?r.lw[2].toFixed(3):"–"}</td></tr>`).join("")}</table><p class="note">Blocks from the bottom up: <code>a</code> attention, <code>r</code> recurrence. Copy: random tokens from 32 symbols repeated exactly (guessing gets 3%). Last two columns: loss when reading 256 tokens after training on 64, with attention over everything, or over the last 64 tokens only (recurrence has no attention to limit).</p>`;
+    const best=rows.filter(r=>r.hyb).sort((a,b)=>avg(a.vals)-avg(b.vals))[0];
+    if(best) $("#takeS").innerHTML=`Best hybrid: <b>${esc(best.l)}</b> (<code>${best.p}</code>), held-out loss <b>${avg(best.vals).toFixed(3)}</b>, copying 32 tokens <b>${pct(best.c32)}</b>.`; }
+  // loss against parameters, log scale, with the fitted line
+  const pw=FL.power, S=FL.sizes||[], pts=[];
+  if(pw&&S.length){ const W=520,H=320,m={l:48,r:14,t:14,b:40}, f=n=>pw.E+pw.A*Math.pow(n,-pw.alpha);
+    const others=[]; if(FL.hybrid) others.push({n:"flagship (hybrid)",p:FL.hybrid.params,v:FL.hybrid.best_val,c:"#6FE3B4",big:1});
+    if(FL.attention) others.push({n:"rival (all attention)",p:FL.attention.params,v:FL.attention.best_val,c:"#5CC8FF",big:1});
+    if(Fm){ const ll=Fm.rows.find(r=>r.name.includes("LLaMA")), gr=Fm.rows.find(r=>r.kind==="ssm"); if(ll) others.push({n:"LLaMA style, lesson size",p:ll.params,v:avg(ll.vals),c:"#5CC8FF"}); if(gr) others.push({n:"recurrence, lesson size",p:gr.params,v:avg(gr.vals),c:"#6FE3B4"}); }
+    const xs=[...S.map(s=>s.params),...others.map(o=>o.p)], ys=[...S.map(s=>s.best_val),...others.map(o=>o.v),pw.E];
+    const x0=Math.log10(Math.min(...xs))-0.15, x1=Math.log10(Math.max(...xs))+0.25, y0=Math.min(...ys)-0.12, y1=Math.max(...ys)+0.05;
+    const X=n=>m.l+(Math.log10(n)-x0)/(x1-x0)*(W-m.l-m.r), Y=v=>H-m.b-(v-y0)/(y1-y0)*(H-m.t-m.b);
+    let g=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="held-out loss against parameters">`;
+    for(let i=0;i<=4;i++){ const v=y0+(y1-y0)*i/4; g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#1B3F66"/><text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end">${v.toFixed(2)}</text>`; }
+    [1e4,1e5,1e6,1e7].forEach(n=>{ if(Math.log10(n)>x0&&Math.log10(n)<x1) g+=`<text x="${X(n)}" y="${H-m.b+16}" text-anchor="middle">${fmt(n)}</text>`; });
+    g+=`<text x="${(W+m.l)/2}" y="${H-4}" text-anchor="middle">parameters (log scale)</text>`;
+    let d=""; for(let i=0;i<=60;i++){ const n=Math.pow(10,x0+(x1-x0)*i/60); d+=`${i?"L":"M"}${X(n).toFixed(1)},${Y(f(n)).toFixed(1)}`; }
+    g+=`<path d="${d}" fill="none" stroke="#FFB238" stroke-dasharray="5 4" stroke-width="1.5"/><line x1="${m.l}" x2="${W-m.r}" y1="${Y(pw.E)}" y2="${Y(pw.E)}" stroke="#FF6F61" stroke-dasharray="2 4"/><text x="${m.l+6}" y="${Y(pw.E)+14}" style="fill:#FF6F61">floor of the line at this budget: ${pw.E.toFixed(2)}</text>`;
+    S.forEach(s=>{ g+=`<circle cx="${X(s.params)}" cy="${Y(s.best_val)}" r="5" fill="#FFB238"><title>GPT-2 style, ${s.name}: ${s.params.toLocaleString()} parameters, ${s.best_val.toFixed(3)}</title></circle>`; });
+    others.forEach(o=>{ g+=`<circle cx="${X(o.p)}" cy="${Y(o.v)}" r="${o.big?7:5}" fill="none" stroke="${o.c}" stroke-width="2.5"><title>${o.n}: ${o.p.toLocaleString()} parameters, ${o.v.toFixed(3)}</title></circle>`; if(o.big) g+=`<text class="lbl" x="${X(o.p)-12}" y="${Y(o.v)+4}" text-anchor="end">${o.n} ${o.v.toFixed(3)}</text>`; });
+    $("#flagchart").innerHTML=g+`</svg><p class="note">Amber dots: chapter 1's six GPT-2-style sizes, and the line fitted through them (loss = ${pw.E.toFixed(2)} + ${pw.A.toFixed(0)} / N<sup>${pw.alpha.toFixed(2)}</sup>). Rings: the modern designs. Hover a dot for its numbers.</p>`;
+    if(FL.hybrid){ const n=FL.hybrid.params, v=FL.hybrid.best_val, eff=v>pw.E?Math.pow(pw.A/(v-pw.E),1/pw.alpha):null;
+      $("#takeFl").innerHTML=`The line predicts <b>${f(n).toFixed(3)}</b> for a GPT-2-style model of the flagship's size. The flagship reaches <b>${v.toFixed(3)}</b>${FL.attention?`, its all-attention rival <b>${FL.attention.best_val.toFixed(3)}</b>`:""}. `+(eff?(eff>=n?`On the line, that loss needs about <b>${fmt(Math.round(eff))}</b> GPT-2-style parameters, <b>${(eff/n).toFixed(1)} times</b> the flagship's.`:`On the line, a GPT-2-style model of only <b>${fmt(Math.round(eff))}</b> parameters gets there: so far the flagship is behind the line.`):`The flagship is below the line's floor: <b>no</b> GPT-2-style model of any size gets there with this training budget.`); } }
+  // training curves
+  const L9=FL.long9||{}, lib=k=>{ const a=(FL.lib9||{})[k], b=(FL.cont||{})[k]; if(!a||!b) return a;   // the warm restart continues the library run
+      return {val_steps:a.val_steps.concat(b.val_steps.slice(1)), val_loss:a.val_loss.concat(b.val_loss.slice(1)), best_val:b.best_val}; };
+  const runs=[["flagship (hybrid)",FL.hybrid,"#6FE3B4",""],["rival (all attention)",FL.attention,"#5CC8FF",""],
+    ["flagship, 9,000 steps",L9.hybrid,"#6FE3B4","6 4"],["rival, 9,000 steps",L9.attention,"#5CC8FF","6 4"],
+    ["flagship, library",lib("hybrid"),"#FFB238","2 3"],["rival, library",lib("attention"),"#FF6F61","2 3"]].filter(r=>r[1]);
+  if(runs.length){ const W=520,H=320,m={l:46,r:14,t:14,b:40}, smax=Math.max(...runs.map(([,L])=>L.val_steps[L.val_steps.length-1]),3000), all=runs.flatMap(([,L])=>L.val_loss.filter((_,i)=>L.val_steps[i]>=300)), y0=Math.min(...all)-0.03, y1=Math.min(Math.max(...all),4)+0.03;
+    const X=s=>m.l+s/smax*(W-m.l-m.r), Y=v=>H-m.b-(Math.min(v,y1)-y0)/(y1-y0)*(H-m.t-m.b);
+    let g=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="held-out loss during training">`;
+    for(let i=0;i<=4;i++){ const v=y0+(y1-y0)*i/4; g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#1B3F66"/><text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end">${v.toFixed(2)}</text>`; }
+    (smax>9000?[0,3000,6000,9000,12000,15000,18000]:smax>3000?[0,3000,6000,9000]:[0,1000,2000,3000]).forEach(s=>g+=`<text x="${X(s)}" y="${H-m.b+16}" text-anchor="${s===smax?"end":"middle"}">${s.toLocaleString()}</text>`);
+    g+=`<text x="${(W+m.l)/2}" y="${H-4}" text-anchor="middle">training step (held-out loss, from step 300)</text>`;
+    runs.forEach(([n,L,c,dash],j)=>{ const ps=L.val_steps.map((s,i)=>[s,L.val_loss[i]]).filter(([s])=>s>=300); if(!ps.length) return;
+      g+=`<path d="${ps.map(([s,v],i)=>`${i?"L":"M"}${X(s).toFixed(1)},${Y(v).toFixed(1)}`).join("")}" fill="none" stroke="${c}" stroke-width="2" stroke-dasharray="${dash}"/><line x1="${W-m.r-225}" x2="${W-m.r-209}" y1="${m.t+10+j*18}" y2="${m.t+10+j*18}" stroke="${c}" stroke-width="2.5" stroke-dasharray="${dash?"4 3":""}"/><text class="lbl" x="${W-m.r-203}" y="${m.t+14+j*18}">${n} · ${L.best_val.toFixed(3)}</text>`; });
+    $("#flagcurves").innerHTML=g+"</svg>"; }
+  // write with it
+  const tv=()=>{ $("#ftempv").textContent=($("#ftemp").value/10).toFixed(1); $("#fnumv").textContent=$("#fnum").value; }; $("#ftemp").oninput=tv; $("#fnum").oninput=tv; tv();
+  const M=window.FLAGSHIP_META, Fs={}; let busy=false;
+  const kb=b=>b>=1e6?(b/1e6).toFixed(2)+" MB":(b/1e3).toFixed(1)+" KB";
+  if(M){ $("#fvar").innerHTML=Object.entries(M.variants).sort((a,b)=>b[0]-a[0]).map(([k,v])=>`<option value="${k}">${k}-bit, ${kb(v.bytes)} download</option>`).join("");
+    const vn=()=>{ const v=M.variants[$("#fvar").value]; $("#fvarnote").textContent=`held-out loss ${v.loss.toFixed(3)} (32-bit weights: ${M.float32_loss.toFixed(3)})`; $("#fgo").textContent=Fs[$("#fvar").value]?"Write":`Download ${kb(v.bytes)} and write`; };
+    $("#fvar").onchange=vn; vn(); }
+  $("#fgo").onclick=async()=>{ if(busy) return; busy=true; const out=$("#fout"), simdOn=$("#fsimd").checked, key=$("#fvar").value+(simdOn?"":"js");
+    try{ if(!Fs[key]){ $("#fgo").textContent="downloading…"; Fs[key]=await window.Flagship.loadFlagship($("#fvar").value,{simd:simdOn}); } const F=Fs[key];
+      $("#fspeedlbl").textContent=`milliseconds per token, ${$("#fvar").value}-bit weights, one thread, ${F.simd?"WebAssembly SIMD":"plain JavaScript"}`;
+      $("#fgo").textContent="writing…"; const prompt=$("#fprompt").value; out.innerHTML=`<span style="color:var(--amber)">${esc(prompt)}</span>`;
+      const meta=F.meta.config, hd=meta.d_model/meta.n_heads, kvh=meta.n_kv_heads||meta.n_heads, ntok=F.encode(prompt).length; let ms=[];
+      const spec=$("#fspec").checked, opts={temperature:$("#ftemp").value/10,tokens:+$("#fnum").value,seed:Date.now()%1e6,k:2};
+      const dk="draft"+(simdOn?"":"js");
+      if(spec&&!Fs[dk]){ $("#fgo").textContent="downloading the draft…"; Fs[dk]=await window.Flagship.loadDraft({simd:simdOn}); $("#fgo").textContent="writing…"; }
+      $("#fspecnote").textContent="";
+      const run=spec?(o,cb)=>window.Flagship.writeFast(F,Fs[dk],prompt,o,cb):(o,cb)=>F.write(prompt,o,cb);
+      await run(opts,(piece,info)=>{ out.insertAdjacentText("beforeend",piece); ms.push(info.ms);
+        if(spec) $("#fspecnote").textContent=`guesses accepted: ${info.accepted} of ${info.proposed} (${Math.round(100*info.accepted/Math.max(1,info.proposed))}%)`;
+        $("#fspeed").textContent=(ms.slice(-20).reduce((a,b)=>a+b,0)/Math.min(ms.length,20)).toFixed(1); $("#fmem").textContent=kb(info.bytes); $("#fmem2").textContent=kb(2*meta.pattern.length*2*kvh*hd*info.pos); });
+    }catch(e){ out.textContent="Could not load the model: "+e.message+". Open this page from a web server (the studio app, GitHub Pages, or python3 app.py), not as a file."; }
+    $("#fgo").textContent="Write"; busy=false; }; })();
+(()=>{ const L=window.FLAGSHIP_CHAT; if(!L){ $("#chatcard").style.display="none"; return; }
+  const pct=v=>Math.round(100*v)+"%"; $("#creal").textContent=pct(L.scores.accuracy_real); $("#cswap").textContent=pct(L.scores.accuracy_swapped); $("#cfake").textContent=pct(L.scores.accuracy_madeup);
+  $("#csize").textContent=(L.bytes/1e6).toFixed(2)+" MB"; let C=null, busy=false, ex=0;
+  $("#cex").onclick=()=>{ const e=L.examples[ex++%L.examples.length]; $("#cpass").value=e.passage.trim(); $("#cexnote").textContent=`the book's answer: ${e.name}`; $("#cans").textContent="–"; };
+  $("#cpass").oninput=()=>{ $("#cexnote").textContent=""; };
+  $("#cgo").onclick=async()=>{ if(busy) return; busy=true;
+    try{ if(!C){ $("#cgo").textContent="downloading…"; C=await window.Flagship.loadChat({simd:true}); }
+      $("#cgo").textContent="reading…"; $("#cans").textContent=await C.ask($("#cpass").value)||"(nothing)"; }
+    catch(e){ $("#cans").textContent="–"; $("#cexnote").textContent="Could not load the model: "+e.message; }
+    $("#cgo").textContent="Who is speaking?"; busy=false; }; })();
+if(D.spec&&D.spec.length) $("#spectable").innerHTML=`<table><tr><th>draft → target</th><th class="n">target passes for 40 tokens</th><th class="n">guesses accepted</th><th class="n">time, target alone → with draft</th><th>same text</th></tr>${D.spec.map(p=>{ const rs=p.rows, av=f=>rs.reduce((a,r)=>a+f(r),0)/rs.length;
+  return `<tr><td>${p.draft} (${fmt(p.draft_params)}) → ${p.target} (${fmt(p.target_params)})</td><td class="n">${av(r=>r.target_passes).toFixed(1)}</td><td class="n">${rs.reduce((a,r)=>a+r.accepted,0)} of ${rs.reduce((a,r)=>a+r.proposed,0)} (${Math.round(100*rs.reduce((a,r)=>a+r.accepted,0)/rs.reduce((a,r)=>a+r.proposed,0))}%)</td><td class="n">${(av(r=>r.target_s)*1000).toFixed(0)} → ${(av(r=>r.spec_s)*1000).toFixed(0)} ms</td><td>${rs.every(r=>r.same)?"✓ all "+rs.length+" prompts":"✗"}</td></tr>`; }).join("")}</table><p class="note">Average over ${D.spec[0].rows.length} prompts. In NumPy the draft's own cost is not tiny, so the time saved is smaller than the passes saved; on a GPU, where one pass over 5 tokens costs about the same as over 1, the gap closes.</p>`;
+</script></body></html>

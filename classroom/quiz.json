@@ -119,5 +119,16 @@
   "answer": 1,
   "why": "The weights never change while you chat. The harness stitches earlier turns into the prompt, trimming when they no longer fit the context window.",
   "predict": "After the model answers you, its weights do not change. So where could a chat assistant's memory of the previous message possibly live?"
+ },
+ "12_tool_use": {
+  "question": "Fine-tuning taught the model to write `<tool>weather Tokyo</tool>`. How many parameters did the tools model gain?",
+  "options": [
+   "About 10 thousand, for the new tool-calling skill",
+   "None: the same 153,344 numbers, with different values",
+   "A whole new output layer for tool names"
+  ],
+  "answer": 1,
+  "why": "Fine-tuning changes values, not shapes. base, aligned and tools are the same architecture with the same 153,344 parameters; what they do differs only because the numbers differ.",
+  "predict": "The aligned model has never seen the text `<tool>`. If you ask it about the weather right now, how often will it write a correctly formatted tool call: almost always, sometimes, or never?"
  }
 }

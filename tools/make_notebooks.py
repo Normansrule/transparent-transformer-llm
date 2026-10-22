@@ -42,14 +42,19 @@ for d in sorted(p for p in (ROOT / "stages").iterdir() if p.is_dir() and not p.n
             f"# Lesson {n}: {d.name.split('_', 1)[1].replace('_', ' ')}\n\n{doc}\n\n"
             f"[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)]"
             f"(https://colab.research.google.com/github/{USER}/{REPO}/blob/main/notebooks/{d.name}.ipynb) &nbsp; "
-            f"[lesson page](../stages/{d.name}/) &nbsp;|&nbsp; [live in your browser](https://{USER}.github.io/{REPO}/#{n})\n\n"
+            f"[lesson page](../stages/{d.name}/) &nbsp;|&nbsp; [live in your browser](https://{USER}.github.io/{REPO}/{'#' + str(n) if n <= 10 else 'agent.html'})\n\n"
             "The output below was produced by the model saved in this repository. Run the cells to reproduce it, then change things."),
         nbf.v4.new_code_cell(SETUP),
         nbf.v4.new_code_cell(body.strip()),
-        nbf.v4.new_markdown_cell(f"## Your turn\n\n**Think first:** {q['question']}\n\n"
-                                 f"Then open `classroom/exercises/ex{n:02d}.py`, fill in the function, and run the cell below to grade it."),
-        nbf.v4.new_code_cell("!python classroom/check.py | head -14"),
-    ]
+    ] + ([nbf.v4.new_markdown_cell(f"## Your turn\n\n**Think first:** {q['question']}\n\n"
+                                   f"Then open `classroom/exercises/ex{n:02d}.py`, fill in the function, and run the cell below to grade it."),
+          nbf.v4.new_code_cell("!python classroom/check.py | head -14")] if n <= 10 else
+         [nbf.v4.new_markdown_cell(f"## Your turn\n\n**Think first:** {q['question']}\n\n"
+                                   "Then ask the tools model your own question, and switch the argument check on and off:"),
+          nbf.v4.new_code_cell('client = LocalClient()\nfor repair in (False, True):\n    run = run_agent(client, "tools", "What is the weather like in Torrance today?", repair=repair)\n'
+                               '    first = run["steps"][0]\n'
+                               '    print("argument check:" if repair else "model alone:   ", "model wrote", repr(first["reply"]), "| tool ran with", repr(first.get("arg")),\n'
+                               '          "->", repr(first.get("result")), "| answer", repr(run["answer"]))')])
     nb.metadata["kernelspec"] = {"name": "python3", "display_name": "Python 3", "language": "python"}
     NotebookClient(nb, timeout=120, resources={"metadata": {"path": str(ROOT)}}).execute()
     nbf.write(nb, ROOT / "notebooks" / f"{d.name}.ipynb")

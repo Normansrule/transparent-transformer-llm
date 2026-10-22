@@ -6,13 +6,13 @@
 :root{--bg:#0F2A47;--deep:#0B1E33;--grid:#1B3F66;--panel:#143556;--ink:#DCE9F5;--muted:#7FA3C7;--amber:#FFB238;--coral:#FF6F61;--mint:#6FE3B4;--cyan:#5CC8FF;--sans:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans)}.wrap{max-width:1180px;margin:0 auto;padding:22px 20px 60px}
 h1{font-size:clamp(26px,4vw,40px);margin:0 0 4px;line-height:1.1}.sub{color:var(--muted);margin:0 0 16px;max-width:90ch}a{color:var(--cyan)}
-.grid{display:grid;grid-template-columns:360px 1fr;gap:16px;align-items:start}@media(max-width:900px){.grid{grid-template-columns:1fr}}
+.grid{display:grid;grid-template-columns:360px minmax(0,1fr);gap:16px;align-items:start}@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
 .card{background:var(--panel);border:1px solid var(--grid);border-radius:14px;padding:16px}
 .sl{margin:10px 0 14px}.sl label{display:flex;justify-content:space-between;font-size:14px}.sl output{font:600 14px var(--mono);color:var(--amber)}
 .sl input{width:100%;accent-color:var(--amber)}.sl small{color:var(--muted);font-size:12.5px}
 .pills{display:flex;flex-wrap:wrap;gap:6px}.pills button{font:inherit;font-size:13px;color:inherit;border:1px solid var(--muted);background:none;border-radius:999px;padding:3px 10px;cursor:pointer}
 .pills button.on{background:var(--amber);border-color:var(--amber);color:#0B1E33}
-.big{font:700 clamp(34px,6vw,58px) var(--mono);color:var(--mint);line-height:1}.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
+.big{font:700 clamp(26px,6vw,58px) var(--mono);color:var(--mint);line-height:1;overflow-wrap:anywhere}.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
 .kpi{background:var(--deep);border-radius:10px;padding:10px 12px}.kpi b{display:block;font:600 20px var(--mono);color:var(--ink)}.kpi span{font-size:12.5px;color:var(--muted)}
 .stack{display:flex;height:34px;border-radius:8px;overflow:hidden;margin:8px 0 4px}.stack div{display:flex;align-items:center;padding-left:8px;font:600 12.5px var(--sans);color:#0B1E33;white-space:nowrap;overflow:hidden;transition:flex-grow .3s}
 .row{display:grid;grid-template-columns:170px 1fr 120px;gap:10px;align-items:center;font-size:14px;margin:6px 0}.row i{display:block;height:20px;border-radius:4px;transition:width .3s}
@@ -20,7 +20,7 @@ h1{font-size:clamp(26px,4vw,40px);margin:0 0 4px;line-height:1.1}.sub{color:var(
 code{font-family:var(--mono);color:var(--cyan);font-size:.9em}
 </style></head><body><div class="wrap">
 <h1>Parameters: build a transformer, see what it costs</h1>
-<p class="sub">Every model in this repository and every famous model below is the same recipe with different dials. Move the dials and the page counts the parameters with <b>exactly the formula</b> <code>transformer.py</code> uses, which reproduces GPT-2 (124 million) and GPT-3 (175 billion) to the digit. <a href="flashcards.html">📇 flashcards</a> &middot; <a href="beyond.html">🚀 beyond</a> &middot; <a href="inside.html">🔬 inside</a> &middot; <a href="index.html">classroom</a> &middot; <a href="network.html">inside the network</a> &middot; <a href="perceptron.html">the perceptron</a> &middot; <a href="harness.html">the harness</a></p>
+<p class="sub">Every model in this repository and every famous model below is the same recipe with different dials. Move the dials and the page counts the parameters with <b>exactly the formula</b> <code>transformer.py</code> uses, which reproduces GPT-2 (124 million) and GPT-3 (175 billion) to the digit. Switch to <b>LLaMA style</b> for the design of today's open chat models: it reproduces LLaMA 2 7B (6,738,415,616), LLaMA 3 8B (8,030,261,248) and Qwen2.5 7B (7,615,616,512) to the digit, and Mixtral 8x7B's mixture of experts. Swap some attention blocks for recurrence blocks to count a hybrid, like this repository's flagship (advanced 9). <a href="flashcards.html">📇 flashcards</a> &middot; <a href="beyond.html">🚀 beyond</a> &middot; <a href="inside.html">🔬 inside</a> &middot; <a href="math.html">📐 math lab</a> &middot; <a href="angles.html">🔭 many angles</a> &middot; <a href="3d.html">🧊 3D lab</a> &middot; <a href="train.html">🏋️ train your own</a> &middot; <a href="index.html">classroom</a> &middot; <a href="network.html">inside the network</a> &middot; <a href="perceptron.html">the perceptron</a> &middot; <a href="harness.html">the harness</a></p>
 <div class="grid">
  <div class="card">
   <div class="pills" id="presets"></div>
@@ -36,40 +36,74 @@ code{font-family:var(--mono);color:var(--cyan);font-size:.9em}
 </div></div>
 <script>
 const $=s=>document.querySelector(s);
-const S=[["vocab","vocabulary size",256,100000,"how many different tokens (stage 2)",true],["ctx","context length",16,8192,"how many tokens it can see at once",true],
- ["d","vector width (d_model)",16,12288,"numbers per token vector (stage 3)",true],["L","blocks (layers)",1,96,"how many transformer blocks are stacked (stage 4)",false],
- ["ffx","MLP expansion",1,8,"MLP hidden width = this × d_model (the perceptron layer)",false],["tokens","training tokens",1e5,1e13,"how much text it trains on",true]];
-const P={"perceptron-sized":null,"lesson model":{vocab:768,ctx:64,d:64,L:2,ffx:4,tokens:1.5e6},"real-data small":{vocab:1024,ctx:96,d:96,L:3,ffx:4,tokens:6.9e6},"real-data medium":{vocab:1536,ctx:96,d:128,L:4,ffx:4,tokens:1.2e7},
- "GPT-2 small":{vocab:50257,ctx:1024,d:768,L:12,ffx:4,tokens:1e10},"GPT-2 XL":{vocab:50257,ctx:1024,d:1600,L:48,ffx:4,tokens:4e10},"GPT-3":{vocab:50257,ctx:2048,d:12288,L:96,ffx:4,tokens:3e11}};
-delete P["perceptron-sized"];
+const S=[["vocab","vocabulary size",256,200000,"how many different tokens (stage 2)",true],["ctx","context length",16,131072,"how many tokens it can see at once",true],
+ ["d","vector width (d_model)",16,16384,"numbers per token vector (stage 3)",true],["L","blocks (layers)",1,128,"how many transformer blocks are stacked (stage 4)",false],
+ ["ffx","MLP expansion",1,8,"MLP hidden width = this × d_model (GPT-2: 4; LLaMA: about 2.7 to 3.5, with three matrices instead of two)",false,0.0625],
+ ["H","attention heads",1,128,"slices of attention; does not change the count, but sets the head width",false],
+ ["kv","K/V heads",1,128,"LLaMA style only: heads that share one K and V (grouped-query attention); shrinks attention and the KV cache",false],
+ ["E","experts per block",1,64,"LLaMA style only: 1 = one ordinary MLP; more = a mixture of experts (advanced 6)",false],
+ ["k","experts used per token",1,8,"LLaMA style only: how many experts each token goes through",false],
+ ["R","recurrence blocks",0,128,"LLaMA style only: blocks whose attention is swapped for a gated recurrence (advanced 8 and 9); they need no KV cache",false],
+ ["tokens","training tokens",1e5,2e13,"how much text it trains on",true]];
+// Published sizes: GPT-2 and GPT-3 papers; LLaMA 2 and 3 papers and model cards; Mistral 7B paper. ChatGPT's are not published.
+const P={"lesson model":{style:"gpt2",vocab:768,ctx:64,d:64,L:2,ffx:4,H:4,kv:4,tokens:1.5e6},
+ "lesson, LLaMA style":{style:"llama",tied:true,vocab:768,ctx:64,d:64,L:2,ffx:3.21875,H:4,kv:2,tokens:1.5e6},
+ "scaling: large":{style:"gpt2",vocab:768,ctx:64,d:192,L:6,ffx:4,H:6,kv:6,tokens:1.5e6},
+ "GPT-2 small":{style:"gpt2",vocab:50257,ctx:1024,d:768,L:12,ffx:4,H:12,kv:12,tokens:1e10},"GPT-2 XL":{style:"gpt2",vocab:50257,ctx:1024,d:1600,L:48,ffx:4,H:25,kv:25,tokens:4e10},
+ "GPT-3":{style:"gpt2",vocab:50257,ctx:2048,d:12288,L:96,ffx:4,H:96,kv:96,tokens:3e11},
+ "LLaMA 2 7B":{style:"llama",vocab:32000,ctx:4096,d:4096,L:32,ffx:2.6875,H:32,kv:32,tokens:2e12},
+ "Mistral 7B":{style:"llama",vocab:32000,ctx:8192,d:4096,L:32,ffx:3.5,H:32,kv:8,tokens:null},
+ "LLaMA 3 8B":{style:"llama",vocab:128256,ctx:8192,d:4096,L:32,ffx:3.5,H:32,kv:8,tokens:1.5e13},
+ "LLaMA 3 70B":{style:"llama",vocab:128256,ctx:8192,d:8192,L:80,ffx:3.5,H:64,kv:8,tokens:1.5e13},
+ "Phi-3 mini":{style:"llama",vocab:32064,ctx:4096,d:3072,L:32,ffx:2.6666666666666665,H:32,kv:32,tokens:3.3e12},
+ "Qwen2.5 7B":{style:"llama",vocab:152064,ctx:131072,d:3584,L:28,ffx:5.285714285714286,H:28,kv:4,tokens:1.8e13,qkvbias:true},
+ "Mixtral 8x7B":{style:"llama",vocab:32000,ctx:32768,d:4096,L:32,ffx:3.5,H:32,kv:8,E:8,k:2,tokens:null},
+ "our flagship (hybrid)":{style:"llama",tied:true,vocab:768,ctx:64,d:256,L:6,ffx:683/256,H:8,kv:2,R:4,tokens:1.78e6}};
 let cfg={...P["lesson model"]}, cur="lesson model";
 const toS=(v,log,a,b)=>log?Math.log(v/a)/Math.log(b/a)*1000:v, fromS=(x,log,a,b)=>log?a*Math.pow(b/a,x/1000):+x;
-function count(c){ const d=c.d, dff=c.ffx*d, L=c.L;
+function count(c){ const d=c.d, dff=Math.round(c.ffx*d), L=c.L, hd=d/c.H;
+  if(c.style==="llama"){ const kv=Math.min(c.kv,c.H), E=c.E||1;
+    const R=Math.min(c.R||0,L);
+    return {embedding:c.vocab*d*(c.tied?1:2), attention:(L-R)*(2*d*d+2*d*kv*hd+(c.qkvbias?d+2*kv*hd:0)), recurrence:R*(4*d*d+d), mlp:L*(3*d*dff*E+(E>1?d*E:0)), norms:L*2*d+d}; }
   return {embedding:c.vocab*d+c.ctx*d, attention:L*(3*d*d+3*d+d*d+d), mlp:L*(2*d*dff+dff+d), norms:L*4*d+2*d}; }
+const total=c=>Object.values(count(c)).reduce((a,b)=>a+b);
+const active=c=>{ const E=c.E||1, k=Math.min(c.k||1,E); return c.style==="llama"&&E>1 ? total(c)-c.L*3*c.d*Math.round(c.ffx*c.d)*(E-k) : total(c); };
 const human=n=>n>=1e12?(n/1e12).toPrecision(3)+" T":n>=1e9?(n/1e9).toPrecision(3)+" B":n>=1e6?(n/1e6).toPrecision(3)+" M":n>=1e3?(n/1e3).toPrecision(3)+" K":String(Math.round(n));
 const bytes=b=>b>=1e12?(b/1e12).toFixed(1)+" TB":b>=1e9?(b/1e9).toFixed(1)+" GB":b>=1e6?(b/1e6).toFixed(1)+" MB":(b/1e3).toFixed(0)+" KB";
 function dur(sec){ const u=[["years",3.15e7],["days",86400],["hours",3600],["minutes",60],["seconds",1]]; for(const [n,s] of u) if(sec>=s) return (sec/s).toPrecision(2)+" "+n; return "under a second"; }
-function sliders(){ $("#sliders").innerHTML=S.map(([k,label,a,b,help,log])=>`<div class="sl"><label>${label}<output id="o_${k}"></output></label><input type="range" min="${log?0:a}" max="${log?1000:b}" step="${log?1:1}" id="s_${k}"><small>${help}</small></div>`).join("");
-  S.forEach(([k,,a,b,,log])=>{ const el=$("#s_"+k); el.value=toS(cfg[k],log,a,b); el.oninput=()=>{ let v=fromS(el.value,log,a,b); v=k==="tokens"?v:Math.round(v); if(k==="d") v=Math.max(16,Math.round(v/16)*16); cfg[k]=v; cur=null; draw(); }; }); }
-function draw(){ S.forEach(([k,,a,b,,log])=>{ $("#o_"+k).textContent=k==="tokens"?human(cfg[k]):cfg[k].toLocaleString(); $("#s_"+k).value=toS(cfg[k],log,a,b); });
+function sliders(){ $("#sliders").innerHTML=`<div class="pills" style="margin:6px 0 4px"><span style="font-size:13px;color:var(--muted);margin-right:4px">block design:</span><button data-st="gpt2">GPT-2 style</button><button data-st="llama">LLaMA style</button></div><small style="color:var(--muted);font-size:12.5px" id="stylenote"></small>`+
+  S.map(([k,label,a,b,help,log,step])=>`<div class="sl" id="w_${k}"><label>${label}<output id="o_${k}"></output></label><input type="range" min="${log?0:a}" max="${log?1000:b}" step="${log?1:(step||1)}" id="s_${k}"><small>${help}</small></div>`).join("");
+  document.querySelectorAll("[data-st]").forEach(b=>b.onclick=()=>{ cfg.style=b.dataset.st; if(cfg.style==="gpt2"){cfg.kv=cfg.H; cfg.E=1; cfg.k=1; cfg.R=0; delete cfg.tied; delete cfg.qkvbias;} cur=null; draw(); });
+  S.forEach(([k,,a,b,,log])=>{ const el=$("#s_"+k); el.oninput=()=>{ let v=fromS(el.value,log,a,b); v=k==="tokens"||k==="ffx"?v:Math.round(v);
+    if(k==="d") v=Math.max(16,Math.round(v/16)*16); cfg[k]=v; cfg.R=Math.min(cfg.R||0,cfg.L); cfg.E=cfg.E||1; cfg.k=Math.min(cfg.k||1,cfg.E); if(k==="H"||k==="d"){ while(cfg.d%cfg.H) cfg.H--; } if(cfg.style==="gpt2"||cfg.kv>cfg.H) cfg.kv=cfg.H; cur=null; draw(); }; }); }
+function draw(){ cfg.R=Math.min(cfg.R||0,cfg.L); cfg.E=cfg.E||1; cfg.k=Math.min(cfg.k||1,cfg.E); S.forEach(([k,,a,b,,log])=>{ const v=cfg[k]; $("#o_"+k).textContent=k==="tokens"?(v?human(v):"not published"):k==="ffx"?`${(+v).toFixed(2)} (${Math.round(v*cfg.d).toLocaleString()})`:v.toLocaleString(); $("#s_"+k).value=toS(v||1e5,log,a,b); });
+  ["kv","E","k","R"].forEach(k=>{ $("#w_"+k).style.opacity=cfg.style==="llama"?1:.35; $("#s_"+k).disabled=cfg.style!=="llama"; });
+  document.querySelectorAll("[data-st]").forEach(b=>b.classList.toggle("on",b.dataset.st===cfg.style));
+  $("#stylenote").textContent=cfg.style==="llama"?"RMSNorm, rotary positions (no position table), SwiGLU MLP with 3 matrices, no biases, separate output layer"+(cfg.tied?" (tied here, like the lesson model)":"")+", grouped-query attention.":"LayerNorm, a learned position table, GELU MLP with 2 matrices, biases, output layer shared with the embedding.";
   document.querySelectorAll("#presets button").forEach(b=>b.classList.toggle("on",b.dataset.p===cur));
-  const c=count(cfg), N=Object.values(c).reduce((a,b)=>a+b); $("#total").textContent=N.toLocaleString();
-  const cols={embedding:"#FFB238",attention:"#5CC8FF",mlp:"#6FE3B4",norms:"#7FA3C7"};
-  $("#stack").innerHTML=Object.entries(c).map(([k,v])=>`<div style="flex-grow:${v};background:${cols[k]}">${v/N>0.07?`${k} ${(v/N*100).toFixed(0)}%`:""}</div>`).join("");
+  const c=count(cfg), N=total(cfg); $("#total").textContent=N.toLocaleString();
+  const cols={embedding:"#FFB238",attention:"#5CC8FF",recurrence:"#FF6F61",mlp:"#6FE3B4",norms:"#7FA3C7"};
+  $("#stack").innerHTML=Object.entries(c).filter(([,v])=>v>0).map(([k,v])=>`<div style="flex-grow:${v};background:${cols[k]}">${v/N>0.07?`${k} ${(v/N*100).toFixed(0)}%`:""}</div>`).join("");
   const mlpShare=c.mlp/N, embShare=c.embedding/N;
   $("#stacknote").textContent=embShare>0.5?"Small models are mostly vocabulary table: most parameters just store token vectors.":mlpShare>0.55?"Big models are mostly perceptron layers (MLP): that is where most knowledge is stored.":"A balance of vocabulary, attention and perceptron layers.";
-  const flops=2*N+2*cfg.L*cfg.ctx*cfg.d, train=6*N*cfg.tokens, laptop=5e10, gpu=4e14;
-  $("#kpis").innerHTML=[[bytes(N*4),"memory at 32-bit (as trained here)"],[bytes(N*2),"at 16-bit, the usual for serving"],[bytes(N/2),"at 4-bit, squeezed for phones"],
-    [human(flops),"calculations per generated token"],[human(train),"calculations to train (6 × params × tokens)"],[dur(train/laptop),"to train on one laptop CPU (~50 GFLOP/s)"]].map(([b,s])=>`<div class="kpi"><b>${b}</b><span>${s}</span></div>`).join("");
-  const rows=[["the perceptron page",13002],...Object.entries(P).map(([n,p])=>[n,Object.values(count(p)).reduce((a,b)=>a+b)]),["your model",N]].sort((a,b)=>a[1]-b[1]);
+  const kvh=cfg.style==="llama"?Math.min(cfg.kv,cfg.H):cfg.H, kvBytes=2*(cfg.L-(cfg.R||0))*kvh*(cfg.d/cfg.H)*cfg.ctx*2+(cfg.R||0)*cfg.d*2;
+  const A=active(cfg), flops=2*A+2*cfg.L*cfg.ctx*cfg.d, train=cfg.tokens?6*A*cfg.tokens:null, laptop=5e10;
+  $("#kpis").innerHTML=[[bytes(N*2),"weights at 16-bit, the usual for serving"],[bytes(N/2),"at 4-bit, squeezed for laptops and phones"],[bytes(kvBytes),(cfg.R?`memory while writing a full ${cfg.ctx.toLocaleString()}-token text (16-bit): KV cache of ${cfg.L-cfg.R} attention blocks + ${cfg.R} fixed states`:`KV cache for one full ${cfg.ctx.toLocaleString()}-token conversation (16-bit)`)],
+    [A<N?human(A):human(flops),A<N?`parameters used per token (of ${human(N)}): the experts a token skips cost nothing`:"calculations per generated token"],[train?human(train):"not published",train?"calculations to train (6 × params × tokens)":"training tokens not published"],
+    [cfg.tokens?(cfg.tokens/N).toFixed(cfg.tokens/N<10?1:0):"?",`training tokens per parameter (compute-optimal is about 20: ${human(20*N)} tokens)`]].map(([b,s])=>`<div class="kpi"><b>${b}</b><span>${s}</span></div>`).join("");
+  const rows=[["the perceptron page",13002],...Object.entries(P).map(([n,p])=>[n,total(p)]),["your model",N]].sort((a,b)=>a[1]-b[1]);
   const lo=Math.log10(1e3), hi=Math.log10(2e12);
-  $("#compare").innerHTML=rows.map(([n,v])=>`<div class="row ${n==="your model"?"me":""}"><span>${n}</span><span><i style="width:${Math.max(1,(Math.log10(v)-lo)/(hi-lo)*100)}%;background:${n==="your model"?"var(--amber)":n.includes("GPT")?"var(--cyan)":"var(--mint)"}"></i></span><span class="mono">${human(v)}</span></div>`).join("");
-  const d=cfg.d, dff=cfg.ffx*d;
-  $("#explain").innerHTML=`<b>Where each number comes from</b> (per block, then times ${cfg.L} blocks)<p class="mono" style="font-size:13.5px;line-height:1.8;margin:8px 0">
-   attention: Q, K, V matrices ${d}×${3*d} + output ${d}×${d} + biases = <b>${(3*d*d+3*d+d*d+d).toLocaleString()}</b><br>
+  $("#compare").innerHTML=rows.map(([n,v])=>`<div class="row ${n==="your model"?"me":""}"><span>${n}</span><span><i style="width:${Math.max(1,(Math.log10(v)-lo)/(hi-lo)*100)}%;background:${n==="your model"?"var(--amber)":/GPT|LLaMA|Mistral|Mixtral|Qwen|Phi/.test(n)?"var(--cyan)":"var(--mint)"}"></i></span><span class="mono">${human(v)}</span></div>`).join("");
+  const d=cfg.d, dff=Math.round(cfg.ffx*d), hd=d/cfg.H;
+  $("#explain").innerHTML=`<b>Where each number comes from</b> (per block, then times ${cfg.L} blocks${cfg.R?`: ${cfg.L-cfg.R} with attention, ${cfg.R} with recurrence`:""})<p class="mono" style="font-size:13.5px;line-height:1.8;margin:8px 0">`+(cfg.style==="llama"?
+   `attention: Q ${d}×${d} + K and V ${d}×${(kvh*hd).toLocaleString()} each (${kvh} K/V heads × ${hd}) + output ${d}×${d} = <b>${(2*d*d+2*d*kvh*hd).toLocaleString()}</b><br>
+   ${cfg.R?`recurrence (${cfg.R} of the ${cfg.L} blocks, instead of attention): input, gate, output gate and output ${d}×${d} each + ${d} gate biases = <b>${(4*d*d+d).toLocaleString()}</b><br>`:""}
+   perceptron layer (SwiGLU): gate and up ${d}×${dff} + down ${dff}×${d} = <b>${(3*d*dff).toLocaleString()}</b><br>
+   embedding: ${cfg.vocab.toLocaleString()} tokens × ${d}${cfg.tied?" (shared with the output)":", and a separate output layer of the same size"} = <b>${c.embedding.toLocaleString()}</b>; no position table (RoPE rotates instead)`:
+   `attention: Q, K, V matrices ${d}×${3*d} + output ${d}×${d} + biases = <b>${(3*d*d+3*d+d*d+d).toLocaleString()}</b><br>
    perceptron layer: ${d}×${dff} up + ${dff}×${d} down + biases = <b>${(2*d*dff+dff+d).toLocaleString()}</b><br>
-   embedding: ${cfg.vocab.toLocaleString()} tokens × ${d} + ${cfg.ctx.toLocaleString()} positions × ${d} = <b>${c.embedding.toLocaleString()}</b> (shared with the output, "weight tying")</p>
-   <span style="color:var(--muted);font-size:14px">Doubling the vector width roughly <b>quadruples</b> the blocks (every matrix is width × width). Doubling the blocks only doubles them. That is why the biggest models got wide as well as deep. Notice what does <b>not</b> change the count: the number of attention heads, which only splits the same matrices into slices.</span>`; }
+   embedding: ${cfg.vocab.toLocaleString()} tokens × ${d} + ${cfg.ctx.toLocaleString()} positions × ${d} = <b>${c.embedding.toLocaleString()}</b> (shared with the output, "weight tying")`)+`</p>
+   <span style="color:var(--muted);font-size:14px">Doubling the vector width roughly <b>quadruples</b> the blocks (every matrix is width × width). Doubling the blocks only doubles them. In GPT-2 style the number of heads does not change the count; in LLaMA style, fewer K/V heads shrink attention and, more importantly, the KV cache every conversation needs. The <a href="advanced.html">advanced lab</a> measures all of this on the lesson model.</span>`; }
 $("#presets").innerHTML=Object.keys(P).map(n=>`<button data-p="${n}">${n}</button>`).join("");
 document.querySelectorAll("#presets button").forEach(b=>b.onclick=()=>{ cfg={...P[b.dataset.p]}; cur=b.dataset.p; draw(); });
 sliders(); draw();

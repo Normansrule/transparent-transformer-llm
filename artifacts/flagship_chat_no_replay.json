@@ -1,0 +1,82 @@
+{
+ "base": "flagship_hybrid_library_9000.npz",
+ "train_examples": 13116,
+ "test_examples": 127,
+ "steps": 800,
+ "before": {
+  "accuracy": 0.0,
+  "heldout_loss": 2.8442695090519696
+ },
+ "samples_before": [
+  {
+   "passage": "\"And a good wife poor Harriet has been,\" said Mrs. Plymdale. \"She thinks her",
+   "name": "Mrs. Plymdale",
+   "answer": "\"It is a very good"
+  },
+  {
+   "passage": "\"The physician may be mistaken!\" exclaimed Dantes. \"And as for",
+   "name": "Dantes",
+   "answer": "\"It is a very good"
+  },
+  {
+   "passage": "\"Is he quite gone away?\" said Mrs. Bulstrode, anxiously but for",
+   "name": "Mrs. Bulstrode",
+   "answer": "ctors, and the count"
+  },
+  {
+   "passage": "\"Indeed?\" said Morrel. \"I had been",
+   "name": "Morrel",
+   "answer": "\"It is a very good"
+  }
+ ],
+ "after": {
+  "accuracy": 0.8110236220472441,
+  "heldout_loss": 3.473734402941872
+ },
+ "seconds": 1165.3,
+ "samples_after": [
+  {
+   "passage": "\"And a good wife poor Harriet has been,\" said Mrs. Plymdale. \"She thinks her",
+   "name": "Mrs. Plymdale",
+   "answer": "Mrs. Pardiggle"
+  },
+  {
+   "passage": "\"The physician may be mistaken!\" exclaimed Dantes. \"And as for",
+   "name": "Dantes",
+   "answer": "Dantes"
+  },
+  {
+   "passage": "\"Is he quite gone away?\" said Mrs. Bulstrode, anxiously but for",
+   "name": "Mrs. Bulstrode",
+   "answer": "Mrs. Bulstrode"
+  },
+  {
+   "passage": "\"Indeed?\" said Morrel. \"I had been",
+   "name": "Morrel",
+   "answer": "Morrel"
+  }
+ ],
+ "mistakes": [
+  {
+   "passage": "\"And a good wife poor Harriet has been,\" said Mrs. Plymdale. \"She thinks her",
+   "name": "Mrs. Plymdale",
+   "answer": "Mrs. Pardiggle"
+  },
+  {
+   "passage": "\"I don't look down on it at all,\" said Konstantin Levin timidly. \"I don't",
+   "name": "Konstantin Levin",
+   "answer": "Nicholas"
+  },
+  {
+   "passage": "\"You will change it, won't you?\" said Lise. And as Princess",
+   "name": "Lise",
+   "answer": "Louisa"
+  },
+  {
+   "passage": "\"How do you mean for nothing?\" said Stepan Arkadyevitch with a good-humored",
+   "name": "Stepan Arkadyevitch",
+   "answer": "Stepan Arkadye"
+  }
+ ],
+ "replay": false
+}

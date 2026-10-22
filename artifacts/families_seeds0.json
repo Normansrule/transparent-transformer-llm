@@ -1,0 +1,50 @@
+{
+ "runs": [
+  {
+   "name": "RNN (2 layers, width 120)",
+   "seed": 0,
+   "params": 150120,
+   "flags": {
+    "kind": "rnn",
+    "d_model": 120,
+    "n_layers": 2
+   },
+   "best_val": 3.5292731485839606,
+   "best_step": 2950,
+   "seconds": 85.6,
+   "state_bytes": 480,
+   "sample": " very good-hole.\n\"It is a very good-hole. I's a moment, and the morning, and the morning of"
+  },
+  {
+   "name": "LSTM (1 layer, width 96)",
+   "seed": 0,
+   "params": 147936,
+   "flags": {
+    "kind": "lstm",
+    "d_model": 96,
+    "n_layers": 1
+   },
+   "best_val": 3.468967345533471,
+   "best_step": 3000,
+   "seconds": 117.7,
+   "state_bytes": 384,
+   "sample": " very good-will, and the bestons of the moment, and the bestons of the moment, and the bestons of the cir"
+  },
+  {
+   "name": "gated linear recurrence (2 blocks, width 64)",
+   "seed": 0,
+   "params": 153408,
+   "flags": {
+    "kind": "ssm",
+    "d_model": 64,
+    "n_layers": 2,
+    "d_ff": 185
+   },
+   "best_val": 3.253519433890923,
+   "best_step": 3000,
+   "seconds": 106.7,
+   "state_bytes": 256,
+   "sample": " sort of people, and the place of the country, and the place of the country, and the case of the case"
+  }
+ ]
+}

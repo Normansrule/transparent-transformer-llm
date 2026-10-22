@@ -1,0 +1,67 @@
+{
+ "uniform": 6.643789733147672,
+ "transformer": 0.347238218374725,
+ "transformer_params": 153344,
+ "ngram": [
+  {
+   "n": 1,
+   "loss": 4.82469666364349,
+   "numbers": 400,
+   "lambdas": [
+    0.01,
+    0.99
+   ],
+   "sample": null
+  },
+  {
+   "n": 2,
+   "loss": 1.5378394691430994,
+   "numbers": 1734,
+   "lambdas": [
+    0.01,
+    0.019,
+    0.971
+   ],
+   "sample": "The climate of Oslo is it is a city in Beijing is usually cloudy and. Summer in Madrid: Tell me the weather: mild and clear"
+  },
+  {
+   "n": 3,
+   "loss": 0.8454245761331044,
+   "numbers": 4257,
+   "lambdas": [
+    0.01,
+    0.019,
+    0.019,
+    0.952
+   ],
+   "sample": null
+  },
+  {
+   "n": 4,
+   "loss": 0.7113722522445348,
+   "numbers": 8429,
+   "lambdas": [
+    0.009,
+    0.017,
+    0.017,
+    0.087,
+    0.87
+   ],
+   "sample": "The climate of Oslo is cold and dark. People in Buenos Aires often2 Is. Many people there stay in the morning."
+  },
+  {
+   "n": 5,
+   "loss": 0.5880126879621344,
+   "numbers": 14311,
+   "lambdas": [
+    0.009,
+    0.017,
+    0.017,
+    0.085,
+    0.017,
+    0.855
+   ],
+   "sample": null
+  }
+ ]
+}

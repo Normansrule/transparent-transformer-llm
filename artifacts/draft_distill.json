@@ -1,0 +1,15 @@
+{
+ "teacher": "flagship_hybrid_library_18000.npz",
+ "steps": 3000,
+ "seconds": 1882.0,
+ "trained_on_text": {
+  "loss": 3.2854120108914118,
+  "greedy": 0.5117647058823529,
+  "sampled": 0.6107278512619748
+ },
+ "distilled": {
+  "loss": 3.2172362196091644,
+  "greedy": 0.5915441176470588,
+  "sampled": 0.679610740991417
+ }
+}

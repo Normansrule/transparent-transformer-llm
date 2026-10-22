@@ -1,17 +1,15 @@
 <!-- NAV -->
 <img src="../../assets/pipeline_04.svg" width="100%" alt="Map of the ten stages. You are at stage 4: transformer. A carriage carries the data in from the previous stage.">
 
-<p align="center"><a href="../03_embedding/">&larr; embedding</a> &nbsp;&nbsp;&middot;&nbsp;&nbsp; stage 4 of 11 &nbsp;&nbsp;&middot;&nbsp;&nbsp; <a href="../05_attention_closeup/"><b>next: attention closeup &rarr;</b></a></p>
+<p align="center"><a href="../03_embedding/">&larr; embedding</a> &nbsp;&nbsp;&middot;&nbsp;&nbsp; stage 4 of 12 &nbsp;&nbsp;&middot;&nbsp;&nbsp; <a href="../05_attention_closeup/"><b>next: attention closeup &rarr;</b></a></p>
 <!-- /NAV -->
 
 <!-- DO -->
 <p align="center">
 <a href="https://Normansrule.github.io/transparent-transformer-llm/#4"><img src="https://img.shields.io/badge/🧪%20try%20it%20live-in%20your%20browser-FFB238?style=for-the-badge" alt="🧪 try it live: in your browser"></a>
-<a href="../../notebooks/04_transformer.ipynb"><img src="https://img.shields.io/badge/📓%20see%20the%20code%20run-notebook-5CC8FF?style=for-the-badge" alt="📓 see the code run: notebook"></a>
-<a href="https://colab.research.google.com/github/Normansrule/transparent-transformer-llm/blob/main/notebooks/04_transformer.ipynb"><img src="https://img.shields.io/badge/▶%20run%20it%20yourself-Colab-C9A7FF?style=for-the-badge" alt="▶ run it yourself: Colab"></a>
 <a href="../../classroom/exercises/ex04.py"><img src="https://img.shields.io/badge/✍️%20build%20it-exercise%2004-6FE3B4?style=for-the-badge" alt="✍️ build it: exercise 04"></a>
-<a href="https://github.com/Normansrule/transparent-transformer-llm/issues/new?template=ask-the-model.yml"><img src="https://img.shields.io/badge/💬%20ask-the%20model-FF6F61?style=for-the-badge" alt="💬 ask: the model"></a>
-<a href="https://Normansrule.github.io/transparent-transformer-llm/flashcards.html#the-ten-stages"><img src="https://img.shields.io/badge/📇%20flashcards-the%20ten%20stages-9AD0FF?style=for-the-badge" alt="📇 flashcards: the ten stages"></a>
+<a href="../../notebooks/04_transformer.ipynb"><img src="https://img.shields.io/badge/📓%20the%20code,%20run-notebook-5CC8FF?style=for-the-badge" alt="📓 the code, run: notebook"></a>
+<br><sub>go deeper: <a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/math/04-backprop-through-the-transformer.md">📐 the math</a> &middot; <a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/angles/07-residual-stream.md">🔭 other angles</a> &middot; <a href="https://Normansrule.github.io/transparent-transformer-llm/3d.html#sphere">🧊 in 3D</a> &middot; <a href="https://Normansrule.github.io/transparent-transformer-llm/flashcards.html#the-ten-stages">📇 flashcards</a> &middot; <a href="https://colab.research.google.com/github/Normansrule/transparent-transformer-llm/blob/main/notebooks/04_transformer.ipynb">▶ Colab</a></sub>
 </p>
 <!-- /DO -->
 
@@ -25,6 +23,18 @@
 # Stage 4 &middot; The transformer
 
 > **The question:** what is the big machine in the middle, seen from far away?
+
+<!-- TLDR -->
+> [!TIP]
+> **In 30 seconds**
+>
+> | goes in | comes out |
+> |---|---|
+> | one vector per token | 768 scores for what the next token should be |
+>
+> **The idea:** two blocks each ADD a correction to every vector: attention mixes information between tokens, the MLP works on each token alone.  
+> **Think of it like** an assembly line where each station writes notes on a shared clipboard instead of starting over.
+<!-- /TLDR -->
 
 <img src="../../assets/stage_04.svg" width="100%" alt="Animation: a packet travels along the residual stream through two blocks. In each block an attention branch and an MLP branch light up and add their result back into the stream">
 
@@ -83,6 +93,18 @@ Both are wrapped the same way: `x = x + part(layer_norm(x))`. That plus sign is 
 | vocabulary | 768 | 100,000 or more |
 | training text | 190 thousand characters | trillions of tokens |
 | **architecture** | **the same** | **the same** |
+
+## Three shapes of transformer
+
+The 2017 transformer had two halves: an **encoder** that reads the whole input with attention in both directions, and a **decoder** that writes the output one token at a time, attending to the encoder through *cross-attention*. Built for translation (sequence to sequence). Later models kept one half:
+
+| shape | attention | trained to | examples |
+|---|---|---|---|
+| encoder–decoder | encoder: both directions; decoder: earlier tokens + the encoder | turn one sequence into another | the original transformer, T5 |
+| encoder only | both directions | fill in hidden tokens | BERT |
+| **decoder only** | **earlier tokens only (the causal mask)** | **predict the next token** | **GPT, this model** |
+
+A decoder-only model does translation too: the input becomes the start of the prompt, so "reading" and "writing" happen in one stream. One shape, one objective, any task phrased as text: that is why it won.
 
 ## Run it
 

@@ -1,0 +1,359 @@
+{
+ "tokens": {
+  "chars": 187655,
+  "tokens": 47097,
+  "chars_per_token": 3.9844363759899784,
+  "distinct_words": 512,
+  "vocab_used": 400,
+  "vocab": 768,
+  "zipf_words": 1.1368130007952415,
+  "zipf_tokens": 1.000635484114823,
+  "strawberry": [
+   " st",
+   "r",
+   "a",
+   "w",
+   "b",
+   "er",
+   "ry"
+  ],
+  "los_angeles": [
+   " Los",
+   " Angeles"
+  ],
+  "train_tokens": 44742,
+  "val_tokens": 2355
+ },
+ "prediction": {
+  "scored_tokens": 2336,
+  "nats_per_token": 0.31724110232096137,
+  "bits_per_token": 0.4576821650845992,
+  "perplexity": 1.3733336459419891,
+  "bits_per_char": 0.11604749133155581,
+  "chars_scored": 9213,
+  "mean_entropy_bits": 0.36078601826793055,
+  "accuracy_top1": 0.9148116438356164,
+  "mean_confidence": 0.9239502692248875,
+  "ece": 0.015812886197607644,
+  "uniform_bits": 9.584962500721156,
+  "unigram_bits": 6.950923336334521,
+  "bigram_bits": 2.244953249982794,
+  "trigram_bits": 1.3750621503110647,
+  "compressors_bits_per_char": {
+   "zlib": {
+    "alone": 1.8009928771854091,
+    "after_train": 0.5447873947766027
+   },
+   "bz2": {
+    "alone": 1.731059788473991,
+    "after_train": 0.16404057845888192
+   },
+   "lzma": {
+    "alone": 1.8027196201165552,
+    "after_train": 0.27282538312108784
+   }
+  },
+  "model_file_bytes": 575074,
+  "corpus_bytes": 187655,
+  "logit_lens_bits": [
+   27.724750518798828,
+   1.589518007663765,
+   0.4576821650845992
+  ],
+  "logit_lens_agree": [
+   0.0,
+   0.704195205479452
+  ],
+  "logit_lens_echo": 1.0
+ },
+ "softmax": {
+  "0.5": {
+   "entropy_bits": 0.17839482497161144,
+   "effective_choices": 1.3498636042306547,
+   "top1_prob": 0.9545320917912035
+  },
+  "1.0": {
+   "entropy_bits": 0.32875520949254905,
+   "effective_choices": 1.900309243437078,
+   "top1_prob": 0.9317211003053875
+  },
+  "2.0": {
+   "entropy_bits": 2.2350413833257017,
+   "effective_choices": 9.51438819143741,
+   "top1_prob": 0.7462753076327162
+  },
+  "thermo_max_err": 3.103013722707826e-14,
+  "logit_rows": 672,
+  "logit_rank": 64
+ },
+ "attention": {
+  "heads": {
+   "b0h0": {
+    "ent": 2.586975385763872,
+    "prev": 0.13837021481937273,
+    "self": 0.050354979179566176,
+    "first": 0.012450918314431217
+   },
+   "b0h1": {
+    "ent": 2.510120063197546,
+    "prev": 0.19487269285254316,
+    "self": 0.07091839730049357,
+    "first": 0.008200297608214632
+   },
+   "b0h2": {
+    "ent": 2.5165983176235462,
+    "prev": 0.1601208182408838,
+    "self": 0.09106090687865287,
+    "first": 0.009868926596885434
+   },
+   "b0h3": {
+    "ent": 2.6434998163646646,
+    "prev": 0.12176277507450002,
+    "self": 0.02928450368794348,
+    "first": 0.01671398047170654
+   },
+   "b1h0": {
+    "ent": 3.127382575130913,
+    "prev": 0.1021286118326249,
+    "self": 0.08278066648820424,
+    "first": 0.013906384671638499
+   },
+   "b1h1": {
+    "ent": 3.1117622109290806,
+    "prev": 0.06168266133405048,
+    "self": 0.06337987596943132,
+    "first": 0.018752593289172108
+   },
+   "b1h2": {
+    "ent": 2.896268121685989,
+    "prev": 0.11734374995054786,
+    "self": 0.09709821021575515,
+    "first": 0.012913047101653863
+   },
+   "b1h3": {
+    "ent": 2.7553957291899907,
+    "prev": 0.07792732473817711,
+    "self": 0.054868397208380215,
+    "first": 0.014128061866615615
+   }
+  },
+  "kernel_regression_err": 8.94884244345695e-08,
+  "uniform_entropy_bits_avg": 5.012427427202441,
+  "kv_bytes_per_token_fp32": 1024,
+  "kv_bytes_full_context": 65536,
+  "gpt3_kv_bytes_per_token_fp16": 4718592
+ },
+ "mlp_residual": {
+  "frac_active": [
+   0.2908111572265625,
+   0.24581146240234375
+  ],
+  "update_ratio": {
+   "attn0": 0.9424679210801366,
+   "mlp0": 2.3958724043584128,
+   "attn1": 0.46172458032482594,
+   "mlp1": 0.8524739997965302
+  },
+  "xhat_norm_mean": 7.99860143661499,
+  "xhat_norm_max_dev": 0.0028290748596191406,
+  "neuron_writes": {
+   "22": [
+    " and",
+    ".",
+    ",",
+    " it",
+    "\n",
+    " the"
+   ],
+   "95": [
+    " 4",
+    "?",
+    ":",
+    " very",
+    " 3",
+    " San"
+   ],
+   "8": [
+    "A",
+    "Th",
+    "If",
+    "R",
+    "The",
+    "ort"
+   ]
+  }
+ },
+ "embeddings": {
+  "neighbours": {
+   "hot": [
+    [
+     " warm",
+     0.453
+    ],
+    [
+     " mild",
+     0.452
+    ],
+    [
+     " cold",
+     0.421
+    ],
+    [
+     " sunny",
+     0.368
+    ],
+    [
+     " cool",
+     0.332
+    ]
+   ],
+   "summer": [
+    [
+     " winter",
+     0.394
+    ],
+    [
+     " it",
+     0.351
+    ],
+    [
+     " In",
+     0.315
+    ],
+    [
+     " Mumbai",
+     0.279
+    ],
+    [
+     " degrees",
+     0.258
+    ]
+   ],
+   "Paris": [
+    [
+     " London",
+     0.563
+    ],
+    [
+     " Moscow",
+     0.533
+    ],
+    [
+     " Miami",
+     0.528
+    ],
+    [
+     " Seattle",
+     0.512
+    ],
+    [
+     " Honolulu",
+     0.502
+    ]
+   ],
+   "sunny": [
+    [
+     " stormy",
+     0.52
+    ],
+    [
+     " cloudy",
+     0.458
+    ],
+    [
+     " dry",
+     0.421
+    ],
+    [
+     " rainy",
+     0.407
+    ],
+    [
+     " windy",
+     0.395
+    ]
+   ]
+  },
+  "weather_words_cos": 0.23827463031195006,
+  "random_pairs_cos": 0.16527349081704343,
+  "weather_words_n": 10,
+  "analogy_top5": [
+   " often",
+   " very",
+   " warm",
+   " stay",
+   " mild"
+  ],
+  "analogy_rank_cold": 11,
+  "pos_cos_adjacent": 0.878850206126528,
+  "pos_cos_far": -0.4826933655943202
+ },
+ "gradients": {
+  "noise_by_batch": {
+   "1": 2.567306516346129,
+   "4": 0.7153799992052522,
+   "16": 0.2038655246711959
+  },
+  "noise_slope": -0.9136414557905438,
+  "cos_two_batches_16": 0.0893326546314522,
+  "true_grad_norm": 0.10804209015777562,
+  "G2_unbiased": 0.006658822705922381,
+  "noise_scale_windows": 385.549612856152
+ },
+ "backprop": {
+  "forward_s": 0.08253354999988005,
+  "backward_s": 0.06249045300000944,
+  "ratio": 0.7571521278328662,
+  "params": 153344,
+  "forward_mode_passes": 153344,
+  "forward_mode_est_s": 12656.024691181607,
+  "fwd_flops": 335544320,
+  "bwd_flops": 671088640,
+  "flops_per_token_6P": 920064,
+  "flops_per_token_counted": 983040.0
+ },
+ "sampling": {
+  "0.0": {
+   "verbatim": 0.6666666666666666,
+   "distinct2": 0.11688311688311688,
+   "example": "The climate of San Francisco is cool and foggy"
+  },
+  "0.7": {
+   "verbatim": 0.6666666666666666,
+   "distinct2": 0.3130434782608696,
+   "example": "The climate of Dubai is hot and dry"
+  },
+  "1.0": {
+   "verbatim": 0.6666666666666666,
+   "distinct2": 0.36929460580912865,
+   "example": "The climate of Paris is mild and cloudy"
+  },
+  "1.5": {
+   "verbatim": 0.5,
+   "distinct2": 0.48046875,
+   "example": "The climate of Beijing is dry and windy"
+  }
+ },
+ "scale": {
+  "embedding_share": 0.32053422370617696,
+  "mlp_share_of_block_matrices": 0.6666666666666666,
+  "params": 153344,
+  "tokens_seen": 1536000,
+  "tokens_per_param": 10.01669449081803,
+  "chinchilla_tokens_per_param": 20,
+  "train_flops": 1413218304000,
+  "gpt3_flops": 3.14e+23,
+  "epochs": 34.33015958160118,
+  "adam_bytes_fp32": 2453504,
+  "gpt3_adam_bytes_16": 2800000000000.0
+ },
+ "alignment": {
+  "elo_err": 2.220446049250313e-16,
+  "posterior_obj": 0.44401761529555467,
+  "best_perturbed_obj": 0.4434810805157747,
+  "rm_heldout": 0.9696969696969697,
+  "dpo_final_acc": 0.99375,
+  "dpo_final_margin": 12.011072496798754
+ },
+ "seconds": 17.60676383972168
+}

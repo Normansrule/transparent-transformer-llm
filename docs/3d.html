@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3D lab: gradient descent you can walk around</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0F2A47;--deep:#0B1E33;--grid:#1B3F66;--panel:#143556;--ink:#DCE9F5;--muted:#7FA3C7;--amber:#FFB238;--coral:#FF6F61;--mint:#6FE3B4;--cyan:#5CC8FF;--violet:#C9A7FF;--pink:#FF9AC1;--sans:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans)}.wrap{max-width:1320px;margin:0 auto;padding:22px 20px 70px}a{color:var(--cyan)}
+h1{font-size:clamp(26px,4vw,40px);margin:0 0 4px;line-height:1.1}h2{font-size:22px;margin:0 0 4px}h3{font-size:13px;margin:12px 0 6px;color:var(--muted);font-weight:600;letter-spacing:.05em}
+.sub{color:var(--muted);margin:0 0 10px;max-width:100ch}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 6px}.tabs a{border:1px solid var(--grid);border-radius:999px;padding:6px 14px;text-decoration:none;color:var(--ink);font-size:14px}.tabs a.on{background:var(--amber);border-color:var(--amber);color:#0B1E33;font-weight:700}
+.lab{display:none;background:var(--panel);border:1px solid var(--grid);border-radius:16px;padding:16px;margin-top:12px}.lab.on{display:block}
+.grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:16px;align-items:start}@media(max-width:1000px){.grid{grid-template-columns:minmax(0,1fr)}}
+.stage{position:relative;height:min(68vh,600px);min-height:360px;border-radius:12px;overflow:hidden;background:radial-gradient(ellipse at 50% 30%,#163a60,#091729)}
+.stage canvas{display:block;width:100%;height:100%;touch-action:none}
+.hint{position:absolute;left:10px;bottom:8px;font-size:12px;color:var(--muted);pointer-events:none;background:#0B1E33aa;padding:2px 8px;border-radius:8px}
+.tip{position:absolute;pointer-events:none;background:#0B1E33ee;border:1px solid var(--grid);border-radius:8px;padding:3px 8px;font:12px var(--mono);display:none}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button{font:inherit;font-size:13.5px;color:var(--ink);background:none;border:1px solid var(--muted);border-radius:999px;padding:5px 13px;cursor:pointer}button:hover{border-color:var(--ink)}
+button.go{background:var(--amber);border-color:var(--amber);color:#0B1E33;font-weight:700}button.on{background:var(--cyan);border-color:var(--cyan);color:#0B1E33;font-weight:600}
+select{font:600 13px var(--mono);color:var(--amber);background:var(--bg);border:1.5px solid var(--grid);border-radius:8px;padding:4px 6px}
+.sl{display:grid;grid-template-columns:minmax(0,160px) minmax(0,1fr) 70px;gap:10px;align-items:center;font-size:13.5px;margin:4px 0}.sl output{font:600 13px var(--mono);color:var(--amber);text-align:right}
+input[type=range]{accent-color:var(--amber)}
+.eq{background:var(--deep);border-radius:12px;padding:10px 12px;margin:8px 0;overflow-x:auto}.eq .katex{font-size:1.02em}
+.note{font-size:13.5px;color:var(--muted)}.warn{color:var(--coral);font-weight:600}.good{color:var(--mint);font-weight:600}
+table.opt{border-collapse:collapse;width:100%;font-size:13.5px}table.opt td{padding:4px 6px;border-bottom:1px solid var(--grid)}table.opt td.n{font:12.5px var(--mono);text-align:right}
+.sw{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:5px}
+.kpis{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.kpi{background:var(--deep);border-radius:10px;padding:6px 11px;min-width:92px}.kpi b{display:block;font:700 17px var(--mono)}.kpi span{font-size:11.5px;color:var(--muted)}
+.legend label{display:inline-flex;align-items:center;gap:4px;margin-right:10px;font-size:13px}
+</style></head><body><div class="wrap">
+<h1>🧊 3D lab: gradient descent you can walk around</h1>
+<p class="sub">Drag to orbit, scroll to zoom, right-drag to pan. Everything is computed live from the same equations as the <a href="math.html#descent">2D optimizer race</a> and the <a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/math/02-gradient-descent.md">math chapter</a>; the real landscape is measured from this repository's own model. <a href="app.html">studio</a> · <a href="angles.html#descent">🔭 many angles</a> · <a href="math.html">📐 math lab</a> · <a href="train.html">🏋️ train your own</a> · <a href="index.html">classroom</a></p>
+<div class="tabs"><a href="#descent" data-t="descent">⛰️ 1 · Gradient descent in 3D</a><a href="#landscape" data-t="landscape">🧭 2 · The real loss landscape</a><a href="#cloud" data-t="cloud">☁️ 3 · Embedding space</a><a href="#sphere" data-t="sphere">🔵 4 · LayerNorm's sphere</a><a href="#simplex" data-t="simplex">🔺 5 · Softmax's triangle</a></div>
+
+<!-- ============================================================== 1 -->
+<section class="lab" id="descent"><div class="grid"><div>
+ <div class="stage" id="dStage"><div class="hint">click the surface to probe the gradient there · drag to orbit</div></div>
+ <div class="row">surface: <select id="dSurf"><option value="valley">long thin valley</option><option value="rosen">Rosenbrock banana</option><option value="saddle">saddle between two minima</option><option value="himmel">Himmelblau: four valleys</option></select>
+  <button class="go" id="dPlay">▶ play</button><button id="dStep">step ×1</button><button id="dReset">restart</button>
+  click sets: <button class="on" id="dModeProbe">🔍 probe</button><button id="dModeStart">🚩 start</button></div>
+ <div class="sl" id="dKapRow"><span>condition number κ</span><input type="range" id="dKap" min="1" max="60" step="1" value="20"><output id="dKapO"></output></div>
+ <div class="sl"><span>learning rate × (all)</span><input type="range" id="dLr" min="-1.2" max="1.2" step="0.01" value="0"><output id="dLrO"></output></div>
+ <div class="sl"><span>gradient noise (mini-batch)</span><input type="range" id="dNoise" min="0" max="1.5" step="0.05" value="0"><output id="dNoiseO"></output></div>
+ <div class="row legend"><label><input type="checkbox" id="dRot"> slow auto-rotate</label><label><input type="checkbox" id="dCont" checked> contour lines</label><label><input type="checkbox" id="dFloor" checked> map on the floor</label></div>
+</div><div>
+ <h2>Why "downhill" means minus the gradient</h2>
+ <p class="note">Height is the loss. The <b style="color:var(--coral)">red arrow</b> on the floor is −∇L: it is always perpendicular to the <b>white contour line</b> through the point, because along a contour the loss does not change. The <b style="color:#fff">glass tile</b> is the tangent plane, the straight-line view the gradient is computed from. The <b style="color:var(--amber)">amber arrow</b> is one step of size η: if the surface curves up within that step, the step overshoots.</p>
+ <div class="row">probe follows: <select id="dFollow"></select></div>
+ <div class="eq" id="dEq"></div>
+ <div class="kpis" id="dK"></div>
+ <h3>OPTIMIZERS (tick to show)</h3>
+ <table class="opt" id="dTab"></table>
+ <p class="note" id="dNote"></p>
+</div></div></section>
+
+<!-- ============================================================== 2 -->
+<section class="lab" id="landscape"><div class="grid"><div>
+ <div class="stage" id="lStage"><div class="hint">drag to orbit · the glowing ball is the model during training</div></div>
+ <div class="row">view: <button class="on" id="lPath">plane of the training path</button><button id="lRand">random directions around the final model</button></div>
+ <div class="sl"><span>training step</span><input type="range" id="lT" min="0" max="60" step="1" value="60"><output id="lTO"></output></div>
+ <div class="row"><button class="go" id="lPlay">▶ replay training</button><label class="note"><input type="checkbox" id="lRot"> auto-rotate</label></div>
+</div><div>
+ <h2>The real thing: 153,344 dimensions, sliced</h2>
+ <p class="note" id="lText"></p>
+ <div class="kpis" id="lK"></div>
+ <div class="eq" id="lEq"></div>
+ <p class="note">🖨️ <b>Print it.</b> The same surface is a closed, 3D-printable solid, <a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/assets/3d/loss_landscape.stl" target="_blank" rel="noopener">assets/3d/loss_landscape.stl</a> (100 × 100 mm). GitHub shows it in a rotatable 3D viewer. Method: Li et al. (2018), <a href="https://arxiv.org/abs/1712.09913" target="_blank" rel="noopener"><i>Visualizing the Loss Landscape of Neural Nets</i></a>; made by <code>tools/make_landscape.py</code>.</p>
+</div></div></section>
+
+<!-- ============================================================== 3 -->
+<section class="lab" id="cloud"><div class="grid"><div>
+ <div class="stage" id="cStage"><div class="hint">hover a dot to read its token · drag to orbit</div><div class="tip" id="cTip"></div></div>
+ <div class="row legend" id="cLeg"></div>
+</div><div>
+ <h2>Where the 400 tokens live</h2>
+ <p class="note" id="cText"></p>
+ <div class="eq" id="cEq"></div>
+ <p class="note">Read more: <a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/angles/02-embeddings.md">🔭 embeddings from many angles</a>, including why "hot" and "cold" are neighbours.</p>
+</div></div></section>
+
+<!-- ============================================================== 4 -->
+<section class="lab" id="sphere"><div class="grid"><div>
+ <div class="stage" id="sStage"><div class="hint">drag to orbit</div></div>
+ <div class="sl"><span>step of LayerNorm</span><input type="range" id="sT" min="0" max="3" step="0.01" value="0"><output id="sTO"></output></div>
+ <div class="sl"><span>gain g₁</span><input type="range" id="sG1" min="0.3" max="2" step="0.01" value="1.6"><output id="sG1O"></output></div>
+ <div class="sl"><span>gain g₂</span><input type="range" id="sG2" min="0.3" max="2" step="0.01" value="0.7"><output id="sG2O"></output></div>
+ <div class="row"><button class="go" id="sPlay">▶ animate all three steps</button></div>
+</div><div>
+ <h2>LayerNorm puts every vector on a sphere</h2>
+ <p class="note">Shown in 3 dimensions instead of 64, so you can see it exactly. <b>Step 1</b> subtracts each vector's mean: every point drops onto the <b style="color:var(--cyan)">plane x + y + z = 0</b>, perpendicular to (1, 1, 1). <b>Step 2</b> divides by the standard deviation: every point lands on the <b style="color:var(--amber)">circle of radius √3</b> where that plane cuts the sphere. <b>Step 3</b> multiplies by the learned gains, stretching the circle into an ellipse. In the real model the same happens in 64 dimensions, with radius √64 = 8 (measured: 7.9986).</p>
+ <div class="eq" id="sEq"></div>
+ <p class="note"><a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/angles/07-residual-stream.md">🔭 the residual stream from many angles</a> · <a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/math/04-backprop-through-the-transformer.md">📐 §4.5 LayerNorm, derived</a></p>
+</div></div></section>
+
+<!-- ============================================================== 5 -->
+<section class="lab" id="simplex"><div class="grid"><div>
+ <div class="stage" id="xStage"><div class="hint">drag to orbit</div></div>
+ <div class="sl"><span>score z₁ ("sunny")</span><input type="range" id="xZ1" min="-3" max="3" step="0.05" value="1.6"><output id="xZ1O"></output></div>
+ <div class="sl"><span>score z₂ ("warm")</span><input type="range" id="xZ2" min="-3" max="3" step="0.05" value="0.9"><output id="xZ2O"></output></div>
+ <div class="sl"><span>score z₃ ("cold")</span><input type="range" id="xZ3" min="-3" max="3" step="0.05" value="-0.8"><output id="xZ3O"></output></div>
+ <div class="sl"><span>temperature T</span><input type="range" id="xT" min="-1.5" max="1.5" step="0.01" value="0"><output id="xTO"></output></div>
+</div><div>
+ <h2>Softmax lives on a triangle</h2>
+ <p class="note">Three probabilities that add up to 1 are a point on the <b>triangle</b> with corners (1,0,0), (0,1,0), (0,0,1), the probability simplex. Each corner is "certain of one token"; the centre is "no idea". Softmax maps any three scores to a point on it. The <b style="color:var(--amber)">amber curve</b> is every temperature at once: T → 0 runs to the corner of the top score (greedy decoding), T → ∞ runs to the centre (uniform). Adding the same number to all three scores does not move the point at all.</p>
+ <div class="kpis" id="xK"></div>
+ <div class="eq" id="xEq"></div>
+ <p class="note"><a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/angles/04-softmax-and-temperature.md">🔭 softmax from many angles</a> (it is also the Boltzmann distribution of physics).</p>
+</div></div></section>
+</div>
+<script src="vendor/katex/katex.min.js"></script>
+<script src="vendor/three/three.bundle.min.js"></script>
+<script src="landscape.js"></script>
+<script>
+"use strict";
+const T3 = window.THREE, $ = s => document.querySelector(s);
+const COL = { coral: 0xFF6F61, amber: 0xFFB238, mint: 0x6FE3B4, cyan: 0x5CC8FF, violet: 0xC9A7FF, pink: 0xFF9AC1, ink: 0xDCE9F5, muted: 0x7FA3C7, grid: 0x1B3F66 };
+const hex = c => "#" + c.toString(16).padStart(6, "0");
+const K = (el, tex) => { try { katex.render(tex, el, { throwOnError: false, displayMode: true }); } catch (e) { el.textContent = tex; } };
+const f3 = (v, d = 3) => (Math.abs(v) >= 1e4 || (Math.abs(v) < 1e-3 && v !== 0)) ? v.toExponential(2) : v.toFixed(d);
+
+// ---------------------------------------------------------------------------------------------- shared 3D stage
+const stages = {};
+function makeStage(id, camPos, target = [0, 0, 0]) {
+  const el = $("#" + id), renderer = new T3.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  el.prepend(renderer.domElement);
+  const scene = new T3.Scene(), camera = new T3.PerspectiveCamera(42, 1, 0.05, 200);
+  camera.position.set(...camPos);
+  const controls = new T3.OrbitControls(camera, renderer.domElement);
+  controls.target.set(...target); controls.enableDamping = true; controls.dampingFactor = 0.08; controls.update();
+  scene.add(new T3.AmbientLight(0xffffff, 0.55));
+  const sun = new T3.DirectionalLight(0xffffff, 1.6); sun.position.set(6, 12, 8); scene.add(sun);
+  const rim = new T3.DirectionalLight(0x88bbff, 0.6); rim.position.set(-8, 4, -6); scene.add(rim);
+  const st = { el, renderer, scene, camera, controls, tick: null, autoRotate: () => false };
+  st.resize = () => { const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
+  stages[id] = st; st.resize();
+  return st;
+}
+function label(text, color = "#DCE9F5", size = 26, bg = null, k = 1) {
+  const c = document.createElement("canvas"), x = c.getContext("2d"); x.font = `600 ${size}px IBM Plex Sans, sans-serif`;
+  const w = Math.ceil(x.measureText(text).width) + 16, h = size + 14; c.width = w; c.height = h;
+  x.font = `600 ${size}px IBM Plex Sans, sans-serif`; if (bg) { x.fillStyle = bg; x.beginPath(); x.roundRect(0, 0, w, h, 8); x.fill(); }
+  x.fillStyle = color; x.textBaseline = "middle"; x.fillText(text, 8, h / 2 + 1);
+  const tex = new T3.CanvasTexture(c); tex.colorSpace = T3.SRGBColorSpace;
+  const s = new T3.Sprite(new T3.SpriteMaterial({ map: tex, depthTest: false, transparent: true })); s.renderOrder = 10;
+  s.scale.set(k * w / 110, k * h / 110, 1); s.userData.w = w; return s;
+}
+function lineObj(pts, color, opacity = 1, width = 1) {
+  const g = new T3.BufferGeometry().setFromPoints(pts.map(p => new T3.Vector3(...p)));
+  return new T3.Line(g, new T3.LineBasicMaterial({ color, transparent: opacity < 1, opacity, linewidth: width }));
+}
+function segObj(arr, color, opacity = 1) {
+  const g = new T3.BufferGeometry(); g.setAttribute("position", new T3.Float32BufferAttribute(arr, 3));
+  return new T3.LineSegments(g, new T3.LineBasicMaterial({ color, transparent: true, opacity }));
+}
+// colour ramp: deep blue -> cyan -> mint -> amber -> coral
+const RAMP = [[0.04, 0.12, 0.26], [0.10, 0.45, 0.72], [0.36, 0.78, 1.0], [0.44, 0.89, 0.71], [1.0, 0.70, 0.22], [1.0, 0.44, 0.38]];
+function ramp(t) { t = Math.max(0, Math.min(1, t)) * (RAMP.length - 1); const i = Math.min(RAMP.length - 2, Math.floor(t)), u = t - i; return RAMP[i].map((a, k) => a + (RAMP[i + 1][k] - a) * u); }
+
+// marching squares on a grid of values V[j][i] at coordinates X[i], Y[j]; returns segments [x0,y0,x1,y1,...] per level
+function contours(V, X, Y, level) {
+  const out = [];
+  for (let j = 0; j < Y.length - 1; j++) for (let i = 0; i < X.length - 1; i++) {
+    const a = V[j][i], b = V[j][i + 1], c = V[j + 1][i + 1], d = V[j + 1][i], pts = [];
+    const edge = (v0, v1, x0, y0, x1, y1) => { if ((v0 < level) !== (v1 < level)) { const t = (level - v0) / (v1 - v0); pts.push([x0 + t * (x1 - x0), y0 + t * (y1 - y0)]); } };
+    edge(a, b, X[i], Y[j], X[i + 1], Y[j]); edge(b, c, X[i + 1], Y[j], X[i + 1], Y[j + 1]); edge(c, d, X[i + 1], Y[j + 1], X[i], Y[j + 1]); edge(d, a, X[i], Y[j + 1], X[i], Y[j]);
+    if (pts.length >= 2) out.push(...pts[0], ...pts[1]); if (pts.length === 4) out.push(...pts[2], ...pts[3]);
+  }
+  return out;
+}
+
+// ============================================================================================== 1. GRADIENT DESCENT
+const D = { surf: "valley", kap: 20, lrMul: 1, noise: 0, playing: false, acc: 0, mode: "probe", probe: null, follow: "GD", runs: [], start: null };
+const OPTS = [["GD", "plain gradient descent", COL.coral], ["Momentum", "heavy ball, μ = 0.9", COL.amber], ["Nesterov", "look-ahead, μ = 0.9", COL.pink],
+              ["Adagrad", "sum of squares", COL.violet], ["RMSprop", "ρ = 0.9", COL.cyan], ["Adam", "β = 0.9, 0.999", COL.mint]];
+const LR = { valley: { GD: 0.09, Momentum: 0.012, Nesterov: 0.012, Adagrad: 0.6, RMSprop: 0.04, Adam: 0.08 },
+             rosen: { GD: 0.015, Momentum: 0.003, Nesterov: 0.003, Adagrad: 0.5, RMSprop: 0.02, Adam: 0.06 },
+             saddle: { GD: 0.1, Momentum: 0.03, Nesterov: 0.03, Adagrad: 0.4, RMSprop: 0.03, Adam: 0.05 },
+             himmel: { GD: 0.01, Momentum: 0.002, Nesterov: 0.002, Adagrad: 0.5, RMSprop: 0.04, Adam: 0.08 } };
+const SURF = {
+  valley: { box: [-3, 3, -2.2, 2.2], start: [-2.6, 1.4], log: 4,
+    f(x, y) { const th = 0.5, u = Math.cos(th) * x + Math.sin(th) * y, v = -Math.sin(th) * x + Math.cos(th) * y; return 0.5 * (u * u + D.kap * v * v); },
+    g(x, y) { const th = 0.5, c = Math.cos(th), s = Math.sin(th), u = c * x + s * y, v = -s * x + c * y, du = u, dv = D.kap * v; return [c * du - s * dv, s * du + c * dv]; },
+    note: () => `f = ½(u² + κv²) in a rotated frame. The Hessian's eigenvalues are 1 and κ = ${D.kap}: plain gradient descent is stable only for η < 2/κ = ${(2 / D.kap).toFixed(3)}. Its step here is ${(LR.valley.GD * D.lrMul).toFixed(3)}${LR.valley.GD * D.lrMul > 2 / D.kap ? ` <span class="warn">: too big, watch it bounce up the walls</span>` : ""}.` },
+  rosen: { box: [-2, 2, -1, 3], start: [-1.6, 2.4], log: 1,
+    f(x, y) { return (1 - x) ** 2 + 10 * (y - x * x) ** 2; }, g(x, y) { return [-2 * (1 - x) - 40 * x * (y - x * x), 20 * (y - x * x)]; },
+    note: () => "f = (1 − x)² + 10(y − x²)²: a curved valley; the minimum is at (1, 1). Height is drawn as log(1 + f) so the valley floor is visible; heights on every surface are a log-like rescaling of the loss, so the shape is honest but the scale is compressed." },
+  saddle: { box: [-2.5, 2.5, -2, 2], start: [2.2, 0.02], log: 0,
+    f(x, y) { return 0.5 * x * x + 0.25 * y ** 4 - 0.5 * y * y + 0.25; }, g(x, y) { return [x, y ** 3 - y]; },
+    note: () => "Two minima at (0, ±1) and a saddle at the origin. Starting with y almost 0 the gradient across the saddle is almost 0: methods that divide by gradient size (RMSprop, Adam) escape first." },
+  himmel: { box: [-5, 5, -5, 5], start: [-0.2, -0.6], log: 12,
+    f(x, y) { return (x * x + y - 11) ** 2 + (x + y * y - 7) ** 2; },
+    g(x, y) { const a = x * x + y - 11, b = x + y * y - 7; return [4 * x * a + 2 * b, 2 * a + 4 * y * b]; },
+    note: () => "Himmelblau's function has four equally deep valleys. Click 🚩 start and try different starting points: where you start decides which minimum you end in, just as random initialisation does for a network." } };
+const W3 = 5.2, H3 = 3.0, NG = 150;
+let dSt, dSurfMesh, dGroup, dVals, dXs, dYs, dRange;
+function mapX(x) { const [x0, x1, y0, y1] = SURF[D.surf].box, s = 2 * W3 / Math.max(x1 - x0, y1 - y0); return (x - (x0 + x1) / 2) * s; }
+function mapZ(y) { const [x0, x1, y0, y1] = SURF[D.surf].box, s = 2 * W3 / Math.max(x1 - x0, y1 - y0); return -(y - (y0 + y1) / 2) * s; }
+function unmap(X, Z) { const [x0, x1, y0, y1] = SURF[D.surf].box, s = 2 * W3 / Math.max(x1 - x0, y1 - y0); return [X / s + (x0 + x1) / 2, -Z / s + (y0 + y1) / 2]; }
+function hOf(f) { const S = SURF[D.surf], [lo, hi] = dRange, k = S.log; let t = k ? Math.log1p(Math.max(0, f - lo) / k) / Math.log1p((hi - lo) / k) : (f - lo) / (hi - lo); return 0.02 + H3 * Math.min(1.15, Math.max(0, t)); }
+function buildSurface() {
+  const S = SURF[D.surf], [x0, x1, y0, y1] = S.box;
+  if (dGroup) dSt.scene.remove(dGroup);
+  dGroup = new T3.Group(); dSt.scene.add(dGroup);
+  dXs = [...Array(NG + 1)].map((_, i) => x0 + (x1 - x0) * i / NG); dYs = [...Array(NG + 1)].map((_, j) => y0 + (y1 - y0) * j / NG);
+  dVals = dYs.map(y => dXs.map(x => S.f(x, y)));
+  const all = dVals.flat(), lo = Math.min(...all), hi = Math.max(...all); dRange = [lo, hi];
+  const geo = new T3.BufferGeometry(), pos = [], col = [], idx = [];
+  for (let j = 0; j <= NG; j++) for (let i = 0; i <= NG; i++) {
+    const h = hOf(dVals[j][i]); pos.push(mapX(dXs[i]), h, mapZ(dYs[j])); col.push(...ramp((h - 0.02) / H3));
+  }
+  for (let j = 0; j < NG; j++) for (let i = 0; i < NG; i++) { const a = j * (NG + 1) + i, b = a + 1, c = a + NG + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
+  geo.setAttribute("position", new T3.Float32BufferAttribute(pos, 3)); geo.setAttribute("color", new T3.Float32BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+  dSurfMesh = new T3.Mesh(geo, new T3.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.05, side: T3.DoubleSide, transparent: true, opacity: 0.93 }));
+  dGroup.add(dSurfMesh);
+  // contour lines: on the surface and projected on the floor
+  const levels = [...Array(14)].map((_, k) => S.log ? lo + S.log * Math.expm1(Math.log1p((hi - lo) / S.log) * (k + 1) / 15) : lo + (hi - lo) * Math.pow((k + 1) / 15, 1.6));
+  const onS = [], onF = [];
+  for (const L of levels) { const seg = contours(dVals, dXs, dYs, L), h = hOf(L) + 0.012;
+    for (let k = 0; k < seg.length; k += 2) { onS.push(mapX(seg[k]), h, mapZ(seg[k + 1])); onF.push(mapX(seg[k]), -0.6, mapZ(seg[k + 1])); } }
+  D.contS = segObj(onS, 0xffffff, 0.32); D.contF = segObj(onF, COL.muted, 0.45); dGroup.add(D.contS, D.contF);
+  const floor = new T3.Mesh(new T3.PlaneGeometry(2 * W3 + 0.6, 2 * W3 + 0.6), new T3.MeshBasicMaterial({ color: 0x0B1E33, transparent: true, opacity: 0.85 }));
+  floor.rotation.x = -Math.PI / 2; floor.position.y = -0.61; dGroup.add(floor); D.floor = floor;
+  const gridH = new T3.GridHelper(2 * W3, 10, COL.grid, COL.grid); gridH.position.y = -0.6; dGroup.add(gridH); D.gridH = gridH;
+  const ax = label("loss", "#7FA3C7", 22); ax.position.set(-W3 - 0.3, H3 + 0.2, -W3); dGroup.add(ax);
+  dGroup.add(lineObj([[-W3 - 0.3, -0.6, -W3], [-W3 - 0.3, H3, -W3]], COL.muted, 0.7));
+  if (D.surf === "saddle") { const s = label("saddle", "#DCE9F5", 20); s.position.set(mapX(0), hOf(S.f(0, 0)) + 0.35, mapZ(0)); dGroup.add(s); }
+  applyToggles(); newRuns();
+}
+function applyToggles() { const c = $("#dCont").checked, fl = $("#dFloor").checked; D.contS.visible = c; D.contF.visible = c && fl; D.floor.visible = fl; D.gridH.visible = fl; }
+function gauss() { return Math.sqrt(-2 * Math.log(Math.random() + 1e-12)) * Math.cos(2 * Math.PI * Math.random()); }
+function grad(w) { const g = SURF[D.surf].g(w[0], w[1]); if (D.noise > 0) { const sc = D.noise * (Math.hypot(...g) + 0.5); return [g[0] + sc * gauss(), g[1] + sc * gauss()]; } return g; }
+function newRuns() {
+  const S = SURF[D.surf], st = D.start || S.start;
+  (D.runs || []).forEach(o => { dSt.scene.remove(o.ball, o.trail, o.shadow); });
+  D.runs = OPTS.map(([name, desc, col], k) => {
+    const prev = D.prevOn ? D.prevOn[k] : true;
+    const ball = new T3.Mesh(new T3.SphereGeometry(0.11, 24, 16), new T3.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.35, roughness: 0.3 }));
+    const max = 60000, tg = new T3.BufferGeometry(); tg.setAttribute("position", new T3.BufferAttribute(new Float32Array(max * 3), 3)); tg.setDrawRange(0, 0);
+    const trail = new T3.Line(tg, new T3.LineBasicMaterial({ color: col }));
+    const sg = new T3.BufferGeometry(); sg.setAttribute("position", new T3.BufferAttribute(new Float32Array(max * 3), 3)); sg.setDrawRange(0, 0);
+    const shadow = new T3.Line(sg, new T3.LineBasicMaterial({ color: col, transparent: true, opacity: 0.55 }));
+    dSt.scene.add(ball, trail, shadow);
+    const o = { name, desc, col, on: prev, lr: LR[D.surf][name] * D.lrMul, w: [...st], v: [0, 0], m: [0, 0], s: [0, 0], t: 0, n: 0, div: false, ball, trail, shadow };
+    push(o); return o; });
+  D.prevOn = D.runs.map(o => o.on); table(); placeBalls(); probeUpdate();
+}
+function push(o) {
+  // the trail follows the surface between steps (sub-sampled), so a jump across the valley reads as a path over the terrain
+  const MAX = 60000, [x, y] = o.w, S = SURF[D.surf], p = o.trail.geometry.attributes.position, q = o.shadow.geometry.attributes.position;
+  const prev = o.last || [x, y], sub = o.last ? 12 : 1;
+  for (let k = 1; k <= sub && o.n < MAX; k++) { const t = k / sub, a = prev[0] + (x - prev[0]) * t, b = prev[1] + (y - prev[1]) * t;
+    p.setXYZ(o.n, mapX(a), hOf(S.f(a, b)) + 0.035, mapZ(b)); q.setXYZ(o.n, mapX(a), -0.59, mapZ(b)); o.n++; }
+  o.last = [x, y]; p.needsUpdate = q.needsUpdate = true; o.trail.geometry.setDrawRange(0, o.n); o.shadow.geometry.setDrawRange(0, o.n);
+}
+function inBox(w) { const [x0, x1, y0, y1] = SURF[D.surf].box, mx = (x1 - x0) * 0.6, my = (y1 - y0) * 0.6; return w[0] > x0 - mx && w[0] < x1 + mx && w[1] > y0 - my && w[1] < y1 + my; }
+function update(o) {
+  if (!o.on || o.div) return; const w = o.w, lr = o.lr; o.t++; let g;
+  if (o.name === "Nesterov") g = grad([w[0] + 0.9 * o.v[0], w[1] + 0.9 * o.v[1]]); else g = grad(w);
+  if (o.name === "GD") { w[0] -= lr * g[0]; w[1] -= lr * g[1]; }
+  else if (o.name === "Momentum" || o.name === "Nesterov") { o.v = [0.9 * o.v[0] - lr * g[0], 0.9 * o.v[1] - lr * g[1]]; w[0] += o.v[0]; w[1] += o.v[1]; }
+  else if (o.name === "Adagrad") { o.s = [o.s[0] + g[0] ** 2, o.s[1] + g[1] ** 2]; w[0] -= lr * g[0] / (Math.sqrt(o.s[0]) + 1e-8); w[1] -= lr * g[1] / (Math.sqrt(o.s[1]) + 1e-8); }
+  else if (o.name === "RMSprop") { o.s = [0.9 * o.s[0] + 0.1 * g[0] ** 2, 0.9 * o.s[1] + 0.1 * g[1] ** 2]; w[0] -= lr * g[0] / (Math.sqrt(o.s[0]) + 1e-8); w[1] -= lr * g[1] / (Math.sqrt(o.s[1]) + 1e-8); }
+  else if (o.name === "Adam") { o.m = [0.9 * o.m[0] + 0.1 * g[0], 0.9 * o.m[1] + 0.1 * g[1]]; o.s = [0.999 * o.s[0] + 0.001 * g[0] ** 2, 0.999 * o.s[1] + 0.001 * g[1] ** 2];
+    const mh = o.m.map(v => v / (1 - 0.9 ** o.t)), vh = o.s.map(v => v / (1 - 0.999 ** o.t)); w[0] -= lr * mh[0] / (Math.sqrt(vh[0]) + 1e-8); w[1] -= lr * mh[1] / (Math.sqrt(vh[1]) + 1e-8); }
+  if (!isFinite(w[0]) || !isFinite(w[1]) || !inBox(w)) { o.div = true; return; }
+  push(o);
+}
+function placeBalls() { D.runs.forEach(o => { o.ball.visible = o.trail.visible = o.shadow.visible = o.on && !o.div;
+  if (!o.div) o.ball.position.set(mapX(o.w[0]), hOf(SURF[D.surf].f(...o.w)) + 0.11, mapZ(o.w[1])); }); }
+function table() {
+  $("#dTab").innerHTML = `<tr><td></td><td><b>optimizer</b></td><td class="n">η</td><td class="n">loss</td><td class="n">step</td></tr>` + D.runs.map((o, k) =>
+    `<tr><td><input type="checkbox" data-k="${k}" ${o.on ? "checked" : ""}></td><td><span class="sw" style="background:${hex(o.col)}"></span>${o.name} <span class="note">${o.desc}</span></td><td class="n">${f3(o.lr, 4)}</td><td class="n" id="dl${k}"></td><td class="n" id="ds${k}"></td></tr>`).join("");
+  document.querySelectorAll("#dTab input").forEach(c => c.onchange = () => { D.runs[+c.dataset.k].on = c.checked; D.prevOn = D.runs.map(o => o.on); placeBalls(); });
+  $("#dFollow").innerHTML = `<option value="">the point I clicked</option>` + D.runs.map(o => `<option ${o.name === D.follow ? "selected" : ""}>${o.name}</option>`).join("");
+  $("#dNote").innerHTML = SURF[D.surf].note();
+}
+function stats() { D.runs.forEach((o, k) => { const L = SURF[D.surf].f(...o.w); $("#dl" + k).innerHTML = o.div ? `<span class="warn">flew off</span>` : f3(L); $("#ds" + k).textContent = o.t; }); }
+// ---- the probe: gradient arrow, tangent plane, contour through the point, one step of GD
+let probeObj = null;
+function probeUpdate() {
+  if (probeObj) dSt.scene.remove(probeObj);
+  const fo = D.runs.find(o => o.name === D.follow && o.on && !o.div), p = fo ? [...fo.w] : D.probe; if (!p) { $("#dEq").innerHTML = ""; $("#dK").innerHTML = ""; return; }
+  const S = SURF[D.surf], f = S.f(...p), g = S.g(...p), gn = Math.hypot(...g), lr = fo ? fo.lr : LR[D.surf].GD * D.lrMul;
+  probeObj = new T3.Group(); dSt.scene.add(probeObj);
+  const X = mapX(p[0]), Z = mapZ(p[1]), Y = hOf(f), eps = 1e-3 * (S.box[1] - S.box[0]);
+  // world-space slope of the drawn surface, for the tangent plane
+  const dX = (hOf(S.f(p[0] + eps, p[1])) - hOf(S.f(p[0] - eps, p[1]))) / (mapX(p[0] + eps) - mapX(p[0] - eps));
+  const dZ = (hOf(S.f(p[0], p[1] + eps)) - hOf(S.f(p[0], p[1] - eps))) / (mapZ(p[1] + eps) - mapZ(p[1] - eps));
+  const s = 0.9, corners = [[-s, -s], [s, -s], [s, s], [-s, s]].map(([a, b]) => new T3.Vector3(X + a, Y + dX * a + dZ * b, Z + b));
+  const tg = new T3.BufferGeometry().setFromPoints([corners[0], corners[1], corners[2], corners[0], corners[2], corners[3]]); tg.computeVertexNormals();
+  probeObj.add(new T3.Mesh(tg, new T3.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.18, side: T3.DoubleSide, depthWrite: false })));
+  probeObj.add(new T3.LineLoop(new T3.BufferGeometry().setFromPoints(corners), new T3.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6 })));
+  // direction of steepest descent, on the floor (exactly -grad f) and along the surface
+  if (gn > 1e-9) {
+    const dir = new T3.Vector3(mapX(p[0] - g[0] / gn * eps) - X, 0, mapZ(p[1] - g[1] / gn * eps) - Z).normalize();
+    const len = 0.5 + 0.9 * Math.tanh(gn / 4);
+    probeObj.add(new T3.ArrowHelper(dir, new T3.Vector3(X, -0.58, Z), len, COL.coral, 0.22, 0.13));
+    const d3 = new T3.Vector3(dir.x, dX * dir.x + dZ * dir.z, dir.z).normalize();
+    probeObj.add(new T3.ArrowHelper(d3, new T3.Vector3(X, Y + 0.03, Z), len, COL.coral, 0.22, 0.13));
+    const lg = label("−∇L", "#FF6F61", 22); lg.position.set(X + dir.x * (len + 0.25), -0.4, Z + dir.z * (len + 0.25)); probeObj.add(lg);
+    // one plain GD step of size lr
+    const q = [p[0] - lr * g[0], p[1] - lr * g[1]], fq = S.f(...q);
+    if (inBox(q)) { const Q = new T3.Vector3(mapX(q[0]), hOf(fq) + 0.03, mapZ(q[1])), P = new T3.Vector3(X, Y + 0.03, Z), v = Q.clone().sub(P);
+      probeObj.add(new T3.ArrowHelper(v.clone().normalize(), P, Math.max(0.05, v.length()), COL.amber, Math.min(0.2, v.length() * 0.4), 0.1));
+      const m = new T3.Mesh(new T3.SphereGeometry(0.06, 16, 12), new T3.MeshBasicMaterial({ color: COL.amber })); m.position.copy(Q); probeObj.add(m); }
+    // the contour through the point, on surface and floor
+    const seg = contours(dVals, dXs, dYs, f), on = [], fl = [];
+    for (let k = 0; k < seg.length; k += 2) { on.push(mapX(seg[k]), Y + 0.02, mapZ(seg[k + 1])); fl.push(mapX(seg[k]), -0.585, mapZ(seg[k + 1])); }
+    probeObj.add(segObj(on, 0xffffff, 0.95), segObj(fl, 0xffffff, 0.8));
+    const drop = lineObj([[X, -0.6, Z], [X, Y, Z]], 0xffffff, 0.35); probeObj.add(drop);
+    const fq2 = S.f(p[0] - lr * g[0], p[1] - lr * g[1]), pred = f - lr * gn * gn;
+    K($("#dEq"), String.raw`\begin{aligned}\mathbf w&=(${f3(p[0])},\ ${f3(p[1])}),\quad L(\mathbf w)=${f3(f)}\\ \nabla L&=(${f3(g[0])},\ ${f3(g[1])}),\quad \lVert\nabla L\rVert=${f3(gn)}\\ \mathbf w-\eta\nabla L&=(${f3(p[0] - lr * g[0])},\ ${f3(p[1] - lr * g[1])}),\quad \eta=${f3(lr, 4)}\\ L_{\text{after}}&=${f3(fq2)}\quad\text{vs straight-line forecast } L-\eta\lVert\nabla L\rVert^2=${f3(pred)}\end{aligned}`);
+    const over = fq2 > f;
+    $("#dK").innerHTML = `<div class="kpi"><b>${f3(f - fq2)}</b><span>loss saved by one GD step</span></div><div class="kpi"><b>${f3(lr * gn * gn)}</b><span>the tangent plane promised</span></div><div class="kpi"><b class="${over ? "warn" : "good"}">${over ? "overshoot" : "downhill"}</b><span>${over ? "the step climbed: η too big here" : "the step went down"}</span></div>`;
+  }
+}
+function dTick(dt) {
+  if (D.playing) { D.acc += dt * 30; let n = Math.min(8, Math.floor(D.acc)); D.acc -= n; while (n-- > 0) D.runs.forEach(update); placeBalls(); stats(); if (D.follow) probeUpdate();
+    if (D.runs.every(o => !o.on || o.div || o.t > 4000)) { D.playing = false; $("#dPlay").textContent = "▶ play"; } }
+}
+function initDescent() {
+  dSt = makeStage("dStage", [8.6, 8.4, 11.2], [0, 0.5, 0]); dSt.tick = dTick; dSt.autoRotate = () => $("#dRot").checked;
+  buildSurface(); stats();
+  const ray = new T3.Raycaster(), mouse = new T3.Vector2(); let down = null;
+  dSt.renderer.domElement.addEventListener("pointerdown", e => down = [e.clientX, e.clientY]);
+  dSt.renderer.domElement.addEventListener("pointerup", e => {
+    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return; const r = dSt.renderer.domElement.getBoundingClientRect();
+    mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(mouse, dSt.camera);
+    const hit = ray.intersectObject(dSurfMesh)[0]; if (!hit) return; const w = unmap(hit.point.x, hit.point.z);
+    if (D.mode === "start") { D.start = w; newRuns(); stats(); } else { D.probe = w; D.follow = ""; $("#dFollow").value = ""; probeUpdate(); } });
+  $("#dSurf").onchange = e => { D.surf = e.target.value; D.start = null; D.probe = null; D.follow = "GD"; $("#dKapRow").style.display = D.surf === "valley" ? "" : "none"; buildSurface(); stats(); };
+  $("#dKap").oninput = e => { D.kap = +e.target.value; $("#dKapO").value = D.kap; buildSurface(); stats(); };
+  $("#dLr").oninput = e => { D.lrMul = Math.pow(10, +e.target.value); $("#dLrO").value = "×" + D.lrMul.toFixed(2); newRuns(); stats(); };
+  $("#dNoise").oninput = e => { D.noise = +e.target.value; $("#dNoiseO").value = D.noise.toFixed(2); };
+  $("#dPlay").onclick = () => { D.playing = !D.playing; $("#dPlay").textContent = D.playing ? "⏸ pause" : "▶ play"; };
+  $("#dStep").onclick = () => { D.runs.forEach(update); placeBalls(); stats(); probeUpdate(); };
+  $("#dReset").onclick = () => { newRuns(); stats(); };
+  $("#dModeProbe").onclick = () => { D.mode = "probe"; $("#dModeProbe").classList.add("on"); $("#dModeStart").classList.remove("on"); };
+  $("#dModeStart").onclick = () => { D.mode = "start"; $("#dModeStart").classList.add("on"); $("#dModeProbe").classList.remove("on"); };
+  $("#dFollow").onchange = e => { D.follow = e.target.value; probeUpdate(); };
+  ["#dCont", "#dFloor"].forEach(s => $(s).onchange = applyToggles);
+  $("#dKapO").value = 20; $("#dLrO").value = "×1.00"; $("#dNoiseO").value = "0.00";
+}
+
+// ============================================================================================== 2. REAL LANDSCAPE
+const LS = window.LANDSCAPE, Lv = { view: "path", t: 60, playing: false, acc: 0 };
+let lSt, lGroup, lBall, lPathLine;
+function lBuild() {
+  if (lGroup) lSt.scene.remove(lGroup); lGroup = new T3.Group(); lSt.scene.add(lGroup);
+  const P = LS.path, isPath = Lv.view === "path", A = isPath ? P.A : LS.random.R, B = isPath ? P.B : LS.random.R, Z = isPath ? P.Z : LS.random.Z;
+  const all = Z.flat(), lo = Math.log(Math.min(...all, ...(isPath ? P.loss : []))), hi = Math.log(Math.max(...all, ...(isPath ? P.loss : [])));
+  const hOfL = L => 0.02 + H3 * (Math.log(L) - lo) / (hi - lo);
+  const mx = a => -W3 + 2 * W3 * (a - A[0]) / (A[A.length - 1] - A[0]), mz = b => W3 - 2 * W3 * (b - B[0]) / (B[B.length - 1] - B[0]);
+  const n = A.length, m = B.length, geo = new T3.BufferGeometry(), pos = [], col = [], idx = [];
+  for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const h = hOfL(Z[j][i]); pos.push(mx(A[i]), h, mz(B[j])); col.push(...ramp((h - 0.02) / H3)); }
+  for (let j = 0; j < m - 1; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i, b = a + 1, c = a + n, d = c + 1; idx.push(a, c, b, b, c, d); }
+  geo.setAttribute("position", new T3.Float32BufferAttribute(pos, 3)); geo.setAttribute("color", new T3.Float32BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+  lGroup.add(new T3.Mesh(geo, new T3.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: T3.DoubleSide, transparent: true, opacity: 0.9 })));
+  lGroup.add(new T3.Mesh(geo, new T3.MeshBasicMaterial({ color: 0xffffff, wireframe: true, transparent: true, opacity: 0.07 })));
+  const lz = Z.map(r => r.map(Math.log)), onF = [], onS = [];
+  for (let k = 1; k < 12; k++) { const L = lo + (hi - lo) * k / 12, seg = contours(lz, A, B, L);
+    for (let q = 0; q < seg.length; q += 2) { onF.push(mx(seg[q]), -0.6, mz(seg[q + 1])); onS.push(mx(seg[q]), 0.02 + H3 * (L - lo) / (hi - lo) + 0.01, mz(seg[q + 1])); } }
+  lGroup.add(segObj(onF, COL.muted, 0.5), segObj(onS, 0xffffff, 0.25));
+  const g = new T3.GridHelper(2 * W3, 10, COL.grid, COL.grid); g.position.y = -0.61; lGroup.add(g);
+  const ax1 = label(isPath ? `PC 1 (${(100 * P.explained[0]).toFixed(1)}% of the movement)` : "random direction 1", "#7FA3C7", 20); ax1.position.set(0, -0.6, W3 + 0.6); lGroup.add(ax1);
+  const ax2 = label(isPath ? `PC 2 (${(100 * P.explained[1]).toFixed(1)}%)` : "random direction 2", "#7FA3C7", 20); ax2.position.set(W3 + 0.9, -0.6, 0); lGroup.add(ax2);
+  const ax3 = label("log loss", "#7FA3C7", 20); ax3.position.set(-W3 - 0.3, H3 + 0.25, -W3); lGroup.add(ax3);
+  lGroup.add(lineObj([[-W3 - 0.3, -0.6, -W3], [-W3 - 0.3, H3, -W3]], COL.muted, 0.7));
+  lBall = new T3.Mesh(new T3.SphereGeometry(0.14, 24, 16), new T3.MeshStandardMaterial({ color: COL.amber, emissive: COL.amber, emissiveIntensity: 0.7 })); lGroup.add(lBall);
+  if (isPath) {
+    const pts = P.x.map((x, k) => [mx(x), hOfL(P.loss[k]) + 0.05, mz(P.y[k])]);
+    Lv.pts = pts;
+    for (let k = 0; k < pts.length - 1; k++) { const c = new T3.Color().setRGB(...ramp(1 - k / (pts.length - 1))); lGroup.add(lineObj([pts[k], pts[k + 1]], c.getHex(), 1)); }
+    pts.forEach((p, k) => { if (k % 4) return; const s = new T3.Mesh(new T3.SphereGeometry(0.045, 10, 8), new T3.MeshBasicMaterial({ color: 0xffffff })); s.position.set(...p); lGroup.add(s); });
+    const s0 = label("start (random weights)", "#FFB238", 20, "#0B1E33cc"); s0.position.set(pts[0][0], pts[0][1] + 0.45, pts[0][2]); lGroup.add(s0);
+    const s1 = label("shipped model, step 1,500", "#6FE3B4", 20, "#0B1E33cc"); s1.position.set(pts[pts.length - 1][0], pts[pts.length - 1][1] + 0.55, pts[pts.length - 1][2]); lGroup.add(s1);
+  } else {
+    const c = Math.floor(n / 2), s1 = label("shipped model", "#6FE3B4", 20, "#0B1E33cc"); s1.position.set(mx(0), hOfL(Z[c][c]) + 0.6, mz(0)); lGroup.add(s1);
+    lBall.position.set(mx(0), hOfL(Z[c][c]) + 0.14, mz(0));
+  }
+  $("#lT").disabled = !isPath; $("#lPlay").disabled = !isPath;
+  lInfo();
+}
+function lInfo() {
+  const P = LS.path, k = Lv.t;
+  if (Lv.view === "path") {
+    lBall.position.set(Lv.pts[k][0], Lv.pts[k][1] + 0.1, Lv.pts[k][2]);
+    $("#lTO").value = P.steps[k];
+    $("#lText").innerHTML = `Pretraining was replayed exactly (it ends ${LS.replay_max_diff === 0 ? "bit for bit on" : "within " + LS.replay_max_diff.toExponential(1) + " of"} the shipped <code>base.npz</code>) and the weights saved every 25 steps. The surface is the loss on the flat sheet through the final weights that best fits those 61 snapshots (principal component analysis). The two directions capture <b>${(100 * (P.explained[0] + P.explained[1])).toFixed(1)}%</b> of how far the weights moved; the rest of the movement is off the sheet, which is why the path can float above or sink below it. Height is log loss on 16 held-out windows.`;
+    $("#lK").innerHTML = `<div class="kpi"><b>${P.steps[k]}</b><span>training step</span></div><div class="kpi"><b>${P.loss[k].toFixed(3)}</b><span>loss (nats/token)</span></div><div class="kpi"><b>${(100 * Math.sqrt(Math.max(0, 1 - P.off_plane[k] ** 2))).toFixed(0)}%</b><span>of this point's distance from the end lies in the sheet</span></div>`;
+    K($("#lEq"), String.raw`\begin{aligned}\theta(a,b)&=\theta_{\text{final}}+a\,\mathbf d_1+b\,\mathbf d_2\\ \mathbf d_1,\mathbf d_2&=\text{top-2 principal directions of }\{\theta_t-\theta_{\text{final}}\}_{t=0,25,\dots,1500}\end{aligned}`);
+  } else {
+    const Zr = LS.random.Z, c = Math.floor(Zr.length / 2);
+    $("#lText").innerHTML = `Two random directions through the shipped model, each rescaled row by row to the size of the weights it perturbs ("filter normalisation"), so ±1 means "change every weight row by about its own size". The model sits in a <b>wide, smooth bowl</b>: loss at the centre ${Zr[c][c].toFixed(3)}, at the corners ${Math.min(Zr[0][0], Zr[0][Zr.length - 1], Zr[Zr.length - 1][0], Zr[Zr.length - 1][Zr.length - 1]).toFixed(2)}–${Math.max(Zr[0][0], Zr[0][Zr.length - 1], Zr[Zr.length - 1][0], Zr[Zr.length - 1][Zr.length - 1]).toFixed(2)}. Li and colleagues found that flatter bowls like this tend to go with better generalisation, though sharpness depends on how you parameterise the network (see 🔭 page 8, the critics).`;
+    $("#lK").innerHTML = `<div class="kpi"><b>${Zr[c][c].toFixed(3)}</b><span>loss at the shipped model</span></div><div class="kpi"><b>${LS.random.R.length}×${LS.random.R.length}</b><span>grid of real losses</span></div>`;
+    K($("#lEq"), String.raw`\begin{aligned}\theta(a,b)&=\theta^{\star}+a\,\mathbf r_1+b\,\mathbf r_2,\quad a,b\in[-1,1]\\ \mathbf r_{i}[\text{row}]&\leftarrow\mathbf r_{i}[\text{row}]\cdot\frac{\lVert\theta^{\star}[\text{row}]\rVert}{\lVert\mathbf r_{i}[\text{row}]\rVert}\end{aligned}`);
+  }
+}
+function initLandscape() {
+  lSt = makeStage("lStage", [10.5, 8.6, 11.5], [0, 0.6, 0]); lSt.autoRotate = () => $("#lRot").checked;
+  lSt.tick = dt => { if (Lv.playing) { Lv.acc += dt * 12; while (Lv.acc >= 1) { Lv.acc--; Lv.t++; if (Lv.t >= 60) { Lv.t = 60; Lv.playing = false; $("#lPlay").textContent = "▶ replay training"; } } $("#lT").value = Lv.t; lInfo(); } };
+  lBuild();
+  $("#lT").oninput = e => { Lv.t = +e.target.value; lInfo(); };
+  $("#lPlay").onclick = () => { if (!Lv.playing && Lv.t >= 60) Lv.t = 0; Lv.playing = !Lv.playing; $("#lPlay").textContent = Lv.playing ? "⏸ pause" : "▶ replay training"; };
+  $("#lPath").onclick = () => { Lv.view = "path"; $("#lPath").classList.add("on"); $("#lRand").classList.remove("on"); lBuild(); };
+  $("#lRand").onclick = () => { Lv.view = "random"; $("#lRand").classList.add("on"); $("#lPath").classList.remove("on"); Lv.playing = false; lBuild(); };
+}
+
+// ============================================================================================== 3. EMBEDDING CLOUD
+const KINDS = { name: ["names and places", COL.cyan], weather: ["weather words", COL.amber], season: ["seasons", COL.coral], number: ["numbers", COL.mint], punct: ["punctuation", COL.violet], other: ["everything else", 0x5a7590] };
+function initCloud() {
+  const st = makeStage("cStage", [0, 1.5, 7.2]); st.autoRotate = () => true; const C = LS.cloud, R = 2.6, grp = new T3.Group(); st.scene.add(grp);
+  const geo = new T3.SphereGeometry(0.045, 12, 8), meshes = {}, labels = {};
+  for (const k in KINDS) {
+    const pts = C.points.filter(p => p[4] === k); if (!pts.length) continue;
+    const mesh = new T3.InstancedMesh(geo, new T3.MeshStandardMaterial({ color: KINDS[k][1], emissive: KINDS[k][1], emissiveIntensity: 0.35 }), pts.length), M = new T3.Matrix4();
+    pts.forEach((p, i) => { M.makeTranslation(p[0] * R, p[1] * R, p[2] * R); mesh.setMatrixAt(i, M); }); mesh.userData.pts = pts; grp.add(mesh); meshes[k] = mesh;
+    labels[k] = new T3.Group(); grp.add(labels[k]);
+    if (k !== "other" && k !== "punct") pts.forEach(p => { const s = label(p[3].trim(), hex(KINDS[k][1]), 18); s.scale.multiplyScalar(0.55); s.position.set(p[0] * R, p[1] * R + 0.1, p[2] * R); labels[k].add(s); });
+  }
+  const ax = [[R * 1.15, 0, 0], [0, R * 1.15, 0], [0, 0, R * 1.15]];
+  ax.forEach((a, i) => { grp.add(lineObj([[0, 0, 0], a], COL.muted, 0.5)); const s = label(`PC ${i + 1} (${(100 * C.var[i]).toFixed(1)}%)`, "#7FA3C7", 18, null, 0.5); s.position.set(...a.map(v => v * 1.08)); grp.add(s); });
+  $("#cLeg").innerHTML = Object.entries(KINDS).filter(([k]) => meshes[k]).map(([k, [n, c]]) => `<label><input type="checkbox" data-k="${k}" checked><span class="sw" style="background:${hex(c)}"></span>${n} (${meshes[k].count})</label>`).join("");
+  document.querySelectorAll("#cLeg input").forEach(c => c.onchange = () => { meshes[c.dataset.k].visible = labels[c.dataset.k].visible = c.checked; });
+  const tot = C.var.reduce((a, b) => a + b, 0);
+  $("#cText").innerHTML = `Every dot is one of the ${C.points.length} tokens the corpus uses, placed by its 64-number embedding from the trained model. Sixty-four dimensions do not fit on a screen, so the picture shows the three directions along which the embeddings vary most (principal component analysis). They keep only <b>${(100 * tot).toFixed(1)}%</b> of the variation; the other 61 directions are hidden, so tokens that look close here may be far apart in the full space. Even so, city names, weather words and numbers each gather in their own region, learned only from which tokens appear near which.`;
+  K($("#cEq"), String.raw`\begin{aligned}E_{\text{used}}-\bar E&= U\Sigma V^{\top}\\ \text{point}_i&= (E_i-\bar E)\,[\mathbf v_1\ \mathbf v_2\ \mathbf v_3]\\ \text{kept}&= \frac{\sigma_1^2+\sigma_2^2+\sigma_3^2}{\sum_k\sigma_k^2}\end{aligned}`);
+  const ray = new T3.Raycaster(), mouse = new T3.Vector2(), tip = $("#cTip");
+  st.renderer.domElement.addEventListener("pointermove", e => { const r = st.renderer.domElement.getBoundingClientRect();
+    mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(mouse, st.camera);
+    const hit = ray.intersectObjects(Object.values(meshes).filter(m => m.visible))[0];
+    if (hit) { const p = hit.object.userData.pts[hit.instanceId]; tip.style.display = "block"; tip.textContent = JSON.stringify(p[3]) + " · " + KINDS[p[4]][0]; tip.style.left = (e.clientX - r.left + 12) + "px"; tip.style.top = (e.clientY - r.top - 10) + "px"; } else tip.style.display = "none"; });
+}
+
+// ============================================================================================== 4. LAYERNORM SPHERE
+function initSphere() {
+  const st = makeStage("sStage", [6.4, 4.6, 7.6], [0, 0.2, 0]); st.autoRotate = () => false; const sc = st.scene, R3 = Math.sqrt(3);
+  let seed = 3; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, gs = () => Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd());
+  const X = [...Array(70)].map(() => [1.2 + 0.9 * gs(), 0.4 + 0.9 * gs(), -0.6 + 0.9 * gs()]);
+  const axes = [[3, 0, 0], [0, 3, 0], [0, 0, 3]]; axes.forEach((a, i) => { sc.add(lineObj([[0, 0, 0], a], COL.muted, 0.5)); const s = label(["x₁", "x₂", "x₃"][i], "#7FA3C7", 22, null, 0.6); s.position.set(...a.map(v => v * 1.07)); sc.add(s); });
+  const n = new T3.Vector3(1, 1, 1).normalize();
+  sc.add(new T3.ArrowHelper(n, new T3.Vector3(0, 0, 0), 2.6, COL.ink, 0.2, 0.1)); const nl = label("(1, 1, 1)", "#DCE9F5", 20, null, 0.6); nl.position.copy(n.clone().multiplyScalar(2.85)); sc.add(nl);
+  const disc = new T3.Mesh(new T3.CircleGeometry(3, 64), new T3.MeshBasicMaterial({ color: COL.cyan, transparent: true, opacity: 0.12, side: T3.DoubleSide, depthWrite: false }));
+  disc.lookAt(n); sc.add(disc);
+  const sph = new T3.Mesh(new T3.SphereGeometry(R3, 48, 32), new T3.MeshStandardMaterial({ color: COL.amber, transparent: true, opacity: 0.08, depthWrite: false })); sc.add(sph);
+  const e1 = new T3.Vector3(1, -1, 0).normalize(), e2 = new T3.Vector3().crossVectors(n, e1).normalize();
+  const ring = [...Array(129)].map((_, k) => { const t = 2 * Math.PI * k / 128; return e1.clone().multiplyScalar(R3 * Math.cos(t)).add(e2.clone().multiplyScalar(R3 * Math.sin(t))).toArray(); });
+  const ringL = lineObj(ring, COL.amber, 1); sc.add(ringL);
+  const ell = lineObj(ring, COL.mint, 1); sc.add(ell);
+  const geo = new T3.SphereGeometry(0.055, 12, 8), mesh = new T3.InstancedMesh(geo, new T3.MeshStandardMaterial({ color: COL.cyan, emissive: COL.cyan, emissiveIntensity: 0.4 }), X.length); sc.add(mesh);
+  const hi = new T3.Mesh(new T3.SphereGeometry(0.09, 16, 12), new T3.MeshBasicMaterial({ color: COL.coral })); sc.add(hi);
+  const M = new T3.Matrix4(); let playing = false;
+  const ln = (x, s, g) => { const mu = (x[0] + x[1] + x[2]) / 3, c = x.map(v => v - mu), sd = Math.sqrt((c[0] ** 2 + c[1] ** 2 + c[2] ** 2) / 3 + 1e-5), h = c.map(v => v / sd);
+    const a = Math.min(1, s), b = Math.min(1, Math.max(0, s - 1)), d = Math.max(0, s - 2);
+    let y = x.map((v, i) => v + (c[i] - v) * a); y = y.map((v, i) => v + (h[i] - c[i]) * b); y = y.map((v, i) => v + (h[i] * g[i] - h[i]) * d); return { y, mu, sd, h }; };
+  function draw() {
+    const s = +$("#sT").value, g = [+$("#sG1").value, +$("#sG2").value, 1];
+    $("#sTO").value = s < 1 ? "1 · centre" : s < 2 ? "2 · scale" : "3 · gain"; $("#sG1O").value = g[0].toFixed(2); $("#sG2O").value = g[1].toFixed(2);
+    X.forEach((x, i) => { const { y } = ln(x, s, g); M.makeTranslation(...y); mesh.setMatrixAt(i, M); }); mesh.instanceMatrix.needsUpdate = true;
+    const r = ln(X[0], s, g); hi.position.set(...r.y);
+    const d = Math.max(0, s - 2); ell.geometry.setFromPoints(ring.map(p => new T3.Vector3(...p.map((v, i) => v * (1 + (g[i] - 1) * d))))); ell.visible = s > 2; ringL.visible = s > 1.02;
+    disc.material.opacity = s > 0.2 ? 0.16 : 0.05;
+    const x = X[0], f = v => v.toFixed(2), nh = Math.hypot(...r.h);
+    K($("#sEq"), String.raw`\begin{aligned}\mathbf x&=(${x.map(f).join(",\\ ")}),\quad \mu=${f(r.mu)},\quad \sigma=${f(r.sd)}\\ \hat{\mathbf x}&=\tfrac{\mathbf x-\mu\mathbf 1}{\sigma}=(${r.h.map(f).join(",\\ ")}),\quad \textstyle\sum\hat x_i=${f(r.h[0] + r.h[1] + r.h[2])},\quad \lVert\hat{\mathbf x}\rVert=${nh.toFixed(4)}\approx\sqrt3=${R3.toFixed(4)}\end{aligned}`);
+  }
+  ["#sT", "#sG1", "#sG2"].forEach(s => $(s).oninput = draw);
+  $("#sPlay").onclick = () => { playing = true; $("#sT").value = 0; };
+  st.tick = dt => { if (playing) { const v = +$("#sT").value + dt * 0.6; $("#sT").value = Math.min(3, v); if (v >= 3) playing = false; draw(); } };
+  draw();
+}
+
+// ============================================================================================== 5. SOFTMAX SIMPLEX
+function initSimplex() {
+  const st = makeStage("xStage", [4.6, 3.9, 4.9], [0.75, 0.75, 0.75]); st.autoRotate = () => false; const sc = st.scene, S = 2.4;
+  const V = [[S, 0, 0], [0, S, 0], [0, 0, S]], names = ["sunny", "warm", "cold"], cols = ["#FFB238", "#FF6F61", "#5CC8FF"];
+  V.forEach((a, i) => { sc.add(lineObj([[0, 0, 0], a.map(v => v * 1.25)], COL.muted, 0.5)); const s = label(`p(${names[i]}) = 1`, cols[i], 20, "#0B1E33cc", 0.62); s.position.set(...a.map(v => v * 1.12)); sc.add(s); });
+  const tri = new T3.BufferGeometry().setFromPoints(V.map(v => new T3.Vector3(...v))); tri.computeVertexNormals();
+  sc.add(new T3.Mesh(tri, new T3.MeshBasicMaterial({ color: COL.cyan, transparent: true, opacity: 0.16, side: T3.DoubleSide, depthWrite: false })));
+  sc.add(new T3.LineLoop(new T3.BufferGeometry().setFromPoints(V.map(v => new T3.Vector3(...v))), new T3.LineBasicMaterial({ color: COL.cyan })));
+  const cen = new T3.Mesh(new T3.SphereGeometry(0.04, 12, 8), new T3.MeshBasicMaterial({ color: 0xffffff })); cen.position.set(S / 3, S / 3, S / 3); sc.add(cen);
+  const cl = label("uniform (T → ∞)", "#DCE9F5", 18, null, 0.6); cl.position.set(S / 3, S / 3 - 0.18, S / 3); sc.add(cl);
+  const curve = lineObj([[0, 0, 0], [0, 0, 0]], COL.amber, 1); sc.add(curve);
+  const dot = new T3.Mesh(new T3.SphereGeometry(0.08, 20, 14), new T3.MeshStandardMaterial({ color: COL.coral, emissive: COL.coral, emissiveIntensity: 0.6 })); sc.add(dot);
+  const sm = (z, T) => { const m = Math.max(...z), e = z.map(v => Math.exp((v - m) / T)), s = e.reduce((a, b) => a + b); return e.map(v => v / s); };
+  function draw() {
+    const z = [+$("#xZ1").value, +$("#xZ2").value, +$("#xZ3").value], T = Math.pow(10, +$("#xT").value);
+    ["#xZ1O", "#xZ2O", "#xZ3O"].forEach((s, i) => $(s).value = z[i].toFixed(2)); $("#xTO").value = T.toFixed(2);
+    const p = sm(z, T); dot.position.set(...p.map(v => v * S));
+    curve.geometry.setFromPoints([...Array(161)].map((_, k) => new T3.Vector3(...sm(z, Math.pow(10, -2 + 4 * k / 160)).map(v => v * S))));
+    const H = -p.reduce((a, v) => a + (v > 0 ? v * Math.log2(v) : 0), 0);
+    $("#xK").innerHTML = p.map((v, i) => `<div class="kpi"><b style="color:${cols[i]}">${v.toFixed(3)}</b><span>p(${names[i]})</span></div>`).join("") + `<div class="kpi"><b>${H.toFixed(3)}</b><span>entropy (bits)</span></div><div class="kpi"><b>${Math.pow(2, H).toFixed(2)}</b><span>effective choices</span></div>`;
+    K($("#xEq"), String.raw`\begin{aligned}\mathbf p&=\operatorname{softmax}(\mathbf z/T)=\frac{(e^{${z[0].toFixed(2)}/T},\,e^{${z[1].toFixed(2)}/T},\,e^{${z[2].toFixed(2)}/T})}{\sum_j e^{z_j/T}}\\ &=(${p.map(v => v.toFixed(3)).join(",\\ ")}),\quad p_1+p_2+p_3=1\end{aligned}`);
+  }
+  ["#xZ1", "#xZ2", "#xZ3", "#xT"].forEach(s => $(s).oninput = draw); draw();
+}
+
+// ============================================================================================== tabs + loop
+const INIT = { descent: initDescent, landscape: initLandscape, cloud: initCloud, sphere: initSphere, simplex: initSimplex }, done = {};
+const SID = { descent: "dStage", landscape: "lStage", cloud: "cStage", sphere: "sStage", simplex: "xStage" };
+let active = null;
+function show(t) {
+  if (!INIT[t]) t = "descent"; active = t;
+  document.querySelectorAll(".lab").forEach(s => s.classList.toggle("on", s.id === t));
+  document.querySelectorAll(".tabs a").forEach(a => a.classList.toggle("on", a.dataset.t === t));
+  if (!done[t]) { INIT[t](); done[t] = true; }
+  stages[SID[t]].resize();
+}
+window.addEventListener("hashchange", () => show(location.hash.slice(1)));
+window.addEventListener("resize", () => active && stages[SID[active]].resize());
+show(location.hash.slice(1) || "descent");
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  const st = active && stages[SID[active]];
+  if (st) { if (st.tick) st.tick(dt); st.controls.autoRotate = st.autoRotate(); st.controls.autoRotateSpeed = 0.8; st.controls.update(); st.renderer.render(st.scene, st.camera); }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+window.__3d = { D, Lv, show, stages, placeBalls, newRuns,
+  stepDescent(n) { for (let i = 0; i < n; i++) D.runs.forEach(update); placeBalls(); stats(); probeUpdate(); },
+  setLandscapeStep(t) { Lv.t = t; $("#lT").value = t; lInfo(); },
+  orbit(id, deg) { const st = stages[id], c = st.camera, t = st.controls.target, v = c.position.clone().sub(t); v.applyAxisAngle(new T3.Vector3(0, 1, 0), deg * Math.PI / 180); c.position.copy(t.clone().add(v)); st.controls.update(); st.renderer.render(st.scene, st.camera); } };
+</script></body></html>
