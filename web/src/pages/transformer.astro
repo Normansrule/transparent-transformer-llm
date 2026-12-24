@@ -1,0 +1,122 @@
+---
+// Track D, stage 4: the transformer as a whole. Where the 153,344 numbers live (counted from the real weights and
+// from the formula, which also gives GPT-2 small's 124,439,808), one token followed through every step of both
+// blocks (tb.js TB.forward with attention captured), and the blocks restacked: none, one, swapped, repeated.
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Sym from "../components/Sym.astro";
+import Quiz from "../components/Quiz.astro";
+import { pyMethod, model } from "../lib/data.js";
+
+const M = model(), E = M.Engine, TB = M.TB, c = E.config, d = c.d_model, L = c.n_layers, V = c.vocab_size, C = c.context_length, F = c.d_ff;
+const Q = "What is the weather in Los Angeles?", ids = E.encode(E.formatPrompt(Q)), T = ids.length;
+const w = E.weights("aligned"), size = (re: RegExp) => Object.keys(w).filter(k => re.test(k)).reduce((s, k) => s + w[k].length, 0);
+const total = size(/./);
+const parts = [
+  { k: "token table", n: size(/^embed\.tok$/), note: `${V} × ${d}, used twice: in and out` },
+  { k: "position table", n: size(/^embed\.pos$/), note: `${C} × ${d}` },
+  ...Array.from({ length: L }, (_, l) => [
+    { k: `block ${l} attention`, n: size(new RegExp(`^block${l}\\.attn\\.`)), note: `query, key, value ${d} → ${3 * d}; output ${d} → ${d}` },
+    { k: `block ${l} MLP`, n: size(new RegExp(`^block${l}\\.mlp\\.`)), note: `${d} → ${F} → ${d}` },
+    { k: `block ${l} norms`, n: size(new RegExp(`^block${l}\\.ln`)), note: `2 × (scale + shift)` },
+  ]).flat(),
+  { k: "final norm", n: size(/^ln_f\./), note: "scale + shift" },
+];
+const count = (V: number, C: number, d: number, L: number) => V * d + C * d + L * (12 * d * d + 13 * d) + 2 * d;
+if (count(V, C, d, L) !== total || parts.reduce((s, p) => s + p.n, 0) !== total) throw new Error("parameter count does not add up");
+const gpt2 = count(50257, 1024, 768, 12);                              // GPT-2 small: 124,439,808 (Radford et al. 2019)
+if (gpt2 !== 124439808) throw new Error("GPT-2 small count");
+const perBlock = 12 * d * d + 13 * d, emb = V * d + C * d;
+const n = (v: number) => v.toLocaleString("en"), pct = (p: number) => (p * 100).toFixed(1) + "%";
+// the blocks restacked; the answers are recomputed in the browser by the same function
+const STACKS: [string, number[]][] = [["as trained", [0, 1]], ["no blocks", []], ["block 0 only", [0]], ["block 1 only", [1]], ["swapped", [1, 0]], ["block 1 twice", [0, 1, 1]], ["each block twice", [0, 0, 1, 1]]];
+const runs = STACKS.map(([name, b]) => ({ name, b, ...TB.greedy(Q, { blocks: b }) }));
+const R = Object.fromEntries(runs.map(r => [r.name, r]));
+if (R["as trained"].text !== E.textOf(E.generate("aligned", ids, { temperature: 0 }))) throw new Error("TB.greedy disagrees with engine.js");
+const tok = (s: string) => s.replace(/^ /, "␣");
+const code = ["# class Block (transparent_transformer/transformer.py)", pyMethod("transparent_transformer/transformer.py", "Block", "forward"), "", "",
+  "# class GPT", pyMethod("transparent_transformer/transformer.py", "GPT", "forward")].join("\n");
+const quiz = [
+  { q: `This model has ${n(total)} numbers. Where is the biggest single share?`, options: [`The token table: ${n(V * d)}, ${pct(V * d / total)}`, "The attention layers", "The MLPs together with the norms", "The position table"], answer: 0,
+    why: `With only ${L} blocks of width ${d}, the ${V}-row token table is a third of the model. In GPT-2 small (${n(gpt2)}) the same formula puts most numbers in the 12 blocks.` },
+  { q: "What does one block do to a token's vector?", options: ["Adds what attention found in earlier tokens, then adds what the MLP makes of it", "Replaces it with a new vector", "Looks at the tokens that come after it", "Turns it into probabilities"], answer: 0,
+    why: "x + Attn(LN(x)), then + MLP(LN(·)). Attention is the only step where positions talk; the MLP works on each position alone." },
+  { q: `Run the blocks in the other order (1 then 0). What happens?`, options: [`The answer falls apart: "${R["swapped"].text.slice(0, 40)}…"`, "Nothing: blocks are interchangeable", "The model refuses", "It answers faster"], answer: 0,
+    why: "Each block learned to read what the blocks before it wrote. Block 1 has never seen a stream that block 0 had not touched." },
+  { q: `The parameter formula is V·d + C·d + L(12d² + 13d) + 2d. Put in GPT-2 small's numbers (V = 50,257, C = 1,024, d = 768, L = 12).`, options: [n(gpt2), "117,000,000", "1,500,000,000", n(gpt2 - 50257 * 768)], answer: 0,
+    why: `The same recipe, scaled up. GPT-2 small's published count is ${n(gpt2)}; the paper rounded it to 117 million.` },
+];
+---
+<Textbook id="transformer" hl="The transformer:" rest="the whole machine, two blocks deep" description="Track D, stage 4: the lesson model end to end: where its 153,344 numbers live, one token followed through both blocks, and the blocks restacked in your browser." minutes={12} needs="stage 3 (embedding)" syms={["T", "d", "L", "vocab", "ctx", "W_E", "W_P", "x", "z", "theta"]} scripts={["js/play.js", "js/d-transformer.js"]}>
+  <TbAngle k="intuition">
+    <p>A <strong class="hl">transformer</strong> is a short recipe repeated. Each token becomes a vector of {d} numbers (stage 3). Then a <strong class="hl">block</strong> runs twice, each time with its own weights: <em>attention</em> lets every token read from the tokens before it, and an <em>MLP</em> (multi-layer perceptron) works on each token alone. Each adds its result to the vector instead of replacing it. At the end, a last layer norm and the token table turn the final vector into a score for each of the {V} possible next tokens.</p>
+    <p>That is all of it: {n(total)} numbers, {pct(emb / total)} of them in the two tables at the start, {pct(L * perBlock / total)} in the {L} blocks. The question <q>{Q}</q> is {T} tokens with the chat markers, and the model answers <q>{R["as trained"].text}</q></p>
+    <p>The blocks are not interchangeable. With no blocks at all, the model can only say <code>{R["no blocks"].first[0].piece}</code> again and again. Swap their order and it writes <q>{R["swapped"].text}</q> But run block 1 a second time and the answer survives, with its first word rising from {pct(R["as trained"].first[0].p)} to {pct(R["block 1 twice"].first[0].p)}.</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <p>Every step of the model, top to bottom, with how many numbers it has. Pick a token to follow: the bars show how much each step adds to that token's vector, and the attention rows show which earlier token it read most (averaged over the {c.n_heads} heads). Play the pass to watch the token's {c.d_model} numbers change, step by step: each row of cells is the vector after one step, pink for positive and blue for negative.</p>
+    <div class="explorer">
+      <div class="follow" id="toks" role="group" aria-label="Which token to follow"></div>
+      <div class="row-btns"><button type="button" class="btn primary press" id="flow-play">Play the pass</button></div>
+      <canvas id="flow" width="720" height="200" role="img" aria-labelledby="flow-cap"></canvas>
+      <p class="status" id="flow-cap" aria-live="polite"></p>
+      <ol class="stack" id="stack"></ol>
+      <p class="status" id="stack-cap"></p>
+      <h3 class="pic-h">Where the {n(total)} numbers are</h3>
+      <div class="bars" id="budget"></div>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>With token ids <Eq inline t="t_1 \dots t_T" /> and <Sym k="L" /> blocks:</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`x^{(0)}_i = W_E[t_i] + W_P[i]`} label="the stream at position i starts as the token's row plus the position's row" /><p>The start of the stream: a row of each table (stage 3).</p></li>
+      <li><Eq t={String.raw`\begin{aligned} h &= x^{(\ell)} + \mathrm{Attn}\big(\mathrm{LN}_1(x^{(\ell)})\big) \\ x^{(\ell+1)} &= h + \mathrm{MLP}\big(\mathrm{LN}_2(h)\big) \end{aligned}`} label="one block: h is x plus attention of the normed x; the next x is h plus the MLP of the normed h" /><p>One block. Attention (stages 5 and 6) is the only place where positions mix; the MLP (stage 7) works per position; the norms and the plus signs are stage 8.</p></li>
+      <li><Eq t={String.raw`\begin{aligned} z_i &= \mathrm{LN}_f\big(x^{(L)}_i\big)\, W_E^{\top} \\ p_i &= \mathrm{softmax}(z_i) \end{aligned}`} label="the scores at position i are the final norm of the last stream times the token table transposed; p is their softmax" /><p>The end: the same token table, read backwards (weight tying), scores every token as the next one.</p></li>
+      <li><Eq t={String.raw`\begin{aligned} \lvert\theta\rvert = {} & \lvert\mathcal{V}\rvert d + C d \\ & + L\,(12 d^2 + 13 d) + 2d \end{aligned}`} label="the number of parameters is vocabulary times d, plus context times d, plus L times 12 d squared plus 13 d, plus 2 d" /><p>Per block: <Eq inline t="3d^2 + 3d" /> for query, key and value, <Eq inline t="d^2 + d" /> for attention's output, <Eq inline t="8d^2 + 5d" /> for the MLP (<Eq inline t={String.raw`d_{\text{ff}} = 4d`} />) and <Eq inline t="4d" /> for two norms.</p></li>
+    </ol>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>Count the model with the formula, <Eq inline t={`d = ${d}`} />, <Eq inline t={`L = ${L}`} />, <Eq inline t={`\\lvert\\mathcal{V}\\rvert = ${V}`} />, <Eq inline t={`C = ${C}`} />:</p>
+    <ol class="walk">
+      <li><b>Tables.</b> <Eq t={String.raw`\begin{aligned} & ${V} \times ${d} + ${C} \times ${d} \\ & = ${n(V * d)} + ${n(C * d)} = ${n(emb)} \end{aligned}`.replace(/,/g, "{,}")} label={`tables: ${n(emb)}`} /></li>
+      <li><b>One block.</b> <Eq t={String.raw`\begin{aligned} & 12 \times ${d}^2 + 13 \times ${d} \\ & = ${n(12 * d * d)} + ${n(13 * d)} = ${n(perBlock)} \end{aligned}`.replace(/,/g, "{,}")} label={`one block: ${n(perBlock)}`} />and there are {L}: {n(L * perBlock)}.</li>
+      <li><b>Final norm.</b> <Eq inline t={String.raw`2 \times ${d} = ${2 * d}`} /></li>
+      <li><b>Total.</b> <Eq t={String.raw`${n(emb)} + ${n(L * perBlock)} + ${2 * d} = ${n(total)}`.replace(/,/g, "{,}")} label={`total: ${n(total)}`} /></li>
+      <li><b>Scale it up.</b> GPT-2 small has <Eq inline t="d = 768" />, <Eq inline t="L = 12" />, <Eq inline t={String.raw`\lvert\mathcal{V}\rvert = 50{,}257`} />, <Eq inline t={String.raw`C = 1{,}024`} />:
+        <Eq t={String.raw`\begin{aligned} & 50{,}257 \times 768 + 1{,}024 \times 768 \\ & + 12\,(12 \times 768^2 + 13 \times 768) + 2 \times 768 \\ & = ` + n(gpt2).replace(/,/g, "{,}") + String.raw` \end{aligned}`} label={`GPT-2 small: ${n(gpt2)} parameters`} />its published count.</li>
+    </ol>
+    <p class="ok-line" id="hand-ok"></p>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>From <code>transparent_transformer/transformer.py</code>. The whole model is these two methods and the parts they call; the browser runs the same steps in <code>docs/engine.js</code>.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Restack the model. Add blocks in any order, even the same one twice, and ask a question. Each answer is computed here, one token at a time, with only the blocks you chose.</p>
+    <div class="try">
+      <div class="row-btns" role="group" aria-label="Presets">{runs.map((r, i) => <button type="button" class="btn press" data-preset={JSON.stringify(r.b)} aria-pressed={i === 0 ? "true" : "false"}>{r.name}</button>)}</div>
+      <div class="row-btns"><button type="button" class="btn press" data-add="0">+ block 0</button><button type="button" class="btn press" data-add="1">+ block 1</button><button type="button" class="btn press" id="pop">Remove the last</button></div>
+      <p class="chips-line">Stack: <span id="mine" class="pieces"></span></p>
+      <form class="own" id="ask" autocomplete="off"><label for="ask-in" class="sr-only">Your question</label><input id="ask-in" value={Q} maxlength="80" spellcheck="false"><button type="submit">Ask</button></form>
+      <p class="answer" id="said" aria-live="polite"></p>
+      <p class="status" id="said-cap"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="transformer" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Vaswani, A. et al. (2017). <cite>Attention Is All You Need</cite>. NeurIPS. <a href="https://arxiv.org/abs/1706.03762">arXiv:1706.03762</a></li>
+    <li>Radford, A. et al. (2019). <cite>Language Models are Unsupervised Multitask Learners</cite> (GPT-2). OpenAI. Layer norm moved to the input of each sub-block.</li>
+    <li>Press, O. and Wolf, L. (2017). <cite>Using the Output Embedding to Improve Language Models</cite>. EACL. Weight tying.</li>
+    <li>Elhage, N. et al. (2021). <cite>A Mathematical Framework for Transformer Circuits</cite>. <a href="https://transformer-circuits.pub/2021/framework/index.html">transformer-circuits.pub</a></li>
+  </ol>
+</Textbook>

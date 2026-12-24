@@ -29,7 +29,7 @@ table.opt{border-collapse:collapse;width:100%;font-size:13.5px}table.opt td{padd
 .legend label{display:inline-flex;align-items:center;gap:4px;margin-right:10px;font-size:13px}
 </style></head><body><div class="wrap">
 <h1>🧊 3D lab: gradient descent you can walk around</h1>
-<p class="sub">Drag to orbit, scroll to zoom, right-drag to pan. Everything is computed live from the same equations as the <a href="math.html#descent">2D optimizer race</a> and the <a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/math/02-gradient-descent.md">math chapter</a>; the real landscape is measured from this repository's own model. <a href="app.html">studio</a> · <a href="angles.html#descent">🔭 many angles</a> · <a href="math.html">📐 math lab</a> · <a href="train.html">🏋️ train your own</a> · <a href="index.html">classroom</a></p>
+<p class="sub">Drag to orbit, scroll to zoom, right-drag to pan. Everything is computed live from the same equations as the <a href="math.html#descent">2D optimizer race</a> and the <a href="https://github.com/YOUR_GITHUB_USERNAME/transparent-transformer-llm/blob/main/math/02-gradient-descent.md">math chapter</a>; the real landscape is measured from this repository's own model. <a href="app.html">studio</a> · <a href="angles.html#descent">🔭 many angles</a> · <a href="math.html">📐 math lab</a> · <a href="train.html">🏋️ train your own</a> · <a href="index.html">classroom</a></p>
 <div class="tabs"><a href="#descent" data-t="descent">⛰️ 1 · Gradient descent in 3D</a><a href="#landscape" data-t="landscape">🧭 2 · The real loss landscape</a><a href="#cloud" data-t="cloud">☁️ 3 · Embedding space</a><a href="#sphere" data-t="sphere">🔵 4 · LayerNorm's sphere</a><a href="#simplex" data-t="simplex">🔺 5 · Softmax's triangle</a></div>
 
 <!-- ============================================================== 1 -->
@@ -64,7 +64,7 @@ table.opt{border-collapse:collapse;width:100%;font-size:13.5px}table.opt td{padd
  <p class="note" id="lText"></p>
  <div class="kpis" id="lK"></div>
  <div class="eq" id="lEq"></div>
- <p class="note">🖨️ <b>Print it.</b> The same surface is a closed, 3D-printable solid, <a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/assets/3d/loss_landscape.stl" target="_blank" rel="noopener">assets/3d/loss_landscape.stl</a> (100 × 100 mm). GitHub shows it in a rotatable 3D viewer. Method: Li et al. (2018), <a href="https://arxiv.org/abs/1712.09913" target="_blank" rel="noopener"><i>Visualizing the Loss Landscape of Neural Nets</i></a>; made by <code>tools/make_landscape.py</code>.</p>
+ <p class="note">🖨️ <b>Print it.</b> The same surface is a closed, 3D-printable solid, <a href="https://github.com/YOUR_GITHUB_USERNAME/transparent-transformer-llm/blob/main/assets/3d/loss_landscape.stl" target="_blank" rel="noopener">assets/3d/loss_landscape.stl</a> (100 × 100 mm). GitHub shows it in a rotatable 3D viewer. Method: Li et al. (2018), <a href="https://arxiv.org/abs/1712.09913" target="_blank" rel="noopener"><i>Visualizing the Loss Landscape of Neural Nets</i></a>; made by <code>tools/make_landscape.py</code>.</p>
 </div></div></section>
 
 <!-- ============================================================== 3 -->
@@ -75,7 +75,7 @@ table.opt{border-collapse:collapse;width:100%;font-size:13.5px}table.opt td{padd
  <h2>Where the 400 tokens live</h2>
  <p class="note" id="cText"></p>
  <div class="eq" id="cEq"></div>
- <p class="note">Read more: <a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/angles/02-embeddings.md">🔭 embeddings from many angles</a>, including why "hot" and "cold" are neighbours.</p>
+ <p class="note">Read more: <a href="https://github.com/YOUR_GITHUB_USERNAME/transparent-transformer-llm/blob/main/angles/02-embeddings.md">🔭 embeddings from many angles</a>, including why "hot" and "cold" are neighbours.</p>
 </div></div></section>
 
 <!-- ============================================================== 4 -->
@@ -89,7 +89,7 @@ table.opt{border-collapse:collapse;width:100%;font-size:13.5px}table.opt td{padd
  <h2>LayerNorm puts every vector on a sphere</h2>
  <p class="note">Shown in 3 dimensions instead of 64, so you can see it exactly. <b>Step 1</b> subtracts each vector's mean: every point drops onto the <b style="color:var(--cyan)">plane x + y + z = 0</b>, perpendicular to (1, 1, 1). <b>Step 2</b> divides by the standard deviation: every point lands on the <b style="color:var(--amber)">circle of radius √3</b> where that plane cuts the sphere. <b>Step 3</b> multiplies by the learned gains, stretching the circle into an ellipse. In the real model the same happens in 64 dimensions, with radius √64 = 8 (measured: 7.9986).</p>
  <div class="eq" id="sEq"></div>
- <p class="note"><a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/angles/07-residual-stream.md">🔭 the residual stream from many angles</a> · <a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/math/04-backprop-through-the-transformer.md">📐 §4.5 LayerNorm, derived</a></p>
+ <p class="note"><a href="https://github.com/YOUR_GITHUB_USERNAME/transparent-transformer-llm/blob/main/angles/07-residual-stream.md">🔭 the residual stream from many angles</a> · <a href="https://github.com/YOUR_GITHUB_USERNAME/transparent-transformer-llm/blob/main/math/04-backprop-through-the-transformer.md">📐 §4.5 LayerNorm, derived</a></p>
 </div></div></section>
 
 <!-- ============================================================== 5 -->
@@ -104,7 +104,7 @@ table.opt{border-collapse:collapse;width:100%;font-size:13.5px}table.opt td{padd
  <p class="note">Three probabilities that add up to 1 are a point on the <b>triangle</b> with corners (1,0,0), (0,1,0), (0,0,1), the probability simplex. Each corner is "certain of one token"; the centre is "no idea". Softmax maps any three scores to a point on it. The <b style="color:var(--amber)">amber curve</b> is every temperature at once: T → 0 runs to the corner of the top score (greedy decoding), T → ∞ runs to the centre (uniform). Adding the same number to all three scores does not move the point at all.</p>
  <div class="kpis" id="xK"></div>
  <div class="eq" id="xEq"></div>
- <p class="note"><a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/angles/04-softmax-and-temperature.md">🔭 softmax from many angles</a> (it is also the Boltzmann distribution of physics).</p>
+ <p class="note"><a href="https://github.com/YOUR_GITHUB_USERNAME/transparent-transformer-llm/blob/main/angles/04-softmax-and-temperature.md">🔭 softmax from many angles</a> (it is also the Boltzmann distribution of physics).</p>
 </div></div></section>
 </div>
 <script src="vendor/katex/katex.min.js"></script>

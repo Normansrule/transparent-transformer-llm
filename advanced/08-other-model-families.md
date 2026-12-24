@@ -180,7 +180,7 @@ Not every language model writes left to right, one token at a time. A short fiel
 | **mixture of experts** ([advanced 6](06-mixture-of-experts.md)) | a transformer whose MLPs are split into experts | more parameters for the same work per token |
 | **diffusion language models** | write a rough draft of all tokens at once, then refine it in a few rounds | fast writing; still young |
 
-More on these: [beyond the transformer](../understand/7-beyond-the-transformer.md), and the [Beyond page](https://Normansrule.github.io/transparent-transformer-llm/beyond.html).
+More on these: [beyond the transformer](../understand/7-beyond-the-transformer.md), and the [Beyond page](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/beyond.html).
 
 ## What this test does not show
 
@@ -188,7 +188,7 @@ More on these: [beyond the transformer](../understand/7-beyond-the-transformer.m
 - **Speed on real hardware.** Our times are NumPy on one CPU (central processing unit) core. Real speed depends on graphics-card kernels written for each family.
 - **Mamba itself.** Real Mamba adds a short convolution, a wider state per channel, and a careful parallel scan. Ours keeps only the core idea: an input-dependent gate on a linear state.
 
-The [advanced lab](https://Normansrule.github.io/transparent-transformer-llm/advanced.html#families) shows all of this with charts, and a slider for the memory each model needs as the text grows.
+The [advanced lab](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/advanced.html#families) shows all of this with charts, and a slider for the memory each model needs as the text grows.
 
 ## Run it
 

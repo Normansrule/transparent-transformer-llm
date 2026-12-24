@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Living Textbook · Concept C</title>
+<meta name="description" content="Concept C for Transparent Transformer: a calm textbook lesson on attention, taught five ways with the real model's numbers.">
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="concepts.css">
+<link rel="stylesheet" href="riso.css">
+<link rel="stylesheet" href="textbook.css">
+<script>try { const t = localStorage.getItem("tt-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body>
+<a class="skip" href="#lesson">Skip to the lesson</a>
+<header class="bar">
+  <a class="mark" href="index.html" aria-label="Transparent Transformer concepts">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 11h12M16 11v11" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+    <span>Transparent Transformer</span>
+  </a>
+  <nav aria-label="Concepts"><a href="../learn/index.html">Course map</a><a href="assembly.html">A · Assembly line</a><a href="glass.html">B · Glass</a><a href="textbook.html" aria-current="page">C · Textbook</a><a href="steps.html">Every step</a><a href="scale.html">Scale</a><a href="workshop.html">Workshop</a><a href="species.html">Field guide</a></nav>
+  <button class="theme press" id="theme" type="button" aria-label="Switch to dark mode">
+    <svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+    <svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+  </button>
+</header>
+
+<div class="page">
+  <aside class="map" aria-label="Course map">
+    <h2>Five tracks</h2>
+    <ol class="tracks">
+      <li style="--tc: #ffd23f"><span class="tl">A</span><span>Foundations</span><span class="n">6</span></li>
+      <li style="--tc: #47e6a8"><span class="tl">B</span><span>Classic ML</span><span class="n">8</span></li>
+      <li style="--tc: #4fd8ff"><span class="tl">C</span><span>Neural networks</span><span class="n">7</span></li>
+      <li class="here" style="--tc: #ff7a6b"><span class="tl">D</span><span>The LLM pipeline</span><span class="n">13</span></li>
+      <li style="--tc: #bba2ff"><span class="tl">E</span><span>Beyond</span><span class="n">6</span></li>
+    </ol>
+    <h2>Track D · The LLM pipeline</h2>
+    <ol>
+      <li class="done"><a href="#">Input text</a></li>
+      <li class="done"><a href="#">Tokenization</a></li>
+      <li class="done"><a href="#">Embedding</a></li>
+      <li class="done"><a href="#">The transformer</a></li>
+      <li class="here"><a href="#lesson" aria-current="page">Attention</a></li>
+      <li><a href="#">Multi-head attention</a></li>
+      <li><a href="#">The MLP block</a></li>
+      <li><a href="#">Residuals and layer norm</a></li>
+      <li><a href="#">Pretraining</a></li>
+      <li><a href="#">Backpropagation</a></li>
+      <li><a href="#">Alignment</a></li>
+      <li><a href="#">Sampling</a></li>
+      <li><a href="#">Final output</a></li>
+    </ol>
+    <p class="map-note">Progress is a mock-up in this concept.</p>
+    <div class="syms"><h2>Symbols in this lesson</h2><dl id="syms"></dl></div>
+  </aside>
+
+  <main id="lesson" class="lesson" data-lesson="attention">
+    <header class="lesson-head">
+      <h1><span class="hl">Attention:</span> how a token looks back</h1>
+      <p class="meta"><span>Track D, stage 5</span><span>About 15 minutes</span><span>Needs: dot products, softmax</span></p>
+      <nav class="angles" aria-label="Five angles on attention">
+        <a href="#intuition" data-angle="intuition">Intuition</a><a href="#picture" data-angle="picture">Picture</a><a href="#math" data-angle="math">Math</a><a href="#by-hand" data-angle="hand">By hand</a><a href="#code" data-angle="code">Code</a><a href="#try" data-angle="try">Try it</a><a href="#check" data-angle="check">Check</a>
+      </nav>
+    </header>
+
+    <section id="intuition" data-angle="intuition" aria-labelledby="intuition-h">
+      <h2 id="intuition-h" data-badge="Angle 1">Intuition</h2>
+      <p>Our sentence is <q>What is the weather in Los Angeles?</q>, which the chat template wraps in two markers and the tokenizer cuts into 11 tokens. When the model reaches the last one, the <code>&lt;|assistant|&gt;</code> marker, it has to start an answer, and the useful information is spread over earlier tokens: <em>what</em> was asked about, and <em>where</em>.</p>
+      <p>Attention is how it fetches that. Think of a library. Each token writes a question on a card (its <strong class="hl">query</strong>). Every earlier token has a label on its spine (its <strong class="hl">key</strong>) and contents inside (its <strong class="hl">value</strong>). The reader compares the card with every label, and instead of taking one book, reads a blend of all of them, weighted by how well each label matched.</p>
+      <p>The model learned the questions, the labels and the contents during training. Nothing about <q>weather</q> was programmed in.</p>
+    </section>
+
+    <section id="picture" data-angle="picture" aria-labelledby="picture-h">
+      <h2 id="picture-h" data-badge="Angle 2">Picture</h2>
+      <p>Each row is a token asking; each column is a token being looked at. Darker means more attention. Click a row to follow one token. These are the real weights for our sentence.</p>
+      <div class="explorer">
+        <form class="own" id="own" autocomplete="off"><label for="own-in" class="sr-only">Your own sentence</label><input id="own-in" value="What is the weather in Los Angeles?" maxlength="120" spellcheck="false"><button type="submit" class="press">Use my sentence</button><p class="own-status" id="own-status" aria-live="polite"></p></form>
+        <div class="controls" role="group" aria-label="Which attention map">
+          <div class="seg" role="group" aria-label="Block"><span class="seg-l">Block</span><button type="button" data-l="0" aria-pressed="true">0</button><button type="button" data-l="1" aria-pressed="false">1</button></div>
+          <div class="seg" role="group" aria-label="Head"><span class="seg-l">Head</span><button type="button" data-h="0" aria-pressed="true">0</button><button type="button" data-h="1" aria-pressed="false">1</button><button type="button" data-h="2" aria-pressed="false">2</button><button type="button" data-h="3" aria-pressed="false">3</button></div>
+        </div>
+        <div class="viz">
+          <div class="matrix" id="matrix"></div>
+          <figure class="arcs-fig"><svg id="arcs" role="img" aria-labelledby="arcs-cap"></svg><figcaption id="arcs-cap"></figcaption></figure>
+        </div>
+      </div>
+    </section>
+
+    <section id="math" data-angle="math" aria-labelledby="math-h">
+      <h2 id="math-h" data-badge="Angle 3">Math</h2>
+      <p>One head, step by step. Rows are token positions, so <span class="k" data-sym="X" data-tex="X \in \mathbb{R}^{T \times d}"></span> with <span class="k" data-sym="T" data-tex="T = 11"></span> tokens and <span class="k" data-sym="d" data-tex="d = 64"></span> features; each head works in <span class="k" data-sym="d_k" data-tex="d_k = d / H = 16"></span> dimensions. Hover or focus any underlined symbol for its meaning. Step through and the matrix on the right shows the real tensor at that step.</p>
+      <div class="stepper">
+        <ol class="steps" id="steps"></ol>
+        <div class="step-view">
+          <div class="step-nav"><button type="button" class="btn press" id="prev"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Back</button><span id="step-n" class="num" aria-live="polite"></span><button type="button" class="btn press primary" id="next">Next<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div>
+          <div class="step-mat" id="step-mat"></div>
+          <p class="step-cap" id="step-cap"></p>
+        </div>
+      </div>
+    </section>
+
+    <section id="by-hand" data-angle="hand" aria-labelledby="by-hand-h">
+      <h2 id="by-hand-h" data-badge="Angle 4">By hand</h2>
+      <p>The numbers for one row: token <span id="q-name" class="tokname"></span> asking, block <span id="q-l">0</span>, head <span id="q-h">0</span>. Every figure is computed from the stored weights in your browser and checked against the model.</p>
+      <div class="hand" id="hand"></div>
+    </section>
+
+    <section id="code" data-angle="code" aria-labelledby="code-h">
+      <h2 id="code-h" data-badge="Angle 5">Code</h2>
+      <p>The same thing in the course's own NumPy package, from <code>transparent_transformer/attention.py</code>, trimmed to the forward pass. The <code>-1e9</code> stands in for minus infinity, and <code>B</code> is the batch.</p>
+      <pre class="code" tabindex="0"><code><span class="c"># x: (B, T, D) -&gt; q, k, v: (B, H, T, hd)</span>
+qkv = self.qkv.<span class="fn">forward</span>(x)<span class="fn">.reshape</span>(B, T, 3, H, hd)
+q, k, v = (qkv[:, :, i]<span class="fn">.transpose</span>(0, 2, 1, 3) <span class="kw">for</span> i <span class="kw">in</span> <span class="nb">range</span>(3))
+
+scores = q @ k<span class="fn">.transpose</span>(0, 1, 3, 2) / <span class="fn">np.sqrt</span>(hd)   <span class="c"># (B, H, T, T)</span>
+future = <span class="fn">np.triu</span>(<span class="fn">np.ones</span>((T, T), dtype=bool), k=1)
+scores = <span class="fn">np.where</span>(future, -1e9, scores)              <span class="c"># causal mask</span>
+weights = <span class="fn">softmax</span>(scores, axis=-1)                   <span class="c"># each row sums to 1</span>
+
+out = weights @ v                                    <span class="c"># (B, H, T, hd)</span>
+out = out<span class="fn">.transpose</span>(0, 2, 1, 3)<span class="fn">.reshape</span>(B, T, D)     <span class="c"># glue heads back together</span>
+<span class="kw">return</span> self.proj.<span class="fn">forward</span>(out)</code></pre>
+    </section>
+
+    <section id="try" data-angle="try" aria-labelledby="try-h">
+      <h2 id="try-h" data-badge="You try">Try it</h2>
+      <p>What if we skipped the <span class="k" data-tex="\sqrt{d_k}"></span>, or forgot the mask? The row you picked in By hand is recomputed live as you change it.</p>
+      <div class="try">
+        <label class="slider"><span>Multiply the scores by <b id="lam-v" class="num">1.00</b></span><input type="range" id="lam" min="0" max="4" step="0.05" value="1" aria-describedby="lam-help"></label>
+        <p id="lam-help" class="help">1 is the real model. 4 is what the scores would be without dividing by <span class="k" data-tex="\sqrt{16} = 4"></span>. 0 makes every weight equal.</p>
+        <label class="toggle"><input type="checkbox" id="nomask"><span>Remove the causal mask</span></label>
+        <div class="try-out" id="try-out" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <section id="check" data-angle="check" aria-labelledby="check-h">
+      <h2 id="check-h" data-badge="Quiz">Check your understanding</h2>
+      <div id="quiz" class="quiz"></div>
+    </section>
+
+    <section id="refs" aria-labelledby="refs-h">
+      <h2 id="refs-h">References</h2>
+      <ol class="refs">
+        <li>Vaswani, A. et al. (2017). <cite>Attention Is All You Need</cite>. NeurIPS. Section 3.2.1, scaled dot-product attention, and footnote 4 on why the scores are divided by <span class="k" data-tex="\sqrt{d_k}"></span>. <a href="https://arxiv.org/abs/1706.03762">arXiv:1706.03762</a></li>
+        <li>Bahdanau, D., Cho, K. and Bengio, Y. (2015). <cite>Neural Machine Translation by Jointly Learning to Align and Translate</cite>. ICLR. The origin of learned attention weights. <a href="https://arxiv.org/abs/1409.0473">arXiv:1409.0473</a></li>
+        <li>Jurafsky, D. and Martin, J. H. <cite>Speech and Language Processing</cite>, 3rd edition draft, chapter on transformers and large language models. <a href="https://web.stanford.edu/~jurafsky/slp3/">web.stanford.edu/~jurafsky/slp3</a></li>
+        <li>Alammar, J. (2018). <cite>The Illustrated Transformer</cite>. <a href="https://jalammar.github.io/illustrated-transformer/">jalammar.github.io</a></li>
+      </ol>
+    </section>
+  </main>
+</div>
+
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../model.js"></script>
+<script defer src="../engine.js"></script>
+<script defer src="trace.js"></script>
+<script defer src="inspector.js"></script>
+<script defer src="notation.js"></script>
+<script defer src="textbook.js"></script>
+<!-- joins the course: real sidebar, progress, previous and next (docs/learn, built from web/) -->
+<script defer src="../learn/data/course.js"></script>
+<script defer src="../learn/js/progress.js"></script>
+<script defer src="../learn/js/tb-attach.js"></script>
+</body>
+</html>

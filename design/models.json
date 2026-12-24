@@ -1,0 +1,27 @@
+{
+  "_about": "Model sizes for docs/concepts/scale.html, from published config.json files. Parameter counts are computed from these shapes by OpenConfig.n_params (tested equal to transformers on the meta device). Rebuild docs/concepts/models.js with: python tools/make_models.py",
+  "models": [
+    { "key": "lesson", "name": "Lesson model", "by": "this repository", "licence": "MIT", "trained_here": true, "params_known": 153344,
+      "arch": "GPT-2 style: LayerNorm, learned positions, GELU MLP, biases", "d": 64, "layers": 2, "heads": 4, "kv_heads": 4, "head_dim": 16, "d_ff": 256, "vocab": 768, "context": 64,
+      "source": "artifacts/aligned.npz" },
+    { "key": "flagship", "name": "Flagship (hybrid)", "by": "this repository", "licence": "MIT", "trained_here": true, "params_known": 4724480,
+      "arch": "RMSNorm, RoPE, SwiGLU, GQA; blocks alternate recurrent and attention (pattern rrarra)", "d": 256, "layers": 6, "heads": 8, "kv_heads": 2, "head_dim": 32, "d_ff": 683, "vocab": 768, "context": 64,
+      "source": "docs/flagship_meta.js" },
+    { "key": "smollm2-360m", "name": "SmolLM2-360M-Instruct", "by": "Hugging Face", "licence": "Apache-2.0", "repo": "HuggingFaceTB/SmolLM2-360M-Instruct",
+      "config": { "model_type": "llama", "hidden_size": 960, "num_hidden_layers": 32, "num_attention_heads": 15, "num_key_value_heads": 5, "intermediate_size": 2560, "vocab_size": 49152, "rope_theta": 100000, "tie_word_embeddings": true, "max_position_embeddings": 8192, "rms_norm_eps": 1e-05 },
+      "source": "https://huggingface.co/HuggingFaceTB/SmolLM2-360M/blob/3ce05f63c246c44616da500b47b01f082f4d3bcc/config.json" },
+    { "key": "llama-3.2-1b", "name": "Llama 3.2 1B Instruct", "by": "Meta", "licence": "Llama 3.2 Community License (gated: accept it on the website, then set HF_TOKEN)", "repo": "meta-llama/Llama-3.2-1B-Instruct",
+      "config": { "model_type": "llama", "hidden_size": 2048, "num_hidden_layers": 16, "num_attention_heads": 32, "num_key_value_heads": 8, "head_dim": 64, "intermediate_size": 8192, "vocab_size": 128256, "rope_theta": 500000.0,
+                  "rope_scaling": { "rope_type": "llama3", "factor": 32.0, "low_freq_factor": 1.0, "high_freq_factor": 4.0, "original_max_position_embeddings": 8192 }, "tie_word_embeddings": true, "max_position_embeddings": 131072 },
+      "source": "https://huggingface.co/amd/Llama-3.2-1B-FP8-KV/blob/87020edc0aef828d71b4d29582b90dac01ad1cb4/config.json (a quantised copy that keeps the original shapes)" },
+    { "key": "qwen2.5-1.5b", "name": "Qwen2.5-1.5B-Instruct", "by": "Alibaba Qwen", "licence": "Apache-2.0", "repo": "Qwen/Qwen2.5-1.5B-Instruct",
+      "config": { "model_type": "qwen2", "hidden_size": 1536, "num_hidden_layers": 28, "num_attention_heads": 12, "num_key_value_heads": 2, "intermediate_size": 8960, "vocab_size": 151936, "rope_theta": 1000000.0, "tie_word_embeddings": true, "max_position_embeddings": 32768, "rms_norm_eps": 1e-06 },
+      "source": "https://huggingface.co/figure1/Qwen2.5-1.5B-Open-R1-Distill/blob/main/config.json (a fine-tune that keeps the original shapes)" },
+    { "key": "smollm2-1.7b", "name": "SmolLM2-1.7B-Instruct", "by": "Hugging Face", "licence": "Apache-2.0", "repo": "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+      "config": { "model_type": "llama", "hidden_size": 2048, "num_hidden_layers": 24, "num_attention_heads": 32, "num_key_value_heads": 32, "head_dim": 64, "intermediate_size": 8192, "vocab_size": 49152, "rope_theta": 130000, "tie_word_embeddings": true, "max_position_embeddings": 8192, "rms_norm_eps": 1e-05 },
+      "source": "https://huggingface.co/unsloth/SmolLM2-1.7B/blob/e9de9eb8b3cf2abe2f7aee28922cbfdb4df0f6c1/config.json and the SmolLM2 paper, arXiv:2502.02737, Table 6" },
+    { "key": "qwen3-1.7b", "name": "Qwen3-1.7B", "by": "Alibaba Qwen", "licence": "Apache-2.0", "repo": "Qwen/Qwen3-1.7B",
+      "config": { "model_type": "qwen3", "hidden_size": 2048, "num_hidden_layers": 28, "num_attention_heads": 16, "num_key_value_heads": 8, "head_dim": 128, "intermediate_size": 6144, "vocab_size": 151936, "rope_theta": 1000000, "tie_word_embeddings": true, "max_position_embeddings": 40960 },
+      "source": "https://huggingface.co/qgallouedec/Qwen3-1.7B-parsing/blame/main/config.json (a fine-tune that keeps the original shapes)" }
+  ]
+}

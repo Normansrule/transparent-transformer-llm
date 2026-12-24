@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Workshop · Build From Nothing</title>
+<meta name="description" content="Build a small tool-using AI agent from nothing, with no code: collect data, clean it, train a tokenizer, pretrain, fine-tune, give it a tool, test it and talk to it, all in your browser.">
+<meta name="color-scheme" content="dark">
+<link rel="stylesheet" href="concepts.css">
+<link rel="stylesheet" href="workshop.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="bar">
+  <a class="mark" href="index.html" aria-label="Transparent Transformer concepts">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 11h12M16 11v11" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+    <span>Transparent Transformer</span>
+  </a>
+  <nav aria-label="Concepts"><a href="../learn/index.html">Course map</a><a href="assembly.html">A · Assembly line</a><a href="glass.html">B · Glass</a><a href="textbook.html">C · Textbook</a><a href="steps.html">Every step</a><a href="scale.html">Scale</a><a href="workshop.html" aria-current="page">Workshop</a><a href="species.html">Field guide</a></nav>
+</header>
+
+<main id="main" class="wrap">
+  <section class="hero" aria-labelledby="h">
+    <div>
+      <h1 id="h">Build an agent from <span class="hl">nothing.</span> No code.</h1>
+      <p class="lede">The whole process a lab follows, scaled down to fit in your browser: collect text, clean it, teach a tokenizer, pretrain a small transformer, fine-tune it to answer and to call a weather tool, test it on questions it has never seen, then talk to it and take it home. Every number on this page comes from the model you are training.</p>
+    </div>
+    <div class="quick" style="--c: var(--g-choose)">
+      <h2>In a hurry? Fire the starter.</h2>
+      <p>One button runs every bench with the starter settings and you watch each one fill in. <b>From scratch</b> trains everything here: the tokenizer, then a lesson-size model for 400 pretraining steps with the copy drill and 1,600 fine-tuning steps with fresh readings. <b>On the course's base</b> starts from a model pretrained much longer in Python and only fine-tunes: quicker, and a better agent. Try both and compare their tests.</p>
+      <div class="row" style="margin-top: 0"><button class="btn go" type="button" id="auto">Build from scratch</button><button class="btn" type="button" id="auto-base">Build on the course's base</button></div>
+      <div class="kiln-strip" id="strip" aria-hidden="true"></div>
+      <p class="note" id="expect"></p>
+
+      <p class="status" id="auto-status" aria-live="polite"></p>
+    </div>
+  </section>
+
+  <div class="layout">
+    <nav class="rail" aria-label="Benches"><ol id="rail"></ol></nav>
+    <div id="benches">
+
+      <!-- 1 ------------------------------------------------------------------------------------------>
+      <section class="bench" id="b-choose" style="--c: var(--g-choose)" aria-labelledby="b-choose-h">
+        <header><b>1</b><h2 id="b-choose-h">Choose what your agent is for</h2><p>The data decides what it can do. Pick a starting point.</p></header>
+        <div class="choices" role="radiogroup" aria-label="Starting point">
+          <label class="choice"><input type="radio" name="mode" value="starter" checked><strong>Starter: pocket meteorologist</strong><span>The course's own weather text, its question-and-answer pairs, and a weather tool. Works offline. The quickest way to a working agent.</span><em>1,680 lines · 388 chat pairs · 32 cities</em></label>
+          <label class="choice"><input type="radio" name="mode" value="scrape"><strong>Scrape the web</strong><span>Name some Wikipedia pages; your browser fetches them through Wikipedia's official API. The agent learns to answer about them, and still calls the live weather tool.</span><em>needs an internet connection</em></label>
+          <label class="choice"><input type="radio" name="mode" value="own"><strong>Your own text</strong><span>Paste text or open a .txt file, and write the questions and answers you want it to learn on the Teach bench.</span><em>a few thousand words or more</em></label>
+        </div>
+        <p class="real"><strong>In a real lab</strong> this is the product decision: who will use the model, for what, and so what data to gather. A coding assistant is trained on code, a medical one on medical text. Everything later follows from it.</p>
+      </section>
+
+      <!-- 2 ------------------------------------------------------------------------------------------>
+      <section class="bench" id="b-collect" style="--c: var(--g-collect)" aria-labelledby="b-collect-h">
+        <header><b>2</b><h2 id="b-collect-h">Collect the data</h2><p id="collect-sub">Gather the text it will learn from.</p></header>
+        <div id="collect-starter">
+          <div class="cols2">
+            <div class="panel"><h3>Pretraining text: <code>data/pretrain.txt</code></h3><ul class="lines" tabindex="0" id="starter-lines"></ul></div>
+            <div class="panel"><h3>Chat pairs: <code>data/sft.jsonl</code></h3><ul class="lines" tabindex="0" id="starter-pairs"></ul></div>
+          </div>
+          <p class="note">Written for this course and released under the MIT licence: sentences about the climate of 32 cities, and questions with the answers a helpful, honest and harmless assistant should give. Repeated sentences are left in on purpose, so the cleaning bench has something to find.</p>
+        </div>
+        <div id="collect-scrape" hidden>
+          <div class="cols2">
+            <div>
+              <label for="titles"><strong>Wikipedia pages, one per line</strong></label>
+              <textarea id="titles" spellcheck="false">Lisbon
+Reykjavik
+Nairobi
+Kyoto
+Cusco
+Vancouver
+Marrakesh
+Auckland
+Oslo
+Hanoi
+Montevideo
+Edinburgh</textarea>
+              <div class="row"><button class="btn go" type="button" id="scrape">Scrape these pages</button><button class="btn" type="button" id="scrape-stop" disabled>Stop</button></div>
+            </div>
+            <div class="panel"><h3>Scrape politely</h3>
+              <ul class="lines" tabindex="0" style="font-family: var(--sans); font-size: 14px">
+                <li>Use the official API when a site has one. Wikipedia's is made for this; scraping its web pages is not.</li>
+                <li>One request at a time, with a pause between them (0.6 s here), so you never load the server.</li>
+                <li>Read the terms and keep the licence: Wikipedia text is CC BY-SA 4.0, so the model card credits it.</li>
+                <li>Never collect personal information, and never use text you are not allowed to.</li>
+              </ul></div>
+          </div>
+          <div class="tbl" tabindex="0"><table><thead><tr><th scope="col">Request</th><th scope="col">Status</th><th scope="col">Bytes</th><th scope="col">Time</th><th scope="col">Got</th></tr></thead><tbody id="scrape-log"><tr><td colspan="5">Nothing fetched yet.</td></tr></tbody></table></div>
+        </div>
+        <div id="collect-own" hidden>
+          <label for="own"><strong>Your text</strong></label>
+          <textarea id="own" placeholder="Paste text here: notes, a story, an article you are allowed to use. More text, and simpler text, learns faster."></textarea>
+          <div class="row"><label class="btn small" for="own-file">Open a .txt file</label><input id="own-file" type="file" accept=".txt,text/plain" class="sr-only"><span class="note" id="own-count" style="margin: 0"></span></div>
+        </div>
+        <p class="status" id="collect-status" aria-live="polite"></p>
+        <p class="real"><strong>In a real lab</strong> this is web crawls (Common Crawl holds petabytes), books, code and licensed data, followed by heavy filtering. SmolLM2 was pretrained on about 11 trillion tokens (Allal et al., 2025); this bench gathers a few thousand.</p>
+      </section>
+
+      <!-- 3 ------------------------------------------------------------------------------------------>
+      <section class="bench" id="b-clean" style="--c: var(--g-clean)" aria-labelledby="b-clean-h">
+        <header><b>3</b><h2 id="b-clean-h">Clean it</h2><p>Each step is a choice. Untick one to see what the data looks like without it.</p></header>
+        <div class="steps" id="clean-steps"></div>
+        <p class="status" id="clean-status" aria-live="polite"></p>
+        <p class="real"><strong>In a real lab</strong> cleaning removes most of what was collected: FineWeb kept about 15 trillion tokens from 96 crawls after language detection, quality filters and deduplication (Penedo et al., 2024). Better data beats more data at the same compute.</p>
+      </section>
+
+      <!-- 4 ------------------------------------------------------------------------------------------>
+      <section class="bench" id="b-tokenize" style="--c: var(--g-tokenize)" aria-labelledby="b-tokenize-h">
+        <header><b>4</b><h2 id="b-tokenize-h">Teach it to read: the tokenizer</h2><p>Byte-pair encoding (BPE) starts from the 256 byte values and keeps gluing together the most common neighbouring pair.</p></header>
+        <div class="row"><label class="sl">Vocabulary size<input type="range" id="vocab" min="320" max="1024" step="32" value="640"><output id="vocab-o">640</output></label><button class="btn go" type="button" id="tokenize">Train the tokenizer</button></div>
+        <div class="cols2">
+          <div class="panel"><h3>The first merges it learned</h3><div class="merges" id="merges"><span>not trained yet</span></div></div>
+          <div class="panel"><h3>A sentence, cut into tokens</h3><div class="chips" id="tok-sample"></div><p class="note" id="tok-stats"></p></div>
+        </div>
+        <p class="note">The tokenizer also reads the chat and tool format (<code>&lt;tool&gt;weather Oslo&lt;/tool&gt;</code>), so those markers become a few tokens instead of a dozen bytes.</p>
+        <p class="status" id="tok-status" aria-live="polite"></p>
+        <p class="real"><strong>In a real lab</strong> the tokenizer is trained once on a sample of the pretraining data, with 32,000 to 256,000 pieces (Llama 3 uses 128,256), and then frozen: changing it means retraining the model.</p>
+      </section>
+
+      <!-- 5 ------------------------------------------------------------------------------------------>
+      <section class="bench" id="b-pretrain" style="--c: var(--g-pretrain)" aria-labelledby="b-pretrain-h">
+        <header><b>5</b><h2 id="b-pretrain-h">Pretrain: learn the language</h2><p>Predict the next token, over and over, on the cleaned text. The model starts as random numbers.</p></header>
+        <div class="row">
+          <span class="seg" role="radiogroup" aria-label="Model size" id="sizes"></span>
+        </div>
+        <div class="row"><label class="sl">Steps<input type="range" id="pre-steps" min="100" max="3000" step="100" value="500"><output id="pre-steps-o">500</output></label>
+          <button class="btn go" type="button" id="pretrain">Pretrain</button><button class="btn" type="button" id="pre-stop" disabled>Stop</button></div>
+        <div class="row"><label><input type="checkbox" id="drill" checked> Copy drill: add one practice sentence per line of text, like <q>Zuvoki reported 58 degrees and snowy skies. In Zuvoki it was 58 degrees, snowy.</q></label></div>
+        <p class="note" id="size-note"></p>
+        <div class="cols2">
+          <div class="panel"><h3>Loss: how surprised it is by the next token</h3><canvas class="chart" id="pre-chart" role="img" aria-label="Pretraining loss chart"></canvas>
+            <ul class="legend"><li style="--c: var(--g-pretrain)">training loss</li><li style="--c: var(--ink)">held-out loss (text it never trains on)</li></ul></div>
+          <div class="panel"><h3>What it writes after <q>The climate of</q></h3><ol class="samples" id="pre-samples" reversed tabindex="0" aria-label="Samples during pretraining"></ol></div>
+        </div>
+        <div class="row" id="base-row"><button class="btn small" type="button" id="base">Or skip ahead: load the course's pretrained base model</button><span class="note" style="margin: 0">153,344 parameters, pretrained in Python on the starter text with a 768-piece tokenizer (it replaces yours).</span></div>
+        <p class="status" id="pre-status" aria-live="polite"></p>
+        <p class="real"><strong>In a real lab</strong> this is the expensive part: thousands of GPUs (graphics processing units) for weeks. Llama 3's 405-billion-parameter model took about 31 million GPU-hours (Grattafiori et al., 2024). Here: one browser tab, a few minutes.</p>
+      </section>
+
+      <!-- 6 ------------------------------------------------------------------------------------------>
+      <section class="bench" id="b-teach" style="--c: var(--g-teach)" aria-labelledby="b-teach-h">
+        <header><b>6</b><h2 id="b-teach-h">Teach it to answer, and to use a tool</h2><p>Fine-tuning shows it examples of the conversation you want. The loss counts only the assistant's words (highlighted); the question and the tool result are read, not graded.</p></header>
+        <div class="row">
+          <label><input type="checkbox" id="use-chat" checked> answers to questions</label>
+          <label><input type="checkbox" id="use-tool" checked> calling the weather tool</label>
+          <label><input type="checkbox" id="fresh" checked> a fresh reading every time a weather example comes round</label>
+        </div>
+        <div class="row"><label class="sl">Made-up places<input type="range" id="invent" min="0" max="300" step="25" value="150"><output id="invent-o">150</output></label></div>
+        <p class="note">Made-up places like <q>Zuvoki</q> force it to copy the place and the reading instead of reciting a memorised answer. Readings in these examples are random practice numbers, not real weather, for the same reason.</p>
+        <details style="margin-top: 12px"><summary>Add your own questions and answers</summary>
+          <p class="note">One pair per two lines, starting <code>Q:</code> and <code>A:</code>. They are added to training.</p>
+          <textarea id="pairs" spellcheck="false" placeholder="Q: Who built you?&#10;A: I was built in the Agent Workshop, from nothing."></textarea></details>
+        <div class="cols2">
+          <div class="panel"><h3>Training rows (<span id="rows-n">0</span>)</h3><ul class="rowsx" id="rows"></ul></div>
+          <div class="panel"><h3>Held out for the test</h3><ul class="lines" tabindex="0" id="held"></ul></div>
+        </div>
+        <div class="row"><label class="sl">Steps<input type="range" id="tune-steps" min="100" max="3000" step="100" value="1600"><output id="tune-steps-o">1600</output></label>
+          <button class="btn go" type="button" id="tune">Fine-tune</button><button class="btn" type="button" id="tune-stop" disabled>Stop</button></div>
+        <div class="panel" style="margin-top: 14px"><h3>Fine-tuning loss (assistant's words only)</h3><canvas class="chart" id="tune-chart" role="img" aria-label="Fine-tuning loss chart"></canvas></div>
+        <p class="status" id="tune-status" aria-live="polite"></p>
+        <p class="real"><strong>In a real lab</strong> this is supervised fine-tuning on tens of thousands to millions of conversations, then preference training (RLHF or DPO, reinforcement learning from human feedback or direct preference optimisation) and tool-use data; Toolformer showed a model can learn when to call an API from such examples (Schick et al., 2023).</p>
+      </section>
+
+      <!-- 7 ------------------------------------------------------------------------------------------>
+      <section class="bench" id="b-test" style="--c: var(--g-test)" aria-labelledby="b-test-h">
+        <header><b>7</b><h2 id="b-test-h">Test it on questions it never saw</h2><p>Held-out questions, held-out wordings and places that never appeared in training.</p></header>
+        <div class="row"><button class="btn go" type="button" id="test">Run the test</button><span class="note" style="margin: 0">Run it after pretraining and again after fine-tuning to see what each stage taught.</span></div>
+        <dl class="score" id="score"></dl>
+        <div class="tbl" tabindex="0"><table><thead><tr><th scope="col">Stage</th><th scope="col">Answers: word overlap</th><th scope="col">Answers: exact</th><th scope="col">Calls the tool</th><th scope="col">Right place</th><th scope="col">Copies the reading</th></tr></thead><tbody id="history"><tr><td colspan="6">No test run yet.</td></tr></tbody></table></div>
+        <div class="panel" style="margin-top: 14px"><h3>What makes it copy: the recipes, measured</h3>
+          <p class="note" style="margin-top: 0">Each row was trained and tested with this page's code (<code>tools/workshop_recipe.js</code>, results in <code>artifacts/workshop/</code>), on the course's 2-core build machine; minutes are that machine's, and several runs shared it, so treat them as upper bounds. Copying is the hard part: a new reading has to be found in the result and written into the answer.</p>
+          <div class="tbl" tabindex="0"><table><thead><tr><th scope="col">Recipe</th><th scope="col">Parameters</th><th scope="col">Minutes</th><th scope="col">Answers: word overlap</th><th scope="col">Exact</th><th scope="col">Calls the tool</th><th scope="col">Right place</th><th scope="col">Copies the reading</th></tr></thead><tbody id="ladder"></tbody></table></div></div>
+        <details style="margin-top: 12px"><summary>Every question and what it said</summary><div class="tbl" tabindex="0"><table><thead><tr><th scope="col">Question</th><th scope="col">It said</th><th scope="col">Wanted</th></tr></thead><tbody id="cases"></tbody></table></div></details>
+        <p class="status" id="test-status" aria-live="polite"></p>
+        <p class="real"><strong>In a real lab</strong> models are scored on held-out benchmarks (for agents, task suites such as tau-bench or SWE-bench), with red-teaming for safety. Word overlap here is the F1 score of SQuAD (Rajpurkar et al., 2016).</p>
+      </section>
+
+      <!-- 8 ------------------------------------------------------------------------------------------>
+      <section class="bench" id="b-talk" style="--c: var(--g-talk)" aria-labelledby="b-talk-h">
+        <header><b>8</b><h2 id="b-talk-h">Talk to it, then take it home</h2><p>The agent loop: ask, read its reply, run the tool if it wrote a call, paste the result back, ask again.</p></header>
+        <div class="row"><span class="seg" role="radiogroup" aria-label="Where the weather tool gets its reading">
+          <label><input type="radio" name="toolmode" value="live" checked>live weather (Open-Meteo)</label>
+          <label><input type="radio" name="toolmode" value="practice">practice reading (offline)</label>
+          <label><input type="radio" name="toolmode" value="you">you are the weather station</label></span></div>
+        <div class="row"><label><input type="checkbox" id="repair" checked> Harness check: the place in a tool call must be copied from the question</label></div>
+        <p class="note">Small models often misspell new names in a call. Stage 12's harness fixes that with one rule, outside the model: the place must be one of the names in the question, the closest one if not. The trail under each answer shows when it stepped in.</p>
+        <div class="chat" id="chat" role="log" aria-live="polite" tabindex="0" aria-label="Conversation"></div>
+        <form class="ask" id="ask"><label class="sr-only" for="q">Ask your agent</label><input type="text" id="q" placeholder="What is the weather in Oslo right now?" autocomplete="off"><button class="btn go" type="submit">Ask</button></form>
+        <div class="row"><button class="btn" type="button" id="save-model">Download the model (.json)</button><button class="btn" type="button" id="save-card">Download its model card (.md)</button></div>
+        <p class="note">The model file opens again on the <a href="../train.html">Train page</a> and in Python with <code>python tools/import_browser_model.py</code>. The card lists its data, licences, training and test scores.</p>
+        <p class="status" id="talk-status" aria-live="polite"></p>
+        <p class="real"><strong>In a real lab</strong> the model goes behind an API with a system prompt, tool definitions, rate limits and monitoring, and is released with a model card (Mitchell et al., 2019) that says what it is for and where it fails.</p>
+      </section>
+    </div>
+  </div>
+
+  <footer class="foot">
+    <p>How it works: <code>forge.js</code> collects, cleans, makes the training rows, fine-tunes with the loss on the assistant's words only, runs the agent loop and scores it; <code>trainer.js</code> supplies the tokenizer, the transformer and the optimizer, checked number for number against the Python package by <code>tests/test_trainer_js.py</code>. Training runs in a background thread, with helper threads on machines that have several processor cores. The prompt format is stage 12's (<code>transparent_transformer/tool_use.py</code>).</p>
+    <p>Sources: Allal et al. (2025), SmolLM2, <a href="https://arxiv.org/abs/2502.02737">arXiv:2502.02737</a>; Penedo et al. (2024), The FineWeb Datasets, <a href="https://arxiv.org/abs/2406.17557">arXiv:2406.17557</a>; Lee et al. (2022), Deduplicating Training Data Makes Language Models Better, <a href="https://arxiv.org/abs/2107.06499">arXiv:2107.06499</a>; Sennrich et al. (2016), BPE, <a href="https://arxiv.org/abs/1508.07909">arXiv:1508.07909</a>; Grattafiori et al. (2024), The Llama 3 Herd of Models, <a href="https://arxiv.org/abs/2407.21783">arXiv:2407.21783</a>; Schick et al. (2023), Toolformer, <a href="https://arxiv.org/abs/2302.04761">arXiv:2302.04761</a>; Rajpurkar et al. (2016), SQuAD, <a href="https://arxiv.org/abs/1606.05250">arXiv:1606.05250</a>; Mitchell et al. (2019), Model Cards for Model Reporting, <a href="https://arxiv.org/abs/1810.03993">arXiv:1810.03993</a>. Data: Wikipedia (CC BY-SA 4.0) and Open-Meteo (CC BY 4.0) when you use them.</p>
+  </footer>
+</main>
+
+<script defer src="../trainer.js"></script>
+<script defer src="forge.js"></script>
+<script defer src="../corpus.js"></script>
+<script defer src="workshop_data.js"></script>
+<script defer src="workshop.js"></script>
+</body>
+</html>

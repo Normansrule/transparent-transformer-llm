@@ -1,4 +1,4 @@
-<sub>[🔭 All angles](README.md) · lesson: [8 Alignment](../stages/08_alignment/) · math: [chapter 5](../math/05-alignment-math.md) · try it: [angles explorer](https://Normansrule.github.io/transparent-transformer-llm/angles.html#alignment) · [← 9 Backpropagation](09-backpropagation.md) · [next: 11 Sampling →](11-sampling.md)</sub>
+<sub>[🔭 All angles](README.md) · lesson: [8 Alignment](../stages/08_alignment/) · math: [chapter 5](../math/05-alignment-math.md) · try it: [angles explorer](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/angles.html#alignment) · [← 9 Backpropagation](09-backpropagation.md) · [next: 11 Sampling →](11-sampling.md)</sub>
 
 # 🔭 10 · Alignment: learning from preferences
 

@@ -1,0 +1,93 @@
+---
+// Track A, stage 1: vectors and the dot product, with the lesson model's own token rows. tools/make_foundations.py
+// computes the numbers with the Python package; this page recomputes them from docs/model.js at build time and the
+// build stops if any differ (lib/found.js). tests/test_track_a_lessons.py checks them again.
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Sym from "../components/Sym.astro";
+import Quiz from "../components/Quiz.astro";
+import { pySource } from "../lib/data.js";
+import { F, W, D, row, tokId, dot, norm, cosine, check, f } from "../lib/found.js";
+
+const V = F.vectors, s = row("embed.tok", tokId(" sunny")), c = row("embed.tok", tokId(" cloudy")), t = row("embed.tok", tokId(" Tokyo"));
+const sc = check(dot(s, c), V.dot["sunny.cloudy"], 2e-5, "dot"), st = check(dot(s, t), V.dot["sunny.Tokyo"], 2e-5, "dot");
+const cs = check(cosine(s, c), V.cos["sunny.cloudy"], 2e-5, "cos"), ct = check(cosine(s, t), V.cos["sunny.Tokyo"], 2e-5, "cos");
+const ns = norm(s), nc = norm(c), nt = norm(t), part = s.slice(0, 8).reduce((a, v, i) => a + v * c[i], 0);
+const nb = V.neighbours[" sunny"].map((x: any) => x[0].trim()), nbP = V.neighbours[" Paris"].map((x: any) => x[0].trim());
+const deg = (x: number) => (Math.acos(x) * 180 / Math.PI).toFixed(0);
+const code = ["# tools/make_foundations.py", pySource("tools/make_foundations.py", "dot"), "", "", pySource("tools/make_foundations.py", "cosine")].join("\n");
+const quiz = [
+  { q: "What is the dot product of (1, 2, 3) and (4, −5, 6)?", options: ["12", "32", "−6", "(4, −10, 18)"], answer: 0,
+    why: "1 × 4 + 2 × (−5) + 3 × 6 = 4 − 10 + 18 = 12. Multiply matching numbers, then add: the answer is one number, not a list." },
+  { q: `The dot product of " sunny" and " cloudy" is ${f(sc)}; with " Tokyo" it is ${f(st)}. What does the sign tell you?`, options: ["Positive: their numbers tend to agree; near zero or negative: they do not", "Which word is longer", "Nothing: only the size matters", "Which word came first in the training text"], answer: 0,
+    why: "Where both numbers have the same sign the product adds; where they differ it subtracts. Weather words share many signs, a city and a weather word do not." },
+  { q: "Why divide by both lengths to get the cosine?", options: ["So a long vector does not win just by being long: only the direction counts", "To make it positive", "To turn it into a probability", "Because the model does"], answer: 0,
+    why: `The lengths here are ${f(ns, 3)}, ${f(nc, 3)} and ${f(nt, 3)}. Dividing by them leaves a number from −1 to 1 that compares directions.` },
+  { q: "Where does the lesson model use the dot product?", options: ["Everywhere: attention compares query and key vectors with it, and every matrix multiply is many dot products", "Only in the embedding", "Only at the very end", "Nowhere: it uses cosine"], answer: 0,
+    why: "An attention score is a dot product of two 16-number vectors; each output of a matrix multiply is a dot product of a row and a column (stage A2)." },
+];
+---
+<Textbook id="vectors" hl="Vectors and the dot product:" rest="the one operation" description="Track A, stage 1: a vector is a list of numbers; the lesson model gives each token 64 of them, and the dot product says which tokens point the same way." minutes={9} needs="nothing" syms={["uv", "d", "W_E", "cos"]} foot={"Every number on this page is computed from the lesson model's weights (<code>docs/model.js</code>), at build time and again in your browser, and checked against the Python package by <code>tools/make_foundations.py</code>."} scripts={["js/play.js", "js/a-vectors.js"]}>
+  <TbAngle k="intuition">
+    <p>A <strong class="hl">vector</strong> is a list of numbers. The lesson model gives every one of its 768 tokens a vector of <Eq inline t={String.raw`d = ${D}`} /> numbers, a row of its embedding table. The first four numbers of <code>&nbsp;sunny</code> are {s.slice(0, 4).map(v => f(v, 3)).join(", ")}.</p>
+    <p>The <strong class="hl">dot product</strong> of two vectors multiplies matching numbers and adds them up: one number that is large when the two lists agree. <code>&nbsp;sunny</code> with <code>&nbsp;cloudy</code> gives {f(sc, 3)}; <code>&nbsp;sunny</code> with <code>&nbsp;Tokyo</code> gives {f(st, 3)}. Nobody told the model these are weather words; training put them close together.</p>
+    <p>Divided by the two lengths, the dot product becomes the <strong class="hl">cosine similarity</strong>, from −1 to 1. The five tokens most like <code>&nbsp;sunny</code> by that measure are {nb.join(", ")}. The five most like <code>&nbsp;Paris</code>: {nbP.join(", ")}. This one operation is used, millions of times, in every step of the model.</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <p>All {D} numbers of <code>&nbsp;sunny</code> (top), another token (middle), and their products (bottom). The dot product is the sum of the bottom row: pink bars add, blue bars subtract.</p>
+    <div class="explorer">
+      <div class="seg wrap" role="group" aria-label="Compare sunny with"><span class="seg-l">Compare with</span><button type="button" data-w=" cloudy" aria-pressed="true">cloudy</button><button type="button" data-w=" stormy" aria-pressed="false">stormy</button><button type="button" data-w=" Tokyo" aria-pressed="false">Tokyo</button><button type="button" data-w=" sunny" aria-pressed="false">sunny itself</button></div>
+      <div class="row-btns"><button type="button" class="btn primary press" id="vec-play">Play the sum</button></div>
+      <canvas id="vec" width="720" height="300" role="img" aria-labelledby="vec-cap"></canvas>
+      <p class="status" id="vec-cap"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>Two vectors <Sym k="uv" t={String.raw`\mathbf{u}, \mathbf{v}`} /> of <Eq inline t="d" /> numbers each:</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`\mathbf{u} \cdot \mathbf{v} = \sum_{i=1}^{d} u_i v_i = u_1 v_1 + u_2 v_2 + \dots + u_d v_d`} label="the dot product is the sum of the products of matching numbers" /><p>The dot product.</p></li>
+      <li><Eq t={String.raw`\lVert \mathbf{u} \rVert = \sqrt{\mathbf{u} \cdot \mathbf{u}}`} label="the length of u is the square root of u dot u" /><p>The length, by Pythagoras in <Eq inline t="d" /> dimensions.</p></li>
+      <li><Eq t={String.raw`\cos\theta = \frac{\mathbf{u} \cdot \mathbf{v}}{\lVert \mathbf{u} \rVert\, \lVert \mathbf{v} \rVert}`} label="the cosine of the angle between u and v is their dot product over the product of their lengths" /><p>The <Sym k="cos" t={String.raw`\cos\theta`} />: 1 when the vectors point the same way, 0 at right angles, −1 opposite.</p></li>
+    </ol>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>The first 8 of the 64 numbers of <code>&nbsp;sunny</code> and <code>&nbsp;cloudy</code>, multiplied in pairs:</p>
+    <table class="tbl hand-t"><thead><tr><th scope="col">i</th><th scope="col"><Eq inline t="u_i" /> sunny</th><th scope="col"><Eq inline t="v_i" /> cloudy</th><th scope="col"><Eq inline t="u_i v_i" /></th></tr></thead>
+      <tbody>{s.slice(0, 8).map((v, i) => <tr><td>{i + 1}</td><td>{f(v)}</td><td>{f(c[i])}</td><td>{f(v * c[i])}</td></tr>)}</tbody></table>
+    <ol class="walk">
+      <li><b>First 8.</b> The eight products add to {f(part)}.</li>
+      <li><b>All 64.</b> <Eq inline t={String.raw`\mathbf{u} \cdot \mathbf{v} = ${f(sc)}`} />.</li>
+      <li><b>Lengths.</b> <Eq inline t={String.raw`\lVert \mathbf{u} \rVert = ${f(ns)}`} />, <Eq inline t={String.raw`\lVert \mathbf{v} \rVert = ${f(nc)}`} />.</li>
+      <li><b>Cosine.</b> <Eq inline t={String.raw`${f(sc)} / (${f(ns)} \times ${f(nc)}) = ${f(cs)}`} />, an angle of about {deg(cs)}°. With <code>&nbsp;Tokyo</code>: {f(ct)}, about {deg(ct)}°, almost at right angles.</li>
+    </ol>
+    <p class="ok-line" id="hand-ok"></p>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>From <code>tools/make_foundations.py</code>, written as plain loops. NumPy's <code>u @ v</code> does the same, faster.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Type a word, with a space in front like the model's tokens. If it is one token of the lesson model, you get its nearest tokens by cosine similarity, from all 768 (scraps shorter than three letters, like <code>os</code>, are left out).</p>
+    <div class="try">
+      <form class="own" id="nb-form" autocomplete="off"><label for="nb-in" class="sr-only">A word, starting with a space</label><input id="nb-in" value=" cold" maxlength="30" spellcheck="false"><button type="submit">Find neighbours</button></form>
+      <p class="status" id="nb-cap" aria-live="polite"></p>
+      <div class="bars" id="nb-bars"></div>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="vectors" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Strang, G. (2016). <cite>Introduction to Linear Algebra</cite>, 5th ed., chapter 1. Wellesley-Cambridge Press.</li>
+    <li>Mikolov, T., Chen, K., Corrado, G. and Dean, J. (2013). <cite>Efficient Estimation of Word Representations in Vector Space</cite>. <a href="https://arxiv.org/abs/1301.3781">arXiv:1301.3781</a></li>
+    <li>Sanderson, G. (2016). <cite>Dot products and duality</cite>. 3Blue1Brown, Essence of linear algebra, chapter 9.</li>
+  </ol>
+</Textbook>

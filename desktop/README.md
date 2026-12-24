@@ -1,10 +1,10 @@
 # 🖥️ Transparent Transformer Studio: the desktop app
 
-The same studio as the [website](https://Normansrule.github.io/transparent-transformer-llm/app.html), in a window of its own, with every file on your computer.
+The same studio as the [website](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/app.html), in a window of its own, with every file on your computer.
 
 ## Download
 
-Installers are on the **[Releases page](https://github.com/Normansrule/transparent-transformer-llm/releases)**, built automatically on real Windows, macOS and Linux machines by [`.github/workflows/desktop.yml`](../.github/workflows/desktop.yml).
+Installers are on the **[Releases page](https://github.com/YOUR_GITHUB_USERNAME/transparent-transformer-llm/releases)**, built automatically on real Windows, macOS and Linux machines by [`.github/workflows/desktop.yml`](../.github/workflows/desktop.yml).
 
 | your computer | file |
 |---|---|

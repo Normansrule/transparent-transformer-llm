@@ -1,4 +1,4 @@
-<sub>[🔭 All angles](README.md) · lesson: [4 Transformer](../stages/04_transformer/) · math: [§4.5 LayerNorm](../math/04-backprop-through-the-transformer.md), [§4.7 residuals](../math/04-backprop-through-the-transformer.md) · try it: [angles explorer](https://Normansrule.github.io/transparent-transformer-llm/angles.html#residual) · [← 6 The MLP](06-mlp.md) · [next: 8 Gradient descent →](08-gradient-descent.md)</sub>
+<sub>[🔭 All angles](README.md) · lesson: [4 Transformer](../stages/04_transformer/) · math: [§4.5 LayerNorm](../math/04-backprop-through-the-transformer.md), [§4.7 residuals](../math/04-backprop-through-the-transformer.md) · try it: [angles explorer](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/angles.html#residual) · [← 6 The MLP](06-mlp.md) · [next: 8 Gradient descent →](08-gradient-descent.md)</sub>
 
 # 🔭 7 · The residual stream and layer normalisation
 

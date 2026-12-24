@@ -1,0 +1,123 @@
+---
+// Track C, stage 2: the multi-layer perceptron on digits, 784 → 16 → 16 → 10 with sigmoid hidden layers and a softmax
+// output, trained by perceptron/train_digits.py (Adam, 40 epochs, 30,000 digits rendered from fonts) and written to
+// docs/mlp.js with 300 of its test digits. Every number here is computed from those weights and digits at build time
+// and again in the browser; the 2,000-digit test accuracy is recorded by the training script and labelled so.
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Sym from "../components/Sym.astro";
+import Quiz from "../components/Quiz.astro";
+import { ROOT } from "../lib/data.js";
+
+const read = (f: string) => fs.readFileSync(path.join(ROOT, f), "utf8");
+const box: any = {}; box.window = box; vm.runInNewContext(read("docs/mlp.js"), box);
+const M = box.MLP, S = M.sizes as number[], sig = (a: number) => 1 / (1 + Math.exp(-a));
+function fwd(x: number[], off: Set<number>[] = [new Set(), new Set()]) {
+  const acts: number[][] = [x], zs: number[][] = []; let a = x;
+  for (let l = 0; l < 3; l++) {
+    const z = Array.from({ length: S[l + 1] }, (_, j) => { let s = M.b[l][j]; for (let i = 0; i < a.length; i++) s += a[i] * M.W[l][i][j]; return s; });
+    zs.push(z); a = l < 2 ? z.map((v, j) => (off[l].has(j) ? 0 : sig(v))) : z; acts.push(a);
+  }
+  const m = Math.max(...a), e = a.map(v => Math.exp(v - m)), t = e.reduce((p, q) => p + q, 0);
+  return { acts, zs, p: e.map(v => v / t) };
+}
+const guess = (p: number[]) => p.indexOf(Math.max(...p));
+const right = (off?: Set<number>[]) => M.demo.filter(([x, y]: [number[], number]) => guess(fwd(x, off).p) === y).length;
+const nDemo = M.demo.length, nRight = right();
+const wrong = M.demo.map(([x, y]: [number[], number], i: number) => ({ i, y, g: guess(fwd(x).p) })).filter((r: any) => r.g !== r.y);
+const params = S.slice(1).reduce((s, n, l) => s + S[l] * n + n, 0);
+if (params !== 13002) throw new Error("parameter count");
+// switch off one neuron at a time (activation 0): which matters most?
+const knock = [0, 1].map(l => Array.from({ length: 16 }, (_, j) => { const off = [new Set<number>(), new Set<number>()]; off[l].add(j); return { j, n: right(off) }; }).sort((a, b) => a.n - b.n));
+const k1 = knock[0][0], k2 = knock[1][0];
+// by hand: the first demo digit and the output neuron for its label
+const D = 0, [x0, y0] = M.demo[D], R = fwd(x0), h2 = R.acts[2], zk = R.zs[2][y0];
+const terms = h2.map((h: number, j: number) => ({ j, h, w: M.W[2][j][y0], c: h * M.W[2][j][y0] })).sort((a: any, b: any) => Math.abs(b.c) - Math.abs(a.c));
+const n = (v: number) => v.toLocaleString("en"), pct = (p: number, d = 1) => (p * 100).toFixed(d) + "%", f = (v: number, d = 3) => v.toFixed(d);
+const src = read("perceptron/train_digits.py"), code = "# perceptron/train_digits.py\n" + src.slice(src.indexOf("def train("), src.indexOf("\ndef accuracy(")).trimEnd();
+const quiz = [
+  { q: `How many numbers does this network learn?`, options: [`${n(params)}: 784×16 + 16×16 + 16×10 weights plus 16 + 16 + 10 biases`, "784", "42, one per neuron", "16 × 16 = 256"], answer: 0,
+    why: `${n(784 * 16)} of them, almost all, connect the pixels to the first layer.` },
+  { q: "What does one first-layer neuron respond to?", options: ["A pattern of pixels: its 784 weights, drawn as a 28 × 28 image, show which pixels push it up or down", "One pixel", "One digit", "Nothing until training ends"], answer: 0,
+    why: "Its weighted sum is large when the ink lands on its positive weights and avoids its negative ones." },
+  { q: `Switch off first-layer neuron ${k1.j + 1} (set its output to 0). What happens to the ${nDemo} test digits?`, options: [`${nRight} right becomes ${k1.n}`, "Nothing", "All fail", "Only the digit 1 fails"], answer: 0,
+    why: `No single neuron is "the 7 detector": knowledge is spread out. In the second layer the worst single switch-off costs ${nRight - k2.n} digit${nRight - k2.n === 1 ? "" : "s"}.` },
+  { q: "Why a softmax at the end instead of a sigmoid on each output?", options: ["The ten outputs become probabilities that add up to one, so they compete", "It is faster", "Sigmoids cannot be trained", "To make the network deeper"], answer: 0,
+    why: "Cross-entropy on a softmax (stage D9's loss, too) pushes the right digit up and every other digit down at once." },
+];
+---
+<Textbook id="digits" hl="The multi-layer perceptron:" rest="reading handwritten digits" description="Track C, stage 2: a 784-16-16-10 network that reads digits, every activation and weight shown, neurons switched off, and a digit of your own." minutes={12} needs="lesson C1" syms={["h_l", "Wb_l", "u_l", "sigma", "z", "p"]} model={false} foot={"Every number on this page is computed in your browser from the trained weights and test digits in <code>docs/mlp.js</code>, written by <code>perceptron/train_digits.py</code>."} scripts={["../mlp.js", "js/d-digits.js"]}>
+  <TbAngle k="intuition">
+    <p>Lesson C1 stacked neurons to add two numbers. Stack more and they can read. This network takes a 28 × 28 image, {n(784)} brightness values, and passes it through two <strong class="hl">hidden layers</strong> of 16 neurons each, then 10 outputs, one per digit. It is the shape from 3Blue1Brown's well-known video, trained for real: {n(params)} numbers.</p>
+    <p>Each neuron does what C1's neurons did: add up its weighted inputs, add a bias, squash with a sigmoid. The 10 outputs go through a <strong class="hl">softmax</strong> so they become probabilities. Of the {nDemo} test digits shipped with the page it reads {nRight} right ({pct(nRight / nDemo)}); the two it misses are a {wrong[0]?.y} read as {wrong[0]?.g} and a {wrong[1]?.y} read as {wrong[1]?.g}.</p>
+    <p>No neuron is a "7 detector". Switch off the most useful first-layer neuron and {k1.n} of {nDemo} are still right; the knowledge is spread across all of them.</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <p>Pick a test digit. Left to right: the 784 pixels, the two hidden layers (brighter is closer to 1), and the 10 outputs. Click a first-layer neuron to see its 784 weights as an image.</p>
+    <div class="explorer">
+      <div class="strip" id="strip" role="group" aria-label="Test digits"></div>
+      <div class="mlp" id="mlp"></div>
+      <p class="status" id="mlp-cap" aria-live="polite"></p>
+      <h3 class="pic-h">The 16 first-layer neurons' weights</h3>
+      <div class="wgrid" id="wgrid" role="group" aria-label="First-layer neurons"></div>
+      <p class="status">Pink pixels push the neuron up, blue ones push it down. Each tile is that neuron's 784 weights, shaded on its own scale.</p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>For an image <Eq inline t={String.raw`h^{(0)} \in \mathbb{R}^{784}`} /> (pixels from 0 to 1):</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`u^{(\ell)} = h^{(\ell-1)} W^{(\ell)} + b^{(\ell)}, \qquad h^{(\ell)} = \sigma\big(u^{(\ell)}\big), \quad \ell = 1, 2`} label="each hidden layer is the sigmoid of the previous layer times its weights plus its biases" /><p>Two hidden layers: <Eq inline t={String.raw`W^{(1)}`} /> is 784 × 16, <Eq inline t={String.raw`W^{(2)}`} /> is 16 × 16.</p></li>
+      <li><Eq t={String.raw`z = h^{(2)} W^{(3)} + b^{(3)}, \qquad p_k = \frac{e^{z_k}}{\sum_{m=0}^{9} e^{z_m}}`} label="the ten scores z, and the softmax that turns them into probabilities" /><p>The output: 10 scores and their softmax.</p></li>
+      <li><Eq t={String.raw`\mathcal{L} = -\log p_y, \qquad \frac{\partial \mathcal{L}}{\partial z} = p - \mathbf{1}_y`} label="the loss is minus the log probability of the right digit; its gradient on the scores is p minus one-hot" /><p>Cross-entropy, as in stage D9. Backpropagation (stage C3) carries <Eq inline t={String.raw`p - \mathbf{1}_y`} /> back through both sigmoids.</p></li>
+    </ol>
+    <p>Training (recorded by the script): 30,000 digits rendered from fonts, rotated, slanted and centred like the MNIST dataset; 40 passes in batches of 64 with the Adam optimizer (stage C5) at learning rate 0.003; {pct(M.test_accuracy)} right on 2,000 held-out digits.</p>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>Test digit {D}, a {y0}. The output neuron for {y0} adds 16 terms, one per second-layer neuron, plus its bias. The six largest:</p>
+    <table class="tbl hand-t"><thead><tr><th scope="col">neuron</th><th scope="col"><Eq inline t={String.raw`h^{(2)}_j`} /></th><th scope="col"><Eq inline t={String.raw`W^{(3)}_{j,${y0}}`} /></th><th scope="col">product</th></tr></thead>
+      <tbody>{terms.slice(0, 6).map((t: any) => <tr><td>{t.j + 1}</td><td>{f(t.h)}</td><td>{f(t.w)}</td><td>{f(t.c)}</td></tr>)}</tbody></table>
+    <ol class="walk">
+      <li><b>Sum.</b> All 16 products add to {f(terms.reduce((s: number, t: any) => s + t.c, 0))}; with the bias {f(M.b[2][y0])}, <Eq inline t={String.raw`z_{${y0}} = ${f(zk)}`} />.</li>
+      <li><b>The others.</b> The other nine scores are between {f(Math.min(...R.zs[2].filter((_: number, k: number) => k !== y0)))} and {f(Math.max(...R.zs[2].filter((_: number, k: number) => k !== y0)))}.</li>
+      <li><b>Softmax.</b> <Eq inline t={String.raw`p_{${y0}} = e^{${f(zk)}} \big/ \textstyle\sum_m e^{z_m} = ${f(R.p[y0], 4)}`} />: {pct(R.p[y0])} sure it is a {y0}.</li>
+    </ol>
+    <p class="ok-line" id="hand-ok"></p>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>The training loop from <code>perceptron/train_digits.py</code>: forward, softmax and cross-entropy, backward by hand, then Adam.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Draw a digit, large and in the middle. It is cropped and centred the way the training digits were. Then click hidden neurons to switch them off and watch both your digit and the {nDemo} test digits.</p>
+    <div class="try">
+      <div class="draw-row">
+        <canvas id="pad" width="280" height="280" aria-label="Drawing pad: draw a digit with the mouse or a finger" role="img"></canvas>
+        <div class="draw-out"><p class="big-guess" id="guess" aria-live="polite">?</p><div class="bars" id="probs"></div></div>
+      </div>
+      <div class="row-btns"><button type="button" class="btn press" id="clear">Clear</button><button type="button" class="btn press" id="on-all">Switch all neurons back on</button></div>
+      <h3 class="pic-h">Hidden neurons (click to switch off)</h3>
+      <div class="knock" id="knock"></div>
+      <p class="status" id="knock-cap" aria-live="polite"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="digits" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Sanderson, G. (2017). <cite>But what is a neural network?</cite> 3Blue1Brown, Deep learning chapter 1. <a href="https://www.youtube.com/watch?v=aircAruvnKk">YouTube</a></li>
+    <li>LeCun, Y., Cortes, C. and Burges, C. <cite>The MNIST database of handwritten digits</cite>. The centring the training digits copy.</li>
+    <li>Rumelhart, D., Hinton, G. and Williams, R. (1986). <cite>Learning representations by back-propagating errors</cite>. Nature 323, 533–536.</li>
+    <li>Kingma, D. and Ba, J. (2015). <cite>Adam: A Method for Stochastic Optimization</cite>. ICLR. <a href="https://arxiv.org/abs/1412.6980">arXiv:1412.6980</a></li>
+  </ol>
+</Textbook>

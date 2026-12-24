@@ -1,0 +1,103 @@
+---
+// Track B, stage 2: Rosenblatt's perceptron rule. The OR trace and its Novikoff bound follow math/01-perceptron.md
+// (checked by math/verify.py); setosa against versicolor uses the iris training flowers. Numbers come from
+// tools/make_classic.py and are recomputed here by the browser's js/classic.js; the build stops if they disagree.
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Sym from "../components/Sym.astro";
+import Quiz from "../components/Quiz.astro";
+import { pySource } from "../lib/data.js";
+import { C, CL, IRIS, close } from "../lib/classic.js";
+
+const OR = [[0, 0], [0, 1], [1, 0], [1, 1]], o = CL.perceptron(OR, [0, 1, 1, 1]);
+if (o.log.length !== C.or.log.length || o.b !== C.or.b) throw new Error("OR trace differs from Python");
+const keep = IRIS.filter(r => !r[5] && r[4] < 2), Xp = keep.map(r => [r[2], r[3]]), yp = keep.map(r => r[4]);
+const p = CL.perceptron(Xp, yp), P = C.iris_perceptron, nv = CL.novikoff(Xp, yp, p.w, p.b);
+if (p.log.length !== P.mistakes || p.epochs !== P.epochs) throw new Error("iris perceptron differs from Python");
+close(nv.bound, P.bound, 1e-9);
+const xor = CL.perceptron(OR, [0, 1, 1, 0]);
+const n = (v: number) => (Math.abs(v) < 1e-9 ? 0 : +v.toFixed(4));
+const vec = (w: number[], b: number) => `(${w.map(n).join(",\\ ")})`;
+const code = ["# tools/make_classic.py", pySource("tools/make_classic.py", "perceptron"), "", "", pySource("tools/make_classic.py", "novikoff")].join("\n");
+const setosa = keep.filter(r => r[4] === 0).length;
+const quiz = [
+  { q: "When does the perceptron change its weights?", options: ["Only when it gets an example wrong", "After every example", "Only at the end of an epoch", "When the error is large"], answer: 0,
+    why: "The error y − ŷ is 0 for a right answer, so the update adds nothing. Every change is a correction." },
+  { q: `On OR, the rule ends at w = (1, 1), b = −1 after ${o.log.length} mistakes with η = 1. What happens with η = 0.1?`, options: ["The same 5 mistakes; the weights end at (0.1, 0.1), b = −0.1", "Ten times as many mistakes", "It never finishes", "Fewer mistakes"], answer: 0,
+    why: "Starting from zero, every weight is η times a sum of whole numbers, and the step function only looks at the sign. Scaling all weights by η changes no prediction." },
+  { q: `Novikoff's theorem bounds the mistakes by (R/γ)². For the petals that bound is ${Math.round(P.bound)}, and the rule made ${P.mistakes}. Is the theorem wrong?`, options: ["No: it is a worst-case ceiling, valid for every order of the flowers", "Yes, the bound should equal the mistakes", "The flowers are not separable", "R was measured wrong"], answer: 0,
+    why: "It promises at most that many mistakes for any order and any separable data with that margin and radius. Here the real count is far under it." },
+  { q: `Why does the rule never stop on XOR (${xor.log.length} mistakes in 100 epochs)?`, options: ["No straight line puts (0,1) and (1,0) on one side and (0,0) and (1,1) on the other", "The learning rate is too high", "XOR has too few examples", "The weights started at zero"], answer: 0,
+    why: "A perceptron draws one straight line. XOR needs two, which is what the hidden layer of Lesson C1 adds." },
+];
+---
+<Textbook id="perceptron-rule" hl="The perceptron rule:" rest="learning from mistakes" description="Track B, stage 2: Rosenblatt's 1958 rule learns OR in 5 mistakes and separates two iris species in 4; Novikoff's bound says why it must stop, and XOR shows when it cannot." minutes={11} needs="lesson B1" syms={["wb", "eta", "y", "margin", "radius"]} model={false} foot={"Every number on this page is computed from <code>data/iris.csv</code> by <code>tools/make_classic.py</code> and again in your browser by <code>js/classic.js</code>; a test checks they agree."} scripts={["js/classic.js", "js/plot2d.js", "js/play.js", "js/d-prule.js"]}>
+  <script type="application/json" id="iris" set:html={JSON.stringify(IRIS)} />
+  <TbAngle k="intuition">
+    <p>Linear regression predicts a number. To sort things into two kinds, Frank Rosenblatt's <strong class="hl">perceptron</strong> (1958) adds up its weighted inputs and answers 1 if the total is at least zero, 0 if not. Everything on one side of a straight line is a 1.</p>
+    <p>It learns by its mistakes. Show it one example at a time. If it is right, change nothing. If it said 0 and should have said 1, add the example to the weights; if the other way round, subtract it. The line swings towards the point it missed.</p>
+    <p>On the OR gate it is right everywhere after {o.log.length} mistakes. On the {keep.length} training flowers that are setosa or versicolor, using only the petal length and width, it needs {P.mistakes} mistakes and {P.epochs} passes, and then gets all {P.test_n} test flowers of those two species right. On XOR it never stops: no straight line can do XOR.</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <p>Each step is one mistake and the line it moves. Points on the shaded side get the answer 1. The ringed point is the one the rule just corrected, and the dashed line is where the line was before. Press Play to run every mistake in turn.</p>
+    <div class="explorer">
+      <div class="seg wrap" role="group" aria-label="Which data"><span class="seg-l">Data</span><button type="button" data-ds="or" aria-pressed="true">OR</button><button type="button" data-ds="iris" aria-pressed="false">Iris petals</button><button type="button" data-ds="xor" aria-pressed="false">XOR</button></div>
+      <canvas id="pr-plot" width="720" height="420" role="img" aria-labelledby="pr-cap"></canvas>
+      <div class="row-btns"><button type="button" class="btn primary press" id="pr-play">Play the mistakes</button><button type="button" class="btn press" id="pr-next">Next mistake</button><button type="button" class="btn press" id="pr-end">Jump to the end</button><button type="button" class="btn press" id="pr-reset">Start again</button></div>
+      <p class="status" id="pr-cap" aria-live="polite"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>Inputs <Eq inline t={String.raw`\mathbf{x}`} />, weights <Eq inline t={String.raw`\mathbf{w}`} />, bias <Eq inline t="b" />, answers <Sym k="y" t="y" /> of 0 or 1:</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`\hat y = \begin{cases} 1 & \text{if } \mathbf{w}^\top \mathbf{x} + b \ge 0 \\ 0 & \text{otherwise} \end{cases}`} label="the prediction is 1 if w dot x plus b is at least zero, else 0" /><p>The perceptron: one straight line, <Eq inline t={String.raw`\mathbf{w}^\top \mathbf{x} + b = 0`} />.</p></li>
+      <li><Eq t={String.raw`\mathbf{w} \leftarrow \mathbf{w} + \eta\,(y - \hat y)\,\mathbf{x}, \qquad b \leftarrow b + \eta\,(y - \hat y)`} label="add eta times the error times x to w, and eta times the error to b" /><p>The rule, with learning rate <Sym k="eta" t={String.raw`\eta`} />. The error <Eq inline t={String.raw`y - \hat y`} /> is 0, +1 or −1.</p></li>
+      <li><Eq t={String.raw`\text{mistakes} \le \left(\frac{R}{\gamma}\right)^{2}`} label="the number of mistakes is at most R over gamma, squared" /><p>Novikoff (1962): if some line separates the data with margin <Sym k="margin" t={String.raw`\gamma`} /> (every point at least that far from it, measured along the unit direction <Eq inline t={String.raw`(\mathbf{w}, b)/\lVert(\mathbf{w}, b)\rVert`} />) and every input with its constant 1 has length at most <Sym k="radius" t="R" />, the rule makes at most this many mistakes, in any order.</p></li>
+    </ol>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>OR, in the order (0,0), (0,1), (1,0), (1,1), with η = 1, starting from <Eq inline t={String.raw`\mathbf{w} = (0, 0),\ b = 0`} />. Only the mistakes:</p>
+    <table class="tbl hand-t"><thead><tr><th scope="col">pass</th><th scope="col">example</th><th scope="col">error</th><th scope="col">new w</th><th scope="col">new b</th></tr></thead>
+      <tbody>{o.log.map((m: any) => <tr><td>{m.epoch + 1}</td><td>({OR[m.i].join(", ")})</td><td>{m.e > 0 ? "+1" : "−1"}</td><td>({m.w.join(", ")})</td><td>{m.b}</td></tr>)}</tbody></table>
+    <ol class="walk">
+      <li><b>First mistake.</b> At (0,0) the sum is 0, so it answers 1; OR says 0. Error −1: <Eq inline t={String.raw`b = 0 - 1 = -1`} />.</li>
+      <li><b>The end.</b> <Eq inline t={String.raw`\mathbf{w} = (1, 1),\ b = -1`} />: the line <Eq inline t={String.raw`x_1 + x_2 = 1`} />. The sum is −1 at (0,0) and at least 0 everywhere else.</li>
+      <li><b>The bound.</b> The line <Eq inline t={String.raw`2x_1 + 2x_2 - 1 = 0`} /> separates OR with <Eq inline t={String.raw`\gamma = ${C.or.gamma.toFixed(4)}`} /> = 1/3, and <Eq inline t={String.raw`R = \sqrt{3}`} />, the length of (1, 1, 1). So at most <Eq inline t={String.raw`(\sqrt 3 \cdot 3)^2 = ${Math.round(C.or.bound)}`} /> mistakes; it made {o.log.length}.</li>
+      <li><b>The petals.</b> The final line <Eq inline t={String.raw`${n(p.w[0])}\,\text{length} + ${n(p.w[1])}\,\text{width} ${n(p.b)} = 0`} /> has margin <Eq inline t={String.raw`\gamma = ${P.gamma.toFixed(4)}`} /> on the {keep.length} flowers and <Eq inline t={String.raw`R = ${P.R.toFixed(3)}`} />, so the bound is {Math.round(P.bound).toLocaleString("en")}. It made {P.mistakes}.</li>
+    </ol>
+    <p class="ok-line" id="hand-ok"></p>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>From <code>tools/make_classic.py</code>: the rule, and the bound measured with the line it found.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Train on the {keep.length} petal flowers ({setosa} setosa, {keep.length - setosa} versicolor) with another learning rate, or in a shuffled order. Watch which numbers change.</p>
+    <div class="try">
+      <div class="opt-form">
+        <label class="lbl" for="t-eta">Learning rate η<select id="t-eta"><option>0.01</option><option>0.1</option><option selected>1</option><option>7.3</option></select></label>
+        <label class="lbl" for="t-ord">Order<select id="t-ord"><option value="0">As listed</option><option value="1">Shuffled, seed 1</option><option value="2">Shuffled, seed 2</option><option value="3">Shuffled, seed 3</option></select></label>
+      </div>
+      <div class="row-btns"><button type="button" class="btn primary press" id="t-run">Train</button></div>
+      <canvas id="pt-plot" width="720" height="420" role="img" aria-labelledby="t-cap"></canvas>
+      <p class="status" id="t-cap" aria-live="polite"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="perceptron-rule" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Rosenblatt, F. (1958). <cite>The perceptron: a probabilistic model for information storage and organization in the brain</cite>. Psychological Review 65(6), 386–408.</li>
+    <li>Novikoff, A. B. J. (1962). <cite>On convergence proofs on perceptrons</cite>. Symposium on the Mathematical Theory of Automata 12, 615–622.</li>
+    <li>Minsky, M. and Papert, S. (1969). <cite>Perceptrons</cite>. MIT Press. Why one layer cannot compute XOR.</li>
+    <li>Fisher, R. A. (1936). <cite>The use of multiple measurements in taxonomic problems</cite>. Annals of Eugenics 7(2), 179–188.</li>
+  </ol>
+</Textbook>

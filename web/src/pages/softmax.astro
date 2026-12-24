@@ -1,0 +1,103 @@
+---
+// Track A, stage 4: probability and softmax, with the lesson model's 768 next-token scores after the lesson question.
+// tools/make_foundations.py computes them with the Python package; this page recomputes them from docs/model.js at
+// build time (the browser's own TB.forward) and stops if any differ.
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Sym from "../components/Sym.astro";
+import Quiz from "../components/Quiz.astro";
+import { pySource } from "../lib/data.js";
+import { F, M, E, check, f, promptIds } from "../lib/found.js";
+
+const S = F.softmax, ids = promptIds(), z = Array.from(M.TB.forward(ids).logits as Float64Array), V = z.length;
+if (V !== S.V) throw new Error(`${V} scores, Python says ${S.V}`);
+const zmax = check(Math.max(...z), S.max, 2e-5, "max"), sumExp = check(z.reduce((s, v) => s + Math.exp(v - zmax), 0), S.sum_exp, 2e-5, "sum exp");
+const soft = (t: number) => { const m = zmax / t, e = z.map(v => Math.exp(v / t - m)), s = e.reduce((a, v) => a + v, 0); return e.map(v => v / s); };
+const p = soft(1), order = z.map((_, k) => k).sort((a, b) => z[b] - z[a]);
+const top = order.slice(0, 6).map((k, n) => { check(z[k], S.top[n][1], 2e-5, `z ${n}`); check(p[k], S.top[n][2], 2e-5, `p ${n}`); return { piece: E.piece(k), z: z[k], p: p[k] }; });
+if (top.map(t => t.piece).join("|") !== S.top.map((t: any) => t[0]).join("|")) throw new Error("top tokens differ from Python");
+const temps = [0.5, 1, 2].map(t => { const q = soft(t); return { t, top: order.slice(0, 3).map((k, n) => ({ piece: E.piece(k), p: check(q[k], S.temps[String(t === 1 ? "1.0" : t === 2 ? "2.0" : t)][n][1], 2e-5, `T ${t}`) })) }; });
+const ans = E.encode(S.answer)[0], pa = check(p[ans], S.p_answer, 2e-5, "p answer"), ce = check(-Math.log(pa), S.ce, 2e-5, "ce");
+const uni = check(Math.log(V), S.uniform_ce, 1e-9, "uniform"), ent = check(-p.reduce((s, v) => s + (v > 0 ? v * Math.log(v) : 0), 0), S.entropy, 2e-5, "entropy");
+const answer = E.textOf(E.generate("aligned", ids, { temperature: 0 }));
+const pc = (v: number, d = 1) => (100 * v).toFixed(d) + "%", tok = (s: string) => JSON.stringify(s);
+const ratio = Math.exp(top[0].z - top[1].z);
+const code = ["# tools/make_foundations.py", pySource("tools/make_foundations.py", "softmax")].join("\n");
+const quiz = [
+  { q: "Two tokens have scores 3 and 1, and every other token is far below. Roughly what chance does softmax give the first?", options: ["88%", "75%", "67%", "100%"], answer: 0,
+    why: "e³ / (e³ + e¹) = 1 / (1 + e⁻²) = 0.881. Only the difference of the scores matters: 2 apart means e² ≈ 7.4 times as likely." },
+  { q: "What does subtracting the largest score before exponentiating change?", options: ["Nothing in the answer; it only stops e^score from overflowing", "It makes the top token less likely", "It makes the probabilities add to more than 1", "It changes the temperature"], answer: 0,
+    why: `The same amount is taken off every score, so every e^score is divided by the same number, which the normalising cancels. Here the top score is ${f(zmax, 2)}, and e to that is about ${Math.exp(zmax).toExponential(1)}.` },
+  { q: `At temperature 2, the lesson model's top token gets ${pc(temps[2].top[0].p)}; at 0.5, ${pc(temps[0].top[0].p)}. What does a higher temperature do?`, options: ["Divides the scores by more, so they are closer together and the chances flatter", "Adds noise to the weights", "Makes the top token more likely", "Changes which token scores highest"], answer: 0,
+    why: "Dividing every score by τ shrinks their differences when τ > 1 and stretches them when τ < 1. The order never changes." },
+  { q: `The model gives the right next token ${pc(pa)}. Its cross-entropy is ${f(ce)}. What would a model that guessed evenly among all ${V} tokens score?`, options: [f(uni), "0", "1", f(1 / V)], answer: 0,
+    why: `Each token would get 1/${V}, and −log(1/${V}) = log ${V} = ${f(uni)}. Training pushes the loss down from there.` },
+];
+---
+<Textbook id="softmax" hl="Probability and softmax:" rest="scores into chances" description="Track A, stage 4: the lesson model ends with 768 scores; softmax turns them into chances that add to one, temperature reshapes them, and cross-entropy grades them." minutes={10} needs="lesson A1" syms={["z", "p", "tau", "vocab", "ce"]} foot={"Every number on this page is computed from the lesson model's weights (<code>docs/model.js</code>), at build time and again in your browser, and checked against the Python package by <code>tools/make_foundations.py</code>."} scripts={["js/play.js", "js/a-softmax.js"]}>
+  <TbAngle k="intuition">
+    <p>Asked <em>{F.question}</em>, the lesson model's last step gives a <strong class="hl">score</strong> to every one of its {V} tokens: how well each would fit next. The top two are {tok(top[0].piece)} at {f(top[0].z, 2)} and {tok(top[1].piece)} at {f(top[1].z, 2)}. Scores can be any number, negative or large; they are not chances yet.</p>
+    <p><strong class="hl">Softmax</strong> makes them chances: raise <Eq inline t="e" /> to each score, then divide by the total, so every chance is positive and they add up to 1. Only differences count: {tok(top[0].piece)} is {f(top[0].z - top[1].z, 2)} ahead of {tok(top[1].piece)}, so it is <Eq inline t={String.raw`e^{${f(top[0].z - top[1].z, 2)}} \approx ${f(ratio, 1)}`} /> times as likely: {pc(top[0].p)} against {pc(top[1].p)}. The model picks {tok(top[0].piece)} and goes on: <em>{answer}</em></p>
+    <p>Divide the scores by a <strong class="hl">temperature</strong> first and the chances get sharper (below 1) or flatter (above 1). And training grades the chances with <strong class="hl">cross-entropy</strong>, minus the log of the chance given to the right token: {f(ce)} here, against {f(uni)} for a model that guessed evenly.</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <p>The eight most likely next tokens after the lesson question, at three temperatures, or swept from 0.2 to 3. The order never changes; the shares do.</p>
+    <div class="explorer">
+      <div class="seg wrap" role="group" aria-label="Temperature"><span class="seg-l">Temperature</span><button type="button" data-t="0.5" aria-pressed="false">0.5</button><button type="button" data-t="1" aria-pressed="true">1</button><button type="button" data-t="2" aria-pressed="false">2</button></div>
+      <div class="row-btns"><button type="button" class="btn primary press" id="sm-play">Sweep the temperature</button></div>
+      <div class="bars" id="sm-bars"></div>
+      <p class="status" id="sm-cap" aria-live="polite"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>Scores <Sym k="z" t="z" />, one per token of the vocabulary <Sym k="vocab" t={String.raw`\lvert\mathcal{V}\rvert = ${V}`} />, and a temperature <Sym k="tau" t={String.raw`\tau`} />:</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`p_i = \frac{e^{z_i/\tau}}{\sum_{j} e^{z_j/\tau}} = \frac{e^{(z_i - m)/\tau}}{\sum_{j} e^{(z_j - m)/\tau}}, \quad m = \max_j z_j`} label="p i is e to the z i over tau, divided by the sum over j of e to the z j over tau; the same with the maximum m subtracted from every score" /><p>Softmax. Taking off the largest score <Eq inline t="m" /> changes nothing and keeps every exponent at or below 0.</p></li>
+      <li><Eq t={String.raw`\sum_i p_i = 1, \qquad \frac{p_i}{p_k} = e^{(z_i - z_k)/\tau}`} label="the probabilities add to 1, and the ratio of two is e to the difference of their scores over tau" /><p>The chances add to 1, and two of them compare by the difference of their scores alone.</p></li>
+      <li><Eq t={String.raw`\mathcal{L} = -\log p_y, \qquad -\log \tfrac{1}{\lvert\mathcal{V}\rvert} = \log \lvert\mathcal{V}\rvert`} label="the loss is minus log p y; for an even guess it is log of the vocabulary size" /><p>The <Sym k="ce" t={String.raw`-\log p_y`} /> of the right token <Eq inline t="y" />, and its value for an even guess.</p></li>
+      <li><Eq t={String.raw`H(p) = -\sum_i p_i \log p_i`} label="the entropy H of p is minus the sum of p i log p i" /><p>Entropy: how spread out the chances are, 0 when one token takes all.</p></li>
+    </ol>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>The six highest scores, with the largest, <Eq inline t={String.raw`m = ${f(zmax)}`} />, taken off:</p>
+    <div class="tbl-wrap"><table class="tbl hand-t"><thead><tr><th scope="col">token</th><th scope="col">score <Eq inline t="z" /></th><th scope="col"><Eq inline t="z - m" /></th><th scope="col"><Eq inline t="e^{z - m}" /></th><th scope="col"><Eq inline t="p" /></th></tr></thead>
+      <tbody>{top.map(t => <tr><td>{tok(t.piece)}</td><td>{f(t.z)}</td><td>{f(t.z - zmax)}</td><td>{f(Math.exp(t.z - zmax), 6)}</td><td>{f(t.p, 6)}</td></tr>)}</tbody></table></div>
+    <ol class="walk">
+      <li><b>Add up.</b> <Eq inline t={String.raw`e^{z - m}`} /> over all {V} tokens, not just these six: {f(sumExp, 6)}.</li>
+      <li><b>Divide.</b> <Eq inline t={String.raw`p(\text{${top[0].piece.trim()}}) = 1 / ${f(sumExp, 6)} = ${f(top[0].p, 6)}`} />.</li>
+      <li><b>Temperature.</b> Divide the scores by 0.5 first and {tok(temps[0].top[0].piece)} gets {pc(temps[0].top[0].p)}; by 2, {pc(temps[2].top[0].p)}.</li>
+      <li><b>Cross-entropy.</b> The model's answer starts with {tok(S.answer)}: <Eq inline t={String.raw`-\ln ${f(pa, 6)} = ${f(ce)}`} />. An even guess: <Eq inline t={String.raw`\ln ${V} = ${f(uni)}`} />.</li>
+      <li><b>Entropy.</b> <Eq inline t={String.raw`H = ${f(ent)}`} /> nats, about the spread of <Eq inline t={String.raw`e^{${f(ent, 3)}} \approx ${f(Math.exp(ent), 2)}`} /> equally likely tokens.</li>
+    </ol>
+    <p class="ok-line" id="hand-ok"></p>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>From <code>tools/make_foundations.py</code>. The model's own sampler (<code>engine.js</code>, <code>sampleNext</code>) does the same, then draws a token from the chances.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Ask your own question and set the temperature. The model runs in your browser; the bars are its chances for the first token of the answer. It is a small model trained on weather questions, so it is surest on those.</p>
+    <div class="try">
+      <form class="own" id="sm-form" autocomplete="off"><label for="sm-in" class="sr-only">Your question</label><input id="sm-in" value="Is it cold in Paris today?" maxlength="80" spellcheck="false"><button type="submit">Score the next token</button></form>
+      <label class="lbl" for="sm-t"><span>temperature <Eq inline t={String.raw`\tau`} /> = <b id="v-t"></b></span><input type="range" id="sm-t" min="0.1" max="3" step="0.05" value="1"></label>
+      <div class="bars" id="try-bars"></div>
+      <p class="status" id="try-cap" aria-live="polite"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="softmax" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Bridle, J. S. (1990). <cite>Probabilistic Interpretation of Feedforward Classification Network Outputs, with Relationships to Statistical Pattern Recognition</cite>. Neurocomputing, NATO ASI Series F68, Springer.</li>
+    <li>Goodfellow, I., Bengio, Y. and Courville, A. (2016). <cite>Deep Learning</cite>, sections 4.1 and 6.2.2. MIT Press. <a href="https://www.deeplearningbook.org/">deeplearningbook.org</a></li>
+    <li>Shannon, C. E. (1948). <cite>A Mathematical Theory of Communication</cite>. Bell System Technical Journal 27.</li>
+  </ol>
+</Textbook>

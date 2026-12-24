@@ -41,7 +41,7 @@ What it shows:
 - **Squeezing alone keeps it steady, but blurs everything.** The far positions stay at 4.12 instead of 4.73. But neighbours are now only a quarter-step apart in angle, which is also new to the model. So even the first 64 positions get worse (4.03).
 - **A little training fixes most of it, and the two fixes add up.** After 200 steps on 256-token pieces (about a tenth of one pass over the novels), the plain model reaches 3.67 far out. The squeezed one reaches **3.40**, as good as inside its old window. That is the recipe real long-context models use.
 
-The [advanced lab](https://Normansrule.github.io/transparent-transformer-llm/advanced.html#long) draws the loss at every position.
+The [advanced lab](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/advanced.html#long) draws the loss at every position.
 
 ## Run it
 

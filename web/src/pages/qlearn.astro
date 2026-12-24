@@ -1,0 +1,145 @@
+---
+// Track F (classic AI), lesson 4: Q-learning. The robot learns the slippery bridge of lesson 3 from experience alone,
+// then with four features and their weights, whose update is one step of gradient descent; the weights carry over
+// to a hall it has never seen. web/public/js/mdp.js is the twin of transparent_transformer/classic_mdp.py
+// (tests/test_classic_mdp.py checks every Q-value, weight and episode). Every number below is computed at build time.
+import fs from "node:fs";
+import path from "node:path";
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Quiz from "../components/Quiz.astro";
+import { ROOT } from "../lib/data.js";
+import { twins } from "../lib/classicai.js";
+
+const M = twins("mdp.js").MDP, B = M.BRIDGE, H = M.HALL;
+const TAB = { episodes: 500, alpha: 0.5, epsilon: 0.2, seed: 1 }, FEA = { episodes: 1000, alpha: 0.1, epsilon: 0.2, seed: 1 };
+const RUNS = 1000, SEEDS = 10;
+const vi = M.valueIteration(B), hv = M.valueIteration(H), Dh = M.chargerDistance(H);
+const best = M.runPolicy(B, (k: number) => vi.policy.get(k)), hallBest = M.runPolicy(H, (k: number) => hv.policy.get(k));
+const tab = M.learner(B, { seed: TAB.seed }).run(TAB.episodes);
+const tabRun = M.runPolicy(B, (k: number) => tab.policy(k));
+const cells = [...vi.policy.keys()], agree = cells.filter((k: number) => tab.policy(k) === vi.policy.get(k)).length;
+const firstC = tab.log.findIndex((x: any) => x.end === "C") + 1, pits10 = tab.log.slice(0, 10).filter((x: any) => x.end === "P").length;
+const late = tab.log.slice(-100), lateC = late.filter((x: any) => x.end === "C").length, lateP = late.filter((x: any) => x.end === "P").length;
+const tabSeeds = Array.from({ length: SEEDS }, (_, i) => { const t = M.learner(B, { seed: i + 1 }).run(TAB.episodes); return M.runPolicy(B, (k: number) => t.policy(k)).C; });
+const hallPol = (w: number[]) => (k: number) => M.ACTIONS[M.greedy(M.ACTIONS.map((a: string) => M.dot(w, M.features(H, Dh, k, a, 0.2))))];
+const fea = M.learner(B, { kind: "features", seed: FEA.seed }).run(FEA.episodes);
+const feaRun = M.runPolicy(B, (k: number) => fea.policy(k)), feaHall = M.runPolicy(H, hallPol(fea.w));
+const blank = M.runPolicy(H, () => "north");
+const feaSeeds = Array.from({ length: SEEDS }, (_, i) => { const f = M.learner(B, { kind: "features", seed: i + 1 }).run(FEA.episodes); return [M.runPolicy(B, (k: number) => f.policy(k)).C, M.runPolicy(H, hallPol(f.w)).C]; });
+if (Math.max(...fea.trace.flat().map(Math.abs)) > 50) throw new Error("qlearn: the weights ran away");
+if (!(fea.w[1] < 0 && fea.w[2] < 0 && fea.w[3] > 0)) throw new Error("qlearn: expected distance and pits to count against a move, the charger for it");
+if (feaHall.C < hallBest.C - 60) throw new Error("qlearn: the bridge's weights should nearly match the best plan in the hall");
+// by hand: the first time the robot with features slides or steps into a pit, one weight update
+const L = M.learner(B, { kind: "features", seed: FEA.seed }); let before: number[] = [], step: any = null;
+for (let i = 0; i < 100000 && !step; i++) { before = L.w.slice(); const x = L.step(); if (M.at(B, x.to) === "P") step = x; }
+const after = L.w.slice();
+const qBefore = M.dot(before, step.f);
+for (let j = 0; j < 4; j++) if (Math.abs(after[j] - (before[j] + FEA.alpha * step.delta * step.f[j])) > 1e-12) throw new Error("qlearn: the hand update disagrees");
+if (Math.abs(step.delta - (step.reward - qBefore)) > 1e-12) throw new Error("qlearn: a pit ends the run, so the target is the reward alone");
+const src = fs.readFileSync(path.join(ROOT, "web/public/js/mdp.js"), "utf-8");
+const c0 = src.indexOf("    L.step = () => {"), c1 = src.indexOf("      L.s = t; L.ret += rw;");
+const code = src.slice(c0, c1).replace(/^ {4}/gm, "").trim();
+const data = { bridge: B, hall: H, tab: TAB, fea: FEA, best: best.mean, features: M.FEATURES };
+const f2 = (v: number) => (Math.round(v * 100) / 100).toFixed(2).replace("-", "−"), f3 = (v: number) => (Math.round(v * 1000) / 1000).toString().replace("-", "−");
+const at = (k: number) => { const [r, c] = M.rc(k); return `row ${r}, column ${c}`; };
+const pc = (n: number) => n.toLocaleString("en");
+const quiz = [
+  { q: "Value iteration needed the chances of sliding. What does Q-learning need instead?", options: ["Only what happens when it tries moves: where it ended up and the reward", "The same chances", "A map of the pits", "A teacher's moves"], answer: 0,
+    why: "Each update uses one real move: the reward and the cell it landed in. The chances of sliding are never written down; they show up in how often each outcome happens." },
+  { q: "Why does the robot sometimes pick a random move (ε = 0.2)?", options: ["Without it, it might never try the moves that turn out better", "To fall into pits on purpose", "To slow learning", "Because the floor is slippery"], answer: 0,
+    why: `This is exploration. The cost shows in the last 100 practice runs: ${lateC} reached the charger and ${lateP} fell. Played without exploring, its plan reaches the charger ${pc(tabRun.C)} times in ${pc(RUNS)}.` },
+  { q: "The weights update is w ← w + α δ f. Which loss is this a gradient-descent step on?", options: ["Half the squared gap between the target and Q, with the target held fixed", "Cross-entropy", "The number of pits", "The reward"], answer: 0,
+    why: "With L = ½(y − w·f)², the gradient is −(y − w·f) f = −δ f, so w − α∇L = w + α δ f. The same rule, on a different loss, trains the language models in Tracks C and D." },
+  { q: "Why can the robot with features cross a hall it has never seen, when the table cannot?", options: ["Its weights describe what makes any move good, not one cell", "It memorised the hall", "The hall is easier", "It uses value iteration"], answer: 0,
+    why: `The table has a row per cell of the bridge, so in the hall it knows nothing (${pc(blank.C)} of ${pc(RUNS)}). The weights say "closer to the charger is good, next to a pit is bad", which holds anywhere: ${pc(feaHall.C)} of ${pc(RUNS)}, against ${pc(hallBest.C)} for the best plan.` },
+];
+---
+<Textbook id="qlearn" hl="Learning from reward:" rest="Q-learning" model={false} description="Track F: the robot learns the slippery bridge by trying, with Q-learning. Watch the Q-values fill in live, then learn four weights instead of a table: the update is a gradient-descent step, and the weights carry over to a hall the robot has never seen." minutes={16} needs="Values: a robot on a slippery bridge" syms={[]} foot={`Q-learning runs live in your browser in <code>js/mdp.js</code>, draw for draw the same as <code>transparent_transformer/classic_mdp.py</code> (the tests check every Q-value and weight). The robot, the floors and the drawings are this course's own.`} scripts={["js/robotworld.js", "js/mdp.js", "js/play.js", "js/f-qlearn.js"]}>
+  <TbAngle k="intuition">
+    <p>Value iteration solved the bridge because it was told how the floor behaves: the chance of sliding, and where the pits are. A robot in a new place isn't told. It has to learn by trying moves and seeing what happens. This is <strong class="hl">reinforcement learning</strong>: learning from rewards rather than from right answers.</p>
+    <p><strong class="hl">Q-learning</strong> keeps a table with one number for each cell and each move: <Eq inline t="Q(s, a)" />, how good it thinks that move is. After every move, it compares its guess with what happened: the reward, plus the discounted best guess from the cell it landed in. Then it moves its guess part of the way, α = {TAB.alpha}, towards that. It mostly takes its best move, but one time in five it picks a random move, so it keeps exploring.</p>
+    <p>Here the robot starts knowing nothing. In its first 10 runs it falls into a pit {pits10} times, and it first finds the charger in run {firstC}. After {TAB.episodes} runs, its plan reaches the charger {pc(tabRun.C)} times in {pc(RUNS)}, and it matches value iteration's move in {agree} of the {cells.length} cells.</p>
+    <p>A table only knows the cells it has visited. So the second half of this lesson swaps the table for four <strong class="hl">features</strong> of a move, each with a <strong class="hl">weight</strong>. The features are: a constant 1, the distance to the charger, whether a pit is near, and the chance of reaching the charger. The robot learns the four weights instead. Each update is one step of <strong class="hl">gradient descent</strong>, the rule that trains every network in this course. Because weights describe what makes any move good, the robot can use them in a hall it has never seen.</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <div class="explorer">
+      <h3 class="pic-h">The robot learning the bridge</h3>
+      <p class="pic-sub">Each cell is split into four triangles, one per move: green means the robot expects that move to go well, pink badly. The dot marks its best move. The pink trail shows its last moves.</p>
+      <div class="seg wrap" role="group" aria-label="Speed" id="ql-speed"><span class="seg-l">Speed</span><button type="button" data-v="1" aria-pressed="true">one move</button><button type="button" data-v="0" aria-pressed="false">a run at a time</button><button type="button" data-v="-20" aria-pressed="false">20 runs at a time</button></div>
+      <div class="row-btns"><button type="button" class="btn primary press" id="ql-play">Learn</button><button type="button" class="btn press" id="ql-reset">Start again</button></div>
+      <div class="rw-wrap"><canvas id="ql-cv" role="img" aria-label="The bridge, each cell split into four triangles coloured by the robot's guess for each move, with the robot and its trail"></canvas></div>
+      <p class="status" id="ql-cap" aria-live="polite"></p>
+      <p class="status" id="ql-eq" aria-live="off"></p>
+      <h3 class="pic-h">Reward per run</h3>
+      <p class="pic-sub">Each run's total reward (pale) and the average of the last 20 (strong). The dashed line is the best plan's average from value iteration, {f2(best.mean)}. With exploration switched on, the learner stays a little below it.</p>
+      <div class="rw-wrap"><canvas id="ql-chart" role="img" aria-label="Reward per run, rising towards the best plan's average"></canvas></div>
+
+      <h3 class="pic-h">Four weights instead of a table</h3>
+      <p class="pic-sub">The same robot learns four weights on the bridge. The lines show each weight run by run; each run's moves jostle them, but they stay put on average. Below, the plan those weights give in a hall the robot has never seen: each arrow is the move with the highest <Eq inline t={String.raw`w \cdot f`} />.</p>
+      <div class="row-btns"><button type="button" class="btn primary press" id="fq-play">Play the weights</button><button type="button" class="btn press" id="fq-walk">Send the robot through the hall</button></div>
+      <div class="rw-wrap"><canvas id="fq-chart" role="img" aria-label="The four weights changing run by run"></canvas></div>
+      <ul class="rw-key" id="fq-key" aria-label="Weights now"></ul>
+      <div class="rw-wrap"><canvas id="fq-cv" role="img" aria-label="The hall, with the plan from the learned weights as arrows"></canvas></div>
+      <p class="status" id="fq-cap" aria-live="polite"></p>
+      <table class="tk-tab"><thead><tr><th scope="col">Robot</th><th scope="col">Bridge: reached the charger (of {pc(RUNS)})</th><th scope="col">Hall: reached the charger (of {pc(RUNS)})</th></tr></thead><tbody>
+        <tr><td>Best plan (value iteration)</td><td>{pc(best.C)}</td><td>{pc(hallBest.C)}</td></tr>
+        <tr><td>Q-table, {TAB.episodes} runs on the bridge</td><td>{pc(tabRun.C)}</td><td>{pc(blank.C)} (it knows no hall cells)</td></tr>
+        <tr><td>Four weights, {pc(FEA.episodes)} runs on the bridge</td><td>{pc(feaRun.C)}</td><td>{pc(feaHall.C)}</td></tr>
+      </tbody></table>
+      <p class="note">Learning again with seeds 1 to {SEEDS}: the table's plan reached the charger at least 975 times in {tabSeeds.filter(x => x >= 975).length} of {SEEDS} seeds (worst {pc(Math.min(...tabSeeds))}). The weights did at least as well as seed 1 in the hall in {feaSeeds.filter(x => x[1] >= feaHall.C).length} of {SEEDS} seeds.</p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>After a move from <Eq inline t="s" /> with move <Eq inline t="a" />, reward <Eq inline t="r" /> and landing cell <Eq inline t="s'" />:</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`y = r + \gamma \max_{a'} Q(s', a') \qquad (y = r \text{ if the run ends at } s')`} label="the target y equals r plus gamma times the best Q at s prime, or just r if the run ends there" /><p>The <strong>target</strong>: what happened, plus the robot's own best guess from where it landed.</p></li>
+      <li><Eq t={String.raw`\delta = y - Q(s, a), \qquad Q(s, a) \leftarrow Q(s, a) + \alpha\, \delta`} label="delta equals y minus Q of s and a; Q of s and a becomes Q plus alpha times delta" /><p>The <strong>temporal-difference error</strong> δ is how surprised the robot was. With step sizes that shrink over time and every move tried often enough, Q settles on the values of the best plan without the robot ever knowing the chances of sliding.</p></li>
+      <li><Eq t={String.raw`a = \begin{cases} \text{a random move} & \text{with chance } \varepsilon \\ \arg\max_a Q(s, a) & \text{otherwise} \end{cases}`} label="a is a random move with chance epsilon, otherwise the move with the highest Q" /><p>The ε-greedy rule (epsilon-greedy) balances trying new moves against using what it knows.</p></li>
+      <li><Eq t={String.raw`Q(s, a) = \mathbf{w} \cdot \mathbf{f}(s, a) = \sum_i w_i f_i(s, a)`} label="Q of s and a equals the weights dotted with the features" /><p>With features, Q is a weighted sum. Four numbers replace the whole table.</p></li>
+      <li><Eq t={String.raw`\mathcal{L}(\mathbf{w}) = \tfrac12 \big(y - \mathbf{w}\cdot\mathbf{f}\big)^2, \qquad \nabla_{\mathbf{w}} \mathcal{L} = -\delta\, \mathbf{f}`} label="the loss L of w is half the square of y minus w dot f; its gradient is minus delta times f" /></li>
+      <li><Eq t={String.raw`\mathbf{w} \leftarrow \mathbf{w} - \alpha \nabla_{\mathbf{w}} \mathcal{L} = \mathbf{w} + \alpha\, \delta\, \mathbf{f}`} label="w becomes w minus alpha times the gradient, which is w plus alpha times delta times f" /><p>This is one step of gradient descent, holding the target <Eq inline t="y" /> fixed. A language model learns with the same step. There, the loss is cross-entropy on the next token, and there are millions of weights instead of four.</p></li>
+    </ol>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>The robot with features, seed {FEA.seed}: the first time it lands in a pit. It was at {at(step.from)} and chose {step.action}{step.explore ? " (a random move)" : ""}{step.slid ? ", and slid" : ""}.</p>
+    <ol class="walk">
+      <li><b>Features of that move:</b> {M.FEATURES.map((n: string, j: number) => `${n} ${f3(step.f[j])}`).join(", ")}.</li>
+      <li><b>Weights before:</b> {before.map(f3).join(", ")}. So <Eq inline t={String.raw`Q = \mathbf{w}\cdot\mathbf{f} = ${f3(qBefore)}`} />.</li>
+      <li><b>Target:</b> the pit ends the run, so <Eq inline t={String.raw`y = r = ${f3(step.reward)}`} /> and <Eq inline t={String.raw`\delta = ${f3(step.reward)} - (${f3(qBefore)}) = ${f3(step.delta)}`} />.</li>
+      <li><b>Update</b> with α = {FEA.alpha}: each weight moves by <Eq inline t={String.raw`\alpha\,\delta\,f_i`} />. Weights after: {after.map(f3).join(", ")}.</li>
+    </ol>
+    <p>Only weights whose feature was on can move. The pit feature was {f3(step.f[2])}, so its weight fell by {f3(before[2] - after[2])}: next time, moves near a pit look worse. The page build checks this update against the code.</p>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>One move and one update, from <code>web/public/js/mdp.js</code>. The table and the weights share the same loop; only the last part differs.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Train both robots again with your own settings and a new random seed. Your browser runs {TAB.episodes} runs for the table and {pc(FEA.episodes)} for the weights, then plays each plan 500 times without exploring.</p>
+    <div class="try">
+      <div class="seg wrap" role="group" aria-label="Exploration" id="ty-eps"><span class="seg-l">ε</span>{[0, 0.05, 0.2, 0.5].map(v => <button type="button" data-v={v} aria-pressed={String(v === 0.2)}>{v}</button>)}</div>
+      <div class="seg wrap" role="group" aria-label="Table step size" id="ty-alpha"><span class="seg-l">Table α</span>{[0.1, 0.5, 0.9].map(v => <button type="button" data-v={v} aria-pressed={String(v === 0.5)}>{v}</button>)}</div>
+      <div class="row-btns"><button type="button" class="btn primary press" id="ty-run">Train both robots</button></div>
+      <div class="bars" id="ty-bars"></div>
+      <p class="note" id="ty-note" aria-live="polite"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="qlearn" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Watkins, C. J. C. H. and Dayan, P. (1992). <cite>Q-learning</cite>. Machine Learning 8. <a href="https://doi.org/10.1007/BF00992698">doi:10.1007/BF00992698</a></li>
+    <li>Sutton, R. S. and Barto, A. G. (2018). <cite>Reinforcement Learning: An Introduction</cite>, 2nd edition, chapters 6 and 9 (semi-gradient methods). MIT Press. <a href="http://incompleteideas.net/book/the-book-2nd.html">incompleteideas.net/book</a></li>
+    <li>Mnih, V. et al. (2015). <cite>Human-level control through deep reinforcement learning</cite>. Nature 518. <a href="https://doi.org/10.1038/nature14236">doi:10.1038/nature14236</a></li>
+  </ol>
+  <script type="application/json" id="ql-data" set:html={JSON.stringify(data)} />
+</Textbook>

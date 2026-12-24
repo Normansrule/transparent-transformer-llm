@@ -1,4 +1,4 @@
-<sub>[🔭 All angles](README.md) · side trip: [parameters explorer](https://Normansrule.github.io/transparent-transformer-llm/parameters.html) · math: [§4.9–4.10](../math/04-backprop-through-the-transformer.md) · try it: [angles explorer](https://Normansrule.github.io/transparent-transformer-llm/angles.html#scale) · [← 11 Sampling](11-sampling.md) · [back to all angles ↺](README.md)</sub>
+<sub>[🔭 All angles](README.md) · side trip: [parameters explorer](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/parameters.html) · math: [§4.9–4.10](../math/04-backprop-through-the-transformer.md) · try it: [angles explorer](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/angles.html#scale) · [← 11 Sampling](11-sampling.md) · [back to all angles ↺](README.md)</sub>
 
 # 🔭 12 · Scale: what changes when models get bigger
 

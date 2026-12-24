@@ -17,7 +17,7 @@ Most respondents said AI output does **not** go straight into their code. They d
 | what studios describe | where the same idea lives |
 |---|---|
 | a human confirms and supervises every use | the coding agent's **approval policy**: risky tools need a yes (frame 3); the harness decides, not the model |
-| AI for debugging and testing, not final code | the evaluation harness: [45 fixed tests](https://Normansrule.github.io/transparent-transformer-llm/harness.html) decide whether a change is an improvement |
+| AI for debugging and testing, not final code | the evaluation harness: [45 fixed tests](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/harness.html) decide whether a change is an improvement |
 | only approved tools, used in approved ways | the tool **registry and schema checks** (frame 3) |
 | people own creative decisions and quality | *agent = harness + model*: responsibility sits in the part people write |
 | protect intellectual property | training data carries its licence: the field trip records every source in `data_real/SOURCES.md`, and the GPT-2 project uses only permissively licensed code |
@@ -28,4 +28,4 @@ Using these tools well is now part of the job in many industries. The survey's p
 
 
 > [!TIP]
-> **Test yourself:** the [AI at work flashcards](https://Normansrule.github.io/transparent-transformer-llm/flashcards.html#ai-at-work) take about five minutes. They are also readable [right here on GitHub](../flashcards/README.md#ai-at-work).
+> **Test yourself:** the [AI at work flashcards](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/flashcards.html#ai-at-work) take about five minutes. They are also readable [right here on GitHub](../flashcards/README.md#ai-at-work).

@@ -1,4 +1,4 @@
-<sub>[🔭 All angles](README.md) · lesson: [2 Tokenization](../stages/02_tokenizer/) · try it: [angles explorer](https://Normansrule.github.io/transparent-transformer-llm/angles.html#tokens) · [next: 2 Embeddings →](02-embeddings.md)</sub>
+<sub>[🔭 All angles](README.md) · lesson: [2 Tokenization](../stages/02_tokenizer/) · try it: [angles explorer](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/angles.html#tokens) · [next: 2 Embeddings →](02-embeddings.md)</sub>
 
 # 🔭 1 · Tokens: cutting text into pieces
 

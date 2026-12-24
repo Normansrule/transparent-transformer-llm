@@ -1,0 +1,136 @@
+---
+// Track D, stage 10: backpropagation through the real lesson model. The gradients come from docs/trainer.js (the
+// browser trainer, checked against the Python package by tests/test_trainer_js.py) with the aligned weights loaded,
+// the loss counts the answer tokens only (as loss.cross_entropy with a mask), and one weight is checked by finite
+// differences in float64 (tb.js TB.forward). tests/test_backprop_lesson.py repeats the numbers in Python.
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Sym from "../components/Sym.astro";
+import Quiz from "../components/Quiz.astro";
+import { pyMethod, model } from "../lib/data.js";
+
+const M = model(), E = M.Engine, Tr = M.Trainer, TB = M.TB, cfg = Object.assign({}, E.config), V = cfg.vocab_size;
+const Q = "What is the weather in Los Angeles?", NEW = " It is sunny and warm in Los Angeles today.", LR = 0.05;
+const prompt = E.formatPrompt(Q), P = E.encode(prompt).length, END = E.encode("<|end|>")[0];
+const own = E.textOf(E.generate("aligned", E.encode(prompt), { temperature: 0 }));
+const ids = E.encode(prompt + NEW + "<|end|>"), T = ids.length - 1, nAns = T - (P - 1);
+const nParams = Tr.paramCount(cfg);
+function pass(m: any) { m.keepStreamGrads = true; const lg = m.forward(Int32Array.from(ids.slice(0, T)), 1, T); const c = TB.ce(lg, ids.slice(1), P - 1, V); return { c, G: m.backward(c.d), lg }; }
+const say = (m: any, q = Q) => E.decode(m.generate(E.encode(E.formatPrompt(q)), 24, { temperature: 0, stop: END })).trim();
+const m = new Tr.Model(cfg, E.weights("aligned")), first = pass(m);
+const norm = (a: ArrayLike<number>) => Math.sqrt(Array.from(a).reduce((s, v) => s + v * v, 0));
+const groups = Object.keys(first.G).map(k => ({ k, n: norm(first.G[k]) })).sort((a, b) => b.n - a.n);
+const streamPos = (m.streamGrads as Float32Array[]).map(g => Array.from({ length: T }, (_, t) => norm(g.subarray(t * cfg.d_model, (t + 1) * cfg.d_model))));
+const emb = streamPos[0], promptShare = Math.sqrt(emb.slice(0, P - 1).reduce((s, v) => s + v * v, 0)) / norm(emb);
+const lossBefore = first.c.loss, pList = first.c.p as number[], kMin = pList.indexOf(Math.min(...pList)), pMin = pList[kMin];
+const tokMin = E.piece(ids[P + kMin]), ctxMin = E.decode(ids.slice(P, P + kMin)).trim();
+const sci = (v: number, d = 4) => { const e = Math.floor(Math.log10(Math.abs(v))), m = v / 10 ** e; return `${m.toFixed(d)} \\times 10^{${e}}`; };
+const par = (v: number, d = 5) => (v < 0 ? `(${v.toFixed(d)})` : v.toFixed(d));
+const f0 = (v: number, d = 4) => v.toFixed(d).replace(/^-(0\.0+)$/, "$1");
+// by hand: the largest bias gradient of block 1's MLP output, as a sum over positions
+const bk = "block1.mlp.down.b", gb = first.G[bk]; let j = 0; for (let i = 0; i < gb.length; i++) if (Math.abs(gb[i]) > Math.abs(gb[j])) j = i;
+const top = m.streamGrads[m.streamGrads.length - 1] as Float32Array, terms = Array.from({ length: T }, (_, t) => top[t * cfg.d_model + j]);
+const lossF64 = (W: any) => { const o = TB.forward(ids.slice(0, T), { weights: W, allLogits: true }); let L = 0;
+  for (let t = P - 1; t < T; t++) { const r = o.all.subarray(t * V, (t + 1) * V); let mx = -Infinity; for (const v of r) mx = Math.max(mx, v); let z = 0; for (const v of r) z += Math.exp(v - mx); L -= r[ids[t + 1]] - mx - Math.log(z); }
+  return L / nAns; };
+const W2: any = Object.assign({}, E.weights("aligned")), bb = Float32Array.from(W2[bk]); W2[bk] = bb; const w0 = bb[j];
+bb[j] = w0 + 1e-3; const hp = bb[j] - w0, Lp = lossF64(W2); bb[j] = w0 - 1e-3; const hm = w0 - bb[j], Lm = lossF64(W2); bb[j] = w0;
+const fd = (Lp - Lm) / (hp + hm), rel = Math.abs(fd - gb[j]) / Math.abs(fd);
+if (rel > 1e-4) throw new Error("finite difference and backpropagation disagree: " + rel);
+// training: plain gradient descent on this one example
+const run: any[] = [{ step: 0, loss: lossBefore, said: own }];
+const mt = new Tr.Model(cfg, E.weights("aligned"));
+let learnedAt = -1;
+for (let s = 1; s <= 8; s++) {
+  const r = pass(mt); for (const [k, p] of Object.entries(mt.p) as any) { const g = r.G[k]; for (let i = 0; i < p.length; i++) p[i] -= LR * g[i]; }
+  const said = say(mt); run.push({ step: s, loss: pass(mt).c.loss, said });
+  if (learnedAt < 0 && " " + said === NEW) learnedAt = s;
+}
+if (learnedAt < 0) throw new Error("gradient descent did not learn the new answer in 8 steps");
+const sdBefore = E.textOf(E.generate("aligned", E.encode(E.formatPrompt("What is the climate of San Diego?")), { temperature: 0 })), sdAfter = say(mt, "What is the climate of San Diego?");
+const stepOne = run[1];
+const wNew = w0 - LR * gb[j];
+const pct = (p: number) => (p * 100).toFixed(1) + "%";
+const f = (v: number, d = 4) => v.toFixed(d);
+const pyCode = [pyMethod("transparent_transformer/transformer.py", "GPT", "backward").replace(/\n# -{5,}.*$/, ""), "", "", "# class Block", pyMethod("transparent_transformer/transformer.py", "Block", "backward"), "", "", "# class Linear (layers.py)", pyMethod("transparent_transformer/layers.py", "Linear", "backward")].join("\n");
+const quiz = [
+  { q: `How many slopes does one backward pass give for this ${nParams.toLocaleString("en")}-parameter model?`, options: [`All ${nParams.toLocaleString("en")}, one per weight, for about the cost of two forward passes`, "One: the loss", "Only the last layer's", `${nParams.toLocaleString("en")}, but each needs its own forward pass`], answer: 0,
+    why: `Nudging each weight and rerunning would take ${(2 * nParams).toLocaleString("en")} forward passes. Backpropagation reuses the forward pass's numbers and the chain rule to get every slope at once.` },
+  { q: "The loss counts only the answer tokens. Why do the question's positions still get a gradient?", options: ["Attention mixes earlier positions into later ones, so their vectors helped make the answer", "A bug in the mask", "Because of the position table", "They do not"], answer: 0,
+    why: `Here ${pct(promptShare)} of the gradient at the embedding sits on the question's positions: the answer was computed from them.` },
+  { q: "What does the residual connection do to the gradient on the way back?", options: ["Copies it: one copy skips the block, one goes through it, and the two are added", "Halves it", "Stops it", "Squares it"], answer: 0,
+    why: "x + f(x) has slope 1 + f′(x). The 1 is a highway: the gradient reaches early layers even when f′ is small." },
+  { q: `After ${learnedAt} steps on one example, the model says the new answer. What happened to "What is the climate of San Diego?"`, options: [`It now answers "${sdAfter}"`, "Nothing changed", "It answers better", "It refuses"], answer: 0,
+    why: `All questions share the same weights. Before: "${sdBefore}" Training on one example pulled everything towards it, which is why real training mixes millions of examples (stage 9).` },
+];
+---
+<Textbook id="backprop" hl="Backpropagation:" rest="every weight's slope in one pass" description="Track D, stage 10: the chain rule run backwards through the real lesson model, every gradient checked, and gradient descent teaching it a new answer in your browser." minutes={15} needs="stage 8 (residuals), lesson C1" syms={["loss", "theta", "eta", "z", "p", "T"]} scripts={["../trainer.js", "js/d-backprop.js"]}>
+  <TbAngle k="intuition">
+    <p>Training asks one question of each of the model's {nParams.toLocaleString("en")} numbers: <em>if I nudge you up a little, does the loss go up or down, and by how much?</em> That slope is the <strong class="hl">gradient</strong>. <strong class="hl">Backpropagation</strong> gets all of them at once by running the forward pass backwards with the chain rule, for about the cost of two forward passes. Nudging each number by hand would take {(2 * nParams).toLocaleString("en")} forward passes.</p>
+    <p>Say we want the model to answer <q>{NEW.trim()}</q> instead of its own <q>{own}</q> The <strong class="hl">loss</strong> <Sym k="loss" t={String.raw`\mathcal{L}`} /> counts how surprised the model is by each of the {nAns} answer tokens: {f(lossBefore, 2)} on average. The worst is <code>{tokMin}</code> after <q>{ctxMin}</q>: the model gives it {pct(pMin)}.</p>
+    <p>Step every number a little against its slope (<Sym k="eta" t={String.raw`\eta = ${LR}`} />) and the loss falls to {f(stepOne.loss, 2)} after one step. After {learnedAt} steps the model says the new answer. But every question shares those numbers: asked about San Diego, it now says <q>{sdAfter}</q></p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <p>How strongly the loss depends on the stream at each position (columns) and each point between the blocks (rows), from the end of the model back to the embedding. Darker means a bigger gradient.</p>
+    <div class="explorer">
+      <div class="controls"><div class="seg" role="group" aria-label="Which answer is the target"><span class="seg-l">Target</span><button type="button" data-tg="new" aria-pressed="true">the new answer</button><button type="button" data-tg="own" aria-pressed="false">its own answer</button></div></div>
+      <canvas id="flow" width="760" height="230" role="img" aria-label="Gradient size at every position and every point of the residual stream"></canvas>
+      <p class="status" id="flow-cap"></p>
+      <h3 class="pic-h">Gradient size for each weight matrix</h3>
+      <div class="bars" id="groups"></div>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>With logits <Sym k="z" t="z_t" /> at position <Eq inline t="t" /> and the right next token <Eq inline t="y_t" />, over the <Eq inline t={`n = ${nAns}`} /> answer positions:</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`\mathcal{L} = -\frac{1}{n} \sum_{t} \log p_{t, y_t}, \qquad \frac{\partial \mathcal{L}}{\partial z_t} = \frac{1}{n}\big(p_t - \mathbf{1}_{y_t}\big)`} label="the loss is minus the average log probability of the right tokens; its gradient on the logits is p minus one-hot, over n" /><p>Where it all starts: push the right token's score up by what it lacked, every other score down by what it took.</p></li>
+      <li><Eq t={String.raw`Y = X W + b \;\Rightarrow\; \frac{\partial \mathcal{L}}{\partial W} = X^{\top} \delta, \quad \frac{\partial \mathcal{L}}{\partial b} = \textstyle\sum_t \delta_t, \quad \frac{\partial \mathcal{L}}{\partial X} = \delta\, W^{\top}`} label="for a linear layer, the weight gradient is X transpose delta, the bias gradient is the sum of delta over positions, and the input gradient is delta times W transpose" /><p>Every linear layer, with <Eq inline t={String.raw`\delta = \partial \mathcal{L} / \partial Y`} />. The forward pass's <Eq inline t="X" /> is kept for this.</p></li>
+      <li><Eq t={String.raw`x' = x + f(x) \;\Rightarrow\; \frac{\partial \mathcal{L}}{\partial x} = \frac{\partial \mathcal{L}}{\partial x'} + \Big(\frac{\partial f}{\partial x}\Big)^{\!\top} \frac{\partial \mathcal{L}}{\partial x'}`} label="through a residual connection the gradient is copied: once straight through, once through the block" /><p>A residual copies the gradient: once around the block, once through it.</p></li>
+      <li><Eq t={String.raw`\theta \leftarrow \theta - \eta\, \frac{\partial \mathcal{L}}{\partial \theta}`} label="theta becomes theta minus eta times the gradient" /><p>Gradient descent: every number <Sym k="theta" t={String.raw`\theta`} /> moves a little downhill.</p></li>
+    </ol>
+    <p>The token table is used twice, at the start and as the output layer, so its gradient is the sum of both uses.</p>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>One weight, all the way: the bias number {j} of block 1's MLP output, <code>{bk}[{j}]</code>, the bias with the largest gradient.</p>
+    <ol class="walk">
+      <li><b>The start.</b> After <q>{ctxMin}</q> the right next token is <code>{tokMin}</code> and the model gives it {pct(pMin)}, so that row of <Eq inline t={String.raw`\partial \mathcal{L}/\partial z`} /> has <Eq inline t={`(${f(pMin)} - 1) / ${nAns} = ${f((pMin - 1) / nAns, 5)}`} /> for it and <Eq inline t={`p_v / ${nAns}`} /> for every other token.</li>
+      <li><b>Back to the stream.</b> Through the token table, the final layer norm and nothing else (this bias is added at the very end of block 1), the gradient reaching column {j} of the stream at each of the {T} positions is below. It is 0 on the question's positions, which the loss does not count:
+        <span class="pieces">{terms.map(v => <span class="pc">{f0(v, 4)}</span>)}</span></li>
+      <li><b>The bias.</b> A bias is added at every position, so its slope is the sum: <Eq inline t={`\\sum_t \\delta_{t,${j}} = ${f(gb[j], 5)}`} />.</li>
+      <li><b>Check by nudging.</b> Raise the bias by {hp.toExponential(2)}: the loss becomes {Lp.toFixed(8)}; lower it by {hm.toExponential(2)}: {Lm.toFixed(8)}. Slope <Eq inline t={`${sci(Lp - Lm)} \,/\, ${sci(hp + hm)} = ${f(fd, 5)}`} />, relative gap {rel.toExponential(1)}.</li>
+      <li><b>The step.</b> <Eq inline t={`${f(w0, 5)} - ${LR} \\times ${f(gb[j], 5)} = ${f(wNew, 5)}`} />, and the same for all {nParams.toLocaleString("en")} numbers at once.</li>
+    </ol>
+    <p class="ok-line" id="hand-ok"></p>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>From <code>transparent_transformer/transformer.py</code> and <code>layers.py</code>. The browser runs <code>docs/trainer.js</code>, the same backward pass, checked against Python.</p>
+    <pre class="code" tabindex="0"><code>{pyCode}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Teach the model an answer of your own to the same question. Each step is one forward pass, one backward pass and one gradient-descent step on all {nParams.toLocaleString("en")} numbers, here in your browser.</p>
+    <div class="try">
+      <form class="own" id="teach" autocomplete="off"><label for="teach-in" class="sr-only">The answer to teach</label><input id="teach-in" value={NEW.trim()} maxlength="80" spellcheck="false"><button type="submit">Use this answer</button></form>
+      <label class="lbl" for="lr"><span>Step size η = <b id="lr-v">{LR}</b></span><input type="range" id="lr" min="0.005" max="0.2" step="0.005" value={LR}></label>
+      <div class="row-btns"><button type="button" class="btn primary press" id="step1">1 step</button><button type="button" class="btn press" id="step5">5 steps</button><button type="button" class="btn press" id="undo">Back to the real model</button></div>
+      <ol class="steps-log" id="log" aria-live="polite"></ol>
+      <p class="note" id="side"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="backprop" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Rumelhart, D., Hinton, G. and Williams, R. (1986). <cite>Learning representations by back-propagating errors</cite>. Nature 323, 533–536.</li>
+    <li>Linnainmaa, S. (1970). <cite>The representation of the cumulative rounding error of an algorithm as a Taylor expansion of the local rounding errors</cite>. Master's thesis, University of Helsinki. Reverse-mode automatic differentiation.</li>
+    <li>Baydin, A. G. et al. (2018). <cite>Automatic Differentiation in Machine Learning: a Survey</cite>. JMLR 18. <a href="https://arxiv.org/abs/1502.05767">arXiv:1502.05767</a></li>
+    <li>Karpathy, A. (2022). <cite>The spelled-out intro to neural networks and backpropagation: building micrograd</cite>. <a href="https://www.youtube.com/watch?v=VMj-3S1tku0">YouTube</a></li>
+  </ol>
+</Textbook>

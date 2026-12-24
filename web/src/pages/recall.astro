@@ -1,0 +1,136 @@
+---
+// Track E: recall. Five designs of the same small model race to look up what they just read (multi-query associative
+// recall, Arora et al., 2023). Every number comes from the recorded race (docs/concepts/race_record.js, written by
+// tools/record_race.js with docs/concepts/grad.js). At build time the recorded weights are rerun with the recorded
+// seeds and must give the recorded accuracies exactly; the memory sizes must match grad.js's own count.
+import fs from "node:fs";
+import path from "node:path";
+import { createRequire } from "node:module";
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Quiz from "../components/Quiz.astro";
+import { ROOT } from "../lib/data.js";
+
+const src = fs.readFileSync(path.join(ROOT, "docs/concepts/race_record.js"), "utf-8");
+const REC = JSON.parse(src.slice(src.indexOf("{"), src.lastIndexOf("}") + 1));
+const G = createRequire(import.meta.url)(path.join(ROOT, "docs/concepts/grad.js"));
+const b64 = (s: string) => { const u = Buffer.from(s, "base64"); return new Float32Array(u.buffer, u.byteOffset, u.length / 4); };
+const KINDS = Object.keys(G.SPECIES), P = REC.test_pairs as number[], cfg = REC.cfg;
+for (const k of KINDS) {
+  const net = new G.Net(k, cfg); REC.species[k].weights.map(b64).forEach((w: Float32Array, i: number) => net.params[i].data.set(w));
+  P.forEach((p, i) => {
+    const a = G.accuracy(net, G.rng(99 + p), 256, p, REC.queries);
+    if (a !== REC.species[k].final[i]) throw new Error(`recall: ${k} at ${p} pairs gives ${a}, recorded ${REC.species[k].final[i]}`);
+  });
+  const st = new G.Net(k, cfg).state(64);
+  if (st.join() !== REC.species[k].state.join()) throw new Error(`recall: ${k} memory ${st} differs from the record ${REC.species[k].state}`);
+}
+const fin = (k: string, p: number) => REC.species[k].final[P.indexOf(p)];
+const pc = (v: number) => Math.round(100 * v) + "%";
+const name = (k: string) => G.SPECIES[k].name;
+const { d, H, N, T } = cfg, dh = d / H, W = G.WINDOW;
+const mem = { attention: 2 * T * d, window: 2 * W * d, linear: H * (dh * dh + dh), ssm: d * N };
+const params = (k: string) => REC.species[k].params.toLocaleString("en");
+
+// the code: grad.js's selective scan, forward pass only
+const gsrc = fs.readFileSync(path.join(ROOT, "docs/concepts/grad.js"), "utf-8");
+const a0 = gsrc.indexOf("  // The selective scan"), a1 = gsrc.indexOf("    return new Tensor(y, [B * T, C]");
+if (a0 < 0 || a1 < a0) throw new Error("recall: the selective scan moved in grad.js");
+const HEAD = [   // the comment block's long lines, rewrapped for reading (the build stops if the source changes)
+  ["// The selective scan of Mamba (Gu and Dao, 2023, algorithm 2, without the short convolution), fused.",
+   "// The selective scan of Mamba (Gu and Dao, 2023, algorithm 2,\n// without the short convolution), fused."],
+  ["//   u (B*T, C) inputs, dt (B*T, C) step sizes > 0, Bm and Cm (B*T, N) input-dependent, A (C, N) negative, Dk (C)",
+   "//   u (B*T, C) inputs, dt (B*T, C) step sizes > 0,\n//   Bm and Cm (B*T, N) input-dependent, A (C, N) negative, Dk (C)"],
+  ["//   h_t[c,n] = exp(dt_t[c] A[c,n]) h_{t-1}[c,n] + dt_t[c] Bm_t[n] u_t[c]        y_t[c] = sum_n Cm_t[n] h_t[c,n] + Dk[c] u_t[c]",
+   "//   h_t[c,n] = exp(dt_t[c] A[c,n]) h_{t-1}[c,n] + dt_t[c] Bm_t[n] u_t[c]\n//   y_t[c]   = sum_n Cm_t[n] h_t[c,n] + Dk[c] u_t[c]"],
+];
+let body = gsrc.slice(a0, a1).split("\n").map(l => l.slice(2)).join("\n").trimEnd();
+for (const [a, b] of HEAD) { if (!body.includes(a)) throw new Error("recall: grad.js's scan comment changed"); body = body.replace(a, b); }
+const code = "// docs/concepts/grad.js (forward pass only; comments rewrapped)\n" + body + "\n  // … then the backward pass, for training";
+
+const quiz = [
+  { q: `With ${P[P.length - 1]} pairs in the list, attention recalled ${pc(fin("attention", 48))} and the state space model ${pc(fin("ssm", 48))}. What explains the gap?`,
+    options: ["Attention keeps every pair it read; the state space model must squeeze all of them into a fixed memory", "The state space model has fewer parameters", "Attention was trained for longer", "The state space model cannot read numbers"], answer: 0,
+    why: `Both had about the same number of parameters (${params("attention")} and ${params("ssm")}) and the same training. The difference is memory: attention can look straight back at the pair it needs.` },
+  { q: `Attention's memory after ${T} tokens is ${mem.attention.toLocaleString("en")} numbers per block. How much after ${2 * T} tokens?`, options: [(2 * mem.attention).toLocaleString("en"), mem.attention.toLocaleString("en"), (mem.attention * 4).toLocaleString("en"), "544"], answer: 0,
+    why: `It keeps a key and a value (${d} numbers each) for every token read: 2 × ${2 * T} × ${d} = ${(2 * mem.attention).toLocaleString("en")}. It grows with the text; this is the key/value cache.` },
+  { q: `The hybrid has one state space block and one attention block. It recalled ${pc(fin("hybrid", 48))} of ${P[P.length - 1]} pairs. Why does that matter for real models?`,
+    options: ["One attention block is enough to bring exact recall back, so hybrids such as Jamba keep a few", "Hybrids need no memory", "State space blocks are useless", "It only works on short lists"], answer: 0,
+    why: "Jamba (one attention layer in every eight) and Griffin mix the two for this reason: most blocks stay cheap, and a few can still look anything up." },
+  { q: `Sliding-window attention sees only the last ${W} tokens. It recalled ${pc(fin("window", 8))} of 8 pairs but ${pc(fin("window", 48))} of 48. Why?`,
+    options: [`With many pairs, most of them are more than ${W} tokens back by the time the question comes`, "It forgets the question", "Its weights are smaller", "Windows only work on text"], answer: 0,
+    why: `A short list fits inside its ${W}-token window; a long one does not, and what fell out of the window is gone.` },
+];
+---
+<Textbook id="recall" hl="Recall:" rest="five designs race to look it up" description="Track E: the same small model with five kinds of memory (attention, linear attention, a Mamba-style state space model, a hybrid and a sliding window) races to recall what it just read. Recorded race, replayed and rerun in your browser." minutes={12} needs="stage 5 (attention); lesson Finish my sentence helps" syms={[]} model={false} foot={"Every number comes from the recorded race. The build reruns each recorded model and stops if any result differs; your browser reruns one in By hand."} scripts={["../concepts/grad.js", "../concepts/race_record.js", "js/play.js", "js/e-recall.js"]}>
+  <TbAngle k="intuition">
+    <p>An agent calls a tool, reads the result, and must give back a number or a name from it, exactly. That is <strong class="hl">recall</strong>. How well a model does it depends on how it remembers what it read.</p>
+    <p><strong class="hl">Attention</strong>, the transformer's way, keeps every token's key and value and can look straight back at any of them. Its memory grows with the text. The other designs keep a <strong class="hl">fixed-size memory</strong> instead: they pack each new token into it and never look back. That is cheaper for long texts, but the more there is to remember, the more it blurs.</p>
+    <p>To see it, the course trained the same small model five ways ({params("attention")} to {params("ssm")} parameters each), with the same data and the same {REC.steps.toLocaleString("en")} steps. Each reads a list of key and value pairs, then is asked for some of the values. With {P[P.length - 1]} pairs, attention gets {pc(fin("attention", 48))}, linear attention {pc(fin("linear", 48))}, the sliding window {pc(fin("window", 48))} and the Mamba-style state space model {pc(fin("ssm", 48))}. Guessing would get {pc(1 / cfg.V)}.</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <p>The race, replayed from the recorded training: each line is one design's recall, measured every 100 steps on 32 new lists. At the end, the rings are the final test on 256 new lists, the numbers quoted on this page. Pick how long the lists are, then press Play. The dotted line is guessing.</p>
+    <div class="explorer">
+      <div class="seg wrap" role="group" aria-label="List length" id="rc-pairs"><span class="seg-l">Pairs in the list</span>{P.map((p, i) => <button type="button" data-p={p} aria-pressed={String(i === P.length - 1)}>{p}</button>)}</div>
+      <div class="row-btns"><button type="button" class="btn primary press" id="rc-play">Play the race</button></div>
+      <canvas id="rc-race" width="720" height="300" role="img" aria-labelledby="rc-cap"></canvas>
+      <ul class="rc-key" id="rc-key"></ul>
+      <p class="status" id="rc-cap" aria-live="polite"></p>
+      <h3 class="pic-h">Memory after {T} tokens, both blocks added (↑ grows with the text)</h3>
+      <div class="bars" id="rc-mem"></div>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>Each block mixes token <Eq inline t="t" /> with the tokens before it. The designs differ in what they keep to do it (simplified from the papers; <Eq inline t="q, k, v" /> are a token's query, key and value):</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`y_t = \sum_{j \le t} \operatorname{softmax}_j\!\Big(\tfrac{q_t \cdot k_j}{\sqrt{d_h}}\Big)\, v_j`} label="y t is the softmax-weighted sum of the values of every earlier token" /><p><b>Attention</b> keeps every <Eq inline t="k_j, v_j" />: memory grows as <Eq inline t="2\,T\,d" />. The sliding window sums only over the last {W} tokens.</p></li>
+      <li><Eq t={String.raw`S_t = S_{t-1} + \phi(k_t)\, v_t^{\top}, \qquad y_t = \frac{S_t^{\top}\phi(q_t)}{z_t^{\top}\phi(q_t)}`} label="S t is S t minus 1 plus phi of k t times v t transpose; y t is S t transpose phi of q t over the normaliser" /><p><b>Linear attention</b> adds every key and value into one matrix <Eq inline t="S" /> of fixed size <Eq inline t="d_h \times d_h" /> per head, with the running total <Eq inline t="z_t = z_{t-1} + \phi(k_t)" />.</p></li>
+      <li><Eq t={String.raw`h_t = e^{\Delta_t A} \odot h_{t-1} + \Delta_t\, B_t\, x_t, \qquad y_t = C_t\, h_t + D\, x_t`} label="h t is e to the delta t A times h t minus 1 plus delta t B t x t; y t is C t h t plus D x t" /><p><b>The selective state space model</b> (Mamba) decays its state <Eq inline t="h" /> and writes the new token in, both steered by the token itself through <Eq inline t="\Delta_t, B_t, C_t" />. The state has <Eq inline t="d \times N" /> numbers, whatever the length.</p></li>
+    </ol>
+    <p>A fixed memory of <Eq inline t="m" /> numbers can hold only so much. Arora and colleagues prove that a recurrent model needs memory that grows with the number of pairs to recall them all (2024, below). Attention gets that for free by keeping everything.</p>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>Count each block's memory after <Eq inline t={`T = ${T}`} /> tokens, with width <Eq inline t={`d = ${d}`} />, <Eq inline t={`H = ${H}`} /> heads of width <Eq inline t={`d_h = ${dh}`} /> and state size <Eq inline t={`N = ${N}`} />:</p>
+    <ol class="walk">
+      <li><b>Attention.</b> A key and a value for every token: <Eq inline t={`2 \\times ${T} \\times ${d} = ${mem.attention}`} />. Twice as many tokens, twice the memory.</li>
+      <li><b>Sliding window.</b> Only the last {W} tokens: <Eq inline t={`2 \\times ${W} \\times ${d} = ${mem.window}`} />, however long the text.</li>
+      <li><b>Linear attention.</b> One <Eq inline t={`${dh} \\times ${dh}`} /> matrix and a <Eq inline t={`${dh}`} />-number total per head: <Eq inline t={`${H} \\times (${dh * dh} + ${dh}) = ${mem.linear}`} />.</li>
+      <li><b>State space model.</b> <Eq inline t={`d \\times N = ${d} \\times ${N} = ${mem.ssm}`} /> numbers.</li>
+      <li><b>What has to fit.</b> A list of {P[P.length - 1]} pairs is {P[P.length - 1]} keys and {P[P.length - 1]} values to keep apart. Attention stores each one in its own slot; linear attention and the state space model must overlay all of them in about {mem.linear} numbers, and the overlaid pairs blur. That is the drop from {pc(fin("linear", 8))} to {pc(fin("linear", 48))} for linear attention as the list grows from 8 to {P[P.length - 1]} pairs.</li>
+    </ol>
+    <p class="ok-line" id="hand-ok">Checking a recorded accuracy in your browser…</p>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>The state space model's memory, from the course's own training code. Each token decays the state <code>h</code> by <code>a = exp(d · A)</code> and adds itself in; nothing else is kept.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>A new list, read by all five trained models. Each line is one model's answers to the same six questions: green tick right, red cross wrong. Make the list longer and watch which models start to slip.</p>
+    <div class="try">
+      <label class="lbl" for="rc-n"><span><b id="v-rc-n"></b> pairs in the list</span><input type="range" id="rc-n" min="4" max="48" step="1" value="24"></label>
+      <div class="row-btns"><button type="button" class="btn press" id="rc-new">Another list</button></div>
+      <p class="rc-list" id="rc-list"></p>
+      <div class="rc-answers" id="rc-answers" aria-live="polite"></div>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="recall" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Arora, S. et al. (2023). <cite>Zoology: Measuring and Improving Recall in Efficient Language Models</cite>. Multi-query associative recall, and the memory a recurrent model needs. <a href="https://arxiv.org/abs/2312.04927">arXiv:2312.04927</a></li>
+    <li>Arora, S. et al. (2024). <cite>Simple linear attention language models balance the recall-throughput tradeoff</cite>. The lower bound on a recurrent model's memory. <a href="https://arxiv.org/abs/2402.18668">arXiv:2402.18668</a></li>
+    <li>Katharopoulos, A. et al. (2020). <cite>Transformers are RNNs: Fast Autoregressive Transformers with Linear Attention</cite>. ICML. <a href="https://arxiv.org/abs/2006.16236">arXiv:2006.16236</a></li>
+    <li>Gu, A. and Dao, T. (2023). <cite>Mamba: Linear-Time Sequence Modeling with Selective State Spaces</cite>. Algorithm 2, the selective scan. <a href="https://arxiv.org/abs/2312.00752">arXiv:2312.00752</a></li>
+    <li>Lieber, O. et al. (2024). <cite>Jamba: A Hybrid Transformer-Mamba Language Model</cite>. <a href="https://arxiv.org/abs/2403.19887">arXiv:2403.19887</a></li>
+    <li>De, S. et al. (2024). <cite>Griffin: Mixing Gated Linear Recurrences with Local Attention for Efficient Language Models</cite>. <a href="https://arxiv.org/abs/2402.19427">arXiv:2402.19427</a></li>
+    <li>Beltagy, I., Peters, M. and Cohan, A. (2020). <cite>Longformer: The Long-Document Transformer</cite>. Sliding-window attention. <a href="https://arxiv.org/abs/2004.05150">arXiv:2004.05150</a></li>
+  </ol>
+</Textbook>

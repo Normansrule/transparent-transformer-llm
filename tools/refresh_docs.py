@@ -10,7 +10,7 @@ from pathlib import Path
 import json
 
 ROOT = Path(__file__).resolve().parent.parent
-USER, REPO = "Normansrule", "transparent-transformer-llm"
+USER, REPO = "YOUR_GITHUB_USERNAME", "transparent-transformer-llm"
 QUIZ = json.loads((ROOT / "classroom" / "quiz.json").read_text())
 SUMMARY = json.loads((ROOT / "stages" / "summaries.json").read_text())        # the 30-second card on every page
 (ROOT / "docs" / "summaries.js").write_text("window.SUMMARY = " + json.dumps(SUMMARY, ensure_ascii=False) + ";\n")   # and in the classroom

@@ -27,7 +27,7 @@ Two small changes as well: **no biases** in the layers, and, in big models, a **
 
 ### RoPE in one picture
 
-Draw a pair of numbers from a query as an arrow. RoPE turns the arrow by *position × speed*. It does the same to a key. The attention score depends only on the angle *between* the two arrows. That angle depends only on how far apart the tokens are. So moving both tokens along the text does not change the score. A test checks this. In the [advanced lab](https://Normansrule.github.io/transparent-transformer-llm/advanced.html#modern) you can turn the arrows yourself.
+Draw a pair of numbers from a query as an arrow. RoPE turns the arrow by *position × speed*. It does the same to a key. The attention score depends only on the angle *between* the two arrows. That angle depends only on how far apart the tokens are. So moving both tokens along the text does not change the score. A test checks this. In the [advanced lab](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/advanced.html#modern) you can turn the arrows yourself.
 
 ```text
 query at position m: turn by m × speed      key at position n: turn by n × speed

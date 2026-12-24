@@ -1,0 +1,117 @@
+---
+// Track C, stage 3: backpropagation by hand on the classic 2-2-1 network (GeeksforGeeks, "Backpropagation in Neural
+// Network"). Every number comes from bp221(), the function between the BP221 markers of docs/math.html, run here at
+// build time and again in the browser (tests/test_backprop_by_hand.py checks it against the Python formulas and the
+// article). The tape and TensorFlow agreement are read from artifacts written by backprop_by_hand.py and
+// tools/check_with_tensorflow.py, and labelled as recorded.
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Sym from "../components/Sym.astro";
+import Quiz from "../components/Quiz.astro";
+import { pySource, ROOT } from "../lib/data.js";
+
+const read = (f: string) => fs.readFileSync(path.join(ROOT, f), "utf8");
+const math = read("docs/math.html"), BP = math.slice(math.indexOf("// BP221-BEGIN"), math.indexOf("// BP221-END")).replace(/^\/\/ BP221-BEGIN.*\n/, "");
+const box: any = {}; vm.runInNewContext(BP + "\nout.bp221 = bp221;", { out: box, Math });
+const bp221 = box.bp221;
+const S0 = { x1: 0.35, x2: 0.7, t: 0.5, lr: 1, w: { w11: 0.2, w21: 0.2, w12: 0.3, w22: 0.3, w13: 0.3, w23: 0.9 } };
+const r = bp221(S0), after = bp221({ ...S0, w: r.nw });
+const rec = JSON.parse(read("artifacts/backprop_by_hand.json")).classic, tf = JSON.parse(read("artifacts/tensorflow_check.json"));
+const A = rec.article;
+// the article cuts numbers off after a few decimals (and prints 0.5522 for sigmoid(0.21) = 0.55231), as tests/test_backprop_by_hand.py allows
+const close = (a: number, b: number) => Math.abs(a - b) <= 10 ** -(String(b).split(".")[1]?.length ?? 0) + 1e-9;
+if (Math.abs(r.y3 - A.y3) > 2e-4) throw new Error("y3");
+for (const [k, v] of [["y4", r.y4], ["y5", r.y5], ["error", r.err], ["w13", r.nw.w13], ["w23", r.nw.w23], ["w11", r.nw.w11], ["y5_after", after.y5]] as [string, number][])
+  if (!close(v, A[k])) throw new Error(`bp221 ${k} = ${v} does not round to the article's ${A[k]}`);
+// how many steps until the output is within 0.01 of the target, at the article's learning rate
+let w = S0.w, steps = 0; while (Math.abs(bp221({ ...S0, w }).err) > 0.01 && steps < 10000) { w = bp221({ ...S0, w }).nw; steps++; }
+const f = (v: number, d = 4) => v.toFixed(d), f6 = (v: number) => v.toFixed(6), par = (v: number, d = 6) => (v < 0 ? `(${v.toFixed(d)})` : v.toFixed(d));
+const code = ["# transparent_transformer/backprop_by_hand.py", pySource("transparent_transformer/backprop_by_hand.py", "classic_by_formula"), "", "", pySource("transparent_transformer/backprop_by_hand.py", "classic_by_tape")].join("\n");
+const quiz = [
+  { q: `The output is ${f(r.y5)} and the target ${S0.t}. Which way does the output weight w13 move, and why?`, options: [`Down, to ${f(r.nw.w13)}: the output is too high and h1 fed it a positive ${f(r.y3)}`, "Up, because the error is large", "It does not move: only hidden weights change", "Down by exactly the error"], answer: 0,
+    why: `Change = η × δ5 × y3 = ${S0.lr} × ${f(r.d5, 5)} × ${f(r.y3)} = ${f(S0.lr * r.d5 * r.y3, 5)}.` },
+  { q: "Why is the hidden delta δ3 much smaller than δ5?", options: ["It is δ5 times the weight w13 (0.3) times the slope y3(1 − y3), which is at most 0.25", "Hidden units do not matter", "Because the inputs are small", "A rounding error"], answer: 0,
+    why: `δ3 = y3(1 − y3) × w13 × δ5 = ${f(r.y3 * (1 - r.y3))} × 0.3 × ${f(r.d5, 5)} = ${f(r.d3, 6)}. Every sigmoid on the way back multiplies by at most 0.25, which is why deep sigmoid networks learn slowly.` },
+  { q: "The hidden deltas use w13 and w23. Which values: before or after this step's update?", options: ["Before: the whole backward pass uses the weights that made the forward pass", "After, so they are up to date", "It does not matter", "An average of both"], answer: 0,
+    why: "The gradient describes the network that produced this output. Update all weights only after every delta is known." },
+  { q: "A tape (like TensorFlow's GradientTape) gets the same new weights with no deltas written by hand. How?", options: ["It records each operation of the forward pass and plays them backwards with the chain rule", "It nudges every weight and reruns the network", "It solves for the weights directly", "It copies the article"], answer: 0,
+    why: `Reverse-mode automatic differentiation. Recorded here: the tape and TensorFlow ${tf.tensorflow} agree to ${tf.classic.max_difference.toExponential(1)}.` },
+];
+---
+<Textbook id="bp-hand" hl="Backpropagation by hand:" rest="one step, every number" description="Track C, stage 3: the classic 2-2-1 network, its forward pass, error, deltas and new weights, every number computed and checked against the published worked example." minutes={12} needs="lesson C2" syms={["sigma", "delta", "eta", "loss", "y", "yhat"]} model={false} foot={"Every number on this page comes from <code>bp221()</code> in <code>docs/math.html</code>, run in your browser; tests check it against the Python formulas and the article."} scripts={["js/d-bphand.js"]}>
+  <script is:inline set:html={BP} />
+  <TbAngle k="intuition">
+    <p>Take the smallest network that still has a hidden layer: two inputs, two hidden neurons, one output, a <strong class="hl">sigmoid</strong> in every neuron and no biases. This is the worked example from GeeksforGeeks' <cite>Backpropagation in Neural Network</cite>, so you can check every number against a published page.</p>
+    <p>Feed it <Eq inline t={`x_1 = ${S0.x1}`} /> and <Eq inline t={`x_2 = ${S0.x2}`} />. It answers {f(r.y5)}, but the target is {S0.t}: the error is {f(r.err)}. <strong class="hl">Backpropagation</strong> hands that error back through the network, one neuron at a time, so each weight learns how it should move.</p>
+    <p>After one step with learning rate {S0.lr}, the answer is {f(after.y5)}: a little closer. Repeat it and, after {steps} steps, the answer is within 0.01 of the target.</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <p>The network, one phase at a time. Each circle shows its neuron's value; each line shows its weight. Step through the forward pass, the error, the backward pass and the update.</p>
+    <div class="explorer">
+      <div class="seg wrap" role="group" aria-label="Which phase"><span class="seg-l">Phase</span><button type="button" data-ph="fwd" aria-pressed="true">1 Forward</button><button type="button" data-ph="err" aria-pressed="false">2 Error</button><button type="button" data-ph="back" aria-pressed="false">3 Backward</button><button type="button" data-ph="upd" aria-pressed="false">4 Update</button></div>
+      <svg id="net" viewBox="0 0 640 300" role="img" aria-labelledby="net-cap"></svg>
+      <p class="status" id="net-cap"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>Hidden neuron <Eq inline t="j" /> (3 or 4) and the output (5), with <Sym k="sigma" t={String.raw`\sigma(a) = 1/(1+e^{-a})`} />:</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`y_j = \sigma(w_{1j}\, x_1 + w_{2j}\, x_2), \qquad y_5 = \sigma(w_{13}\, y_3 + w_{23}\, y_4)`} label="each hidden output is the sigmoid of its weighted inputs; the network output is the sigmoid of the weighted hidden outputs" /><p>The forward pass.</p></li>
+      <li><Eq t={String.raw`\sigma'(a) = \sigma(a)\big(1 - \sigma(a)\big) = y\,(1 - y)`} label="the slope of the sigmoid is y times one minus y" /><p>The sigmoid's slope needs only its output. Its largest value is 0.25, at <Eq inline t="y = 0.5" />.</p></li>
+      <li><Eq t={String.raw`\delta_5 = y_5 (1 - y_5)(t - y_5), \qquad \delta_j = y_j (1 - y_j)\, w_{j5}\, \delta_5`} label="the output delta is y5 times one minus y5 times the error; each hidden delta is its slope times its weight to the output times the output delta" /><p>The deltas: the error, times the slope at each neuron, carried back along the weights. Here <Eq inline t="w_{35} = w_{13}" /> and <Eq inline t="w_{45} = w_{23}" />.</p></li>
+      <li><Eq t={String.raw`w \leftarrow w + \eta\, \delta_{\text{to}}\; y_{\text{from}}`} label="each weight grows by eta times the delta of the neuron it feeds times the value it carries" /><p>The update. With the loss <Eq inline t={String.raw`\mathcal{L} = \tfrac12 (t - y_5)^2`} />, the slope is <Eq inline t={String.raw`\partial \mathcal{L} / \partial w = -\delta_{\text{to}}\, y_{\text{from}}`} />, so this is gradient descent <Eq inline t={String.raw`w \leftarrow w - \eta\, \partial \mathcal{L}/\partial w`} />.</p></li>
+    </ol>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>Every number of one step, with the article's values in brackets. The article cuts numbers off after a few decimals, and prints 0.5522 for <Eq inline t={String.raw`\sigma(0.21) = 0.55231`} />, a slip in its last digit.</p>
+    <ol class="walk">
+      <li><b>Hidden.</b> <Eq inline t={String.raw`a_3 = 0.2 \times 0.35 + 0.2 \times 0.7 = ${f(r.a3)}`} />, <Eq inline t={String.raw`y_3 = \sigma(${f(r.a3)}) = ${f6(r.y3)}`} /> [{A.y3}]. <Eq inline t={String.raw`a_4 = 0.3 \times 0.35 + 0.3 \times 0.7 = ${f(r.a4)}`} />, <Eq inline t={String.raw`y_4 = ${f6(r.y4)}`} /> [{A.y4}].</li>
+      <li><b>Output.</b> <Eq inline t={String.raw`a_5 = 0.3 \times ${f(r.y3)} + 0.9 \times ${f(r.y4)} = ${f(r.a5)}`} />, <Eq inline t={String.raw`y_5 = ${f6(r.y5)}`} /> [{A.y5}].</li>
+      <li><b>Error.</b> <Eq inline t={String.raw`t - y_5 = 0.5 - ${f(r.y5)} = ${f6(r.err)}`} /> [{A.error}].</li>
+      <li><b>Output delta.</b> <Eq inline t={String.raw`\delta_5 = ${f(r.y5)} \times ${f(1 - r.y5)} \times ${par(r.err, 4)} = ${f6(r.d5)}`} /> [{A.delta5}].</li>
+      <li><b>Hidden deltas.</b> <Eq inline t={String.raw`\delta_3 = ${f(r.y3)} \times ${f(1 - r.y3)} \times 0.3 \times ${par(r.d5, 5)} = ${f6(r.d3)}`} /> [{A.delta3}]; <Eq inline t={String.raw`\delta_4 = ${f6(r.d4)}`} /> [{A.delta4}].</li>
+      <li><b>New weights.</b> <Eq inline t={String.raw`w_{13} = 0.3 + 1 \times ${par(r.d5, 5)} \times ${f(r.y3)} = ${f6(r.nw.w13)}`} /> [{A.w13}], <Eq inline t={String.raw`w_{23} = ${f6(r.nw.w23)}`} /> [{A.w23}], <Eq inline t={String.raw`w_{11} = ${f6(r.nw.w11)}`} /> [{A.w11}], <Eq inline t={String.raw`w_{21} = ${f6(r.nw.w21)}`} /> [{A.w21}], <Eq inline t={String.raw`w_{12} = ${f6(r.nw.w12)}`} /> [{A.w12}], <Eq inline t={String.raw`w_{22} = ${f6(r.nw.w22)}`} /> [{A.w22}].</li>
+      <li><b>Run it again.</b> <Eq inline t={String.raw`y_5 = ${f6(after.y5)}`} /> [{A.y5_after}], error {f6(after.err)} [{A.error_after}].</li>
+    </ol>
+    <p class="ok-line" id="hand-ok"></p>
+    <p class="note">Recorded (<code>artifacts/tensorflow_check.json</code>): a gradient tape and TensorFlow {tf.tensorflow} give the same new weights, the largest difference {tf.classic.max_difference.toExponential(1)}.</p>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>From <code>transparent_transformer/backprop_by_hand.py</code>: the article's formulas line by line, then the same step with a tape that writes no delta by hand.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Change the inputs, the target or the learning rate, then train. Each step is one forward pass, one backward pass and one update, as above.</p>
+    <div class="try">
+      <div class="sliders">
+        <label class="lbl" for="s-x1"><span><Eq inline t="x_1" /> = <b id="v-x1">{S0.x1}</b></span><input type="range" id="s-x1" min="0" max="1" step="0.05" value={S0.x1}></label>
+        <label class="lbl" for="s-x2"><span><Eq inline t="x_2" /> = <b id="v-x2">{S0.x2}</b></span><input type="range" id="s-x2" min="0" max="1" step="0.05" value={S0.x2}></label>
+        <label class="lbl" for="s-t"><span>target <Eq inline t="t" /> = <b id="v-t">{S0.t}</b></span><input type="range" id="s-t" min="0.05" max="0.95" step="0.05" value={S0.t}></label>
+        <label class="lbl" for="s-lr"><span>learning rate <Eq inline t={String.raw`\eta`} /> = <b id="v-lr">{S0.lr}</b></span><input type="range" id="s-lr" min="0.1" max="10" step="0.1" value={S0.lr}></label>
+      </div>
+      <div class="row-btns"><button type="button" class="btn primary press" id="st1">1 step</button><button type="button" class="btn press" id="st10">10 steps</button><button type="button" class="btn press" id="st100">100 steps</button><button type="button" class="btn press" id="reset">Start again</button></div>
+      <canvas id="curve" width="720" height="200" role="img" aria-labelledby="curve-cap"></canvas>
+      <p class="status" id="curve-cap" aria-live="polite"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="bp-hand" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>GeeksforGeeks. <cite>Backpropagation in Neural Network</cite>. <a href="https://www.geeksforgeeks.org/machine-learning/backpropagation-in-neural-network/">geeksforgeeks.org</a> The worked example's numbers.</li>
+    <li>Rumelhart, D., Hinton, G. and Williams, R. (1986). <cite>Learning representations by back-propagating errors</cite>. Nature 323, 533–536.</li>
+    <li>Nielsen, M. (2015). <cite>Neural Networks and Deep Learning</cite>, chapter 2. <a href="http://neuralnetworksanddeeplearning.com/chap2.html">neuralnetworksanddeeplearning.com</a></li>
+    <li>Abadi, M. et al. (2016). <cite>TensorFlow: A System for Large-Scale Machine Learning</cite>. OSDI. GradientTape and reverse-mode differentiation.</li>
+  </ol>
+</Textbook>

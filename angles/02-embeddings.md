@@ -1,4 +1,4 @@
-<sub>[🔭 All angles](README.md) · lesson: [3 Embedding](../stages/03_embedding/) · math: [chapter 4, §4.8](../math/04-backprop-through-the-transformer.md) · try it: [angles explorer](https://Normansrule.github.io/transparent-transformer-llm/angles.html#embeddings) · [← 1 Tokens](01-tokens.md) · [next: 3 Next-token prediction →](03-next-token-prediction.md)</sub>
+<sub>[🔭 All angles](README.md) · lesson: [3 Embedding](../stages/03_embedding/) · math: [chapter 4, §4.8](../math/04-backprop-through-the-transformer.md) · try it: [angles explorer](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/angles.html#embeddings) · [← 1 Tokens](01-tokens.md) · [next: 3 Next-token prediction →](03-next-token-prediction.md)</sub>
 
 # 🔭 2 · Embeddings: meaning as a place
 

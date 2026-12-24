@@ -1,0 +1,88 @@
+---
+// Track D, stage 3: embedding. Token ids pick rows of the token table, positions pick rows of the position table,
+// and their sum starts the residual stream. All tensors come from the trace of the real lesson model.
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Sym from "../components/Sym.astro";
+import Quiz from "../components/Quiz.astro";
+import { pyMethod } from "../lib/data.js";
+
+const S = "What is the weather in Los Angeles?";
+const code = ["# class Embedding (transparent_transformer/embedding.py)", pyMethod("transparent_transformer/embedding.py", "Embedding", "__init__"), "", pyMethod("transparent_transformer/embedding.py", "Embedding", "forward")].join("\n");
+const quiz = [
+  { q: "What does the embedding layer do with token id 279 (\" weather\")?", options: ["Takes row 279 of the token table W_E: 64 learned numbers", "Multiplies 279 by a weight", "Looks the word up in a dictionary of meanings", "Converts 279 to binary"], answer: 0,
+    why: "An embedding is a table lookup. The id is only an index; all the meaning lives in the 64 numbers of that row, which training shaped." },
+  { q: "Why add a position vector?", options: ["Attention on its own has no sense of order, so each position needs its own signal", "To make the numbers bigger", "So the vectors add up to 1", "Positions are needed for UTF-8"], answer: 0,
+    why: "Attention compares every token with every other one as a set. Without positions, \"dog bites man\" and \"man bites dog\" would look the same to it." },
+  { q: "How many parameters are in the lesson model's two embedding tables?", options: ["768 × 64 + 64 × 64 = 53,248", "768 + 64 = 832", "11 × 64 = 704", "64 × 64 = 4,096"], answer: 0,
+    why: "The token table has one row of d = 64 numbers per vocabulary entry (768), the position table one row per position up to the context length (64)." },
+  { q: "The same token table W_E is used again at the very end of the model. For what?", options: ["To score every vocabulary token as the next one (weight tying)", "To decode bytes", "To normalise the stream", "It is not used again"], answer: 0,
+    why: "The final scores are z = h W_Eᵀ: the last position's vector is compared with every token's row. Sharing the table saves 49,152 parameters." },
+];
+---
+<Textbook id="embedding" hl="Embedding:" rest="a list of 64 numbers per token" description="Track D, stage 3: token and position embeddings of the real lesson model, the residual stream they start, and a map of all 768 tokens." minutes={12} needs="stage 2" syms={["t_i", "W_E", "W_P", "d", "X", "x"]} scripts={["js/play.js", "js/d-embedding.js"]}>
+  <TbAngle k="intuition">
+    <p>After stage 2 the sentence is 11 token ids, such as 279 for <code>&nbsp;weather</code>. An id is only a name tag: token 279 is not <q>more</q> than token 278. The network needs something it can calculate with.</p>
+    <p>So each token gets its own row of <Sym k="d" t="d = 64" /> numbers in a big table, the <strong class="hl">token embedding</strong> <Sym k="W_E" t="W_E" />. Training moves those numbers until tokens used in similar ways end up with similar rows: in the Try it angle, <code>&nbsp;Paris</code> sits nearest to <code>&nbsp;Miami</code>, <code>&nbsp;Seattle</code> and <code>&nbsp;London</code>, though nobody told the model they are cities.</p>
+    <p>A second table, the <strong class="hl">position embedding</strong> <Sym k="W_P" t="W_P" />, has one row per place in the sentence. Adding the two gives each token a vector that says both what it is and where it is. That sum is the start of the <strong class="hl">residual stream</strong> that every later stage reads and adds to.</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <p>One row per token, one column per feature; colour shows the sign and size of each number. The token rows plus the position rows give the stream. Click a block to open every value in the Tensor Inspector.</p>
+    <div class="explorer">
+      <form class="own" id="own" autocomplete="off"><label for="own-in" class="sr-only">Your own sentence</label><input id="own-in" value={S} maxlength="120" spellcheck="false"><button type="submit">Use my sentence</button><p class="own-status" id="own-status" aria-live="polite"></p></form>
+      <div class="emb-sum" id="emb"></div>
+      <h3 class="pic-h">Play the lookup</h3>
+      <p class="pic-sub">One token at a time: its row of the token table, plus its row of the position table, gives its row of the stream. On the map below, the token's dot is ringed and joined to its three nearest rows.</p>
+      <div class="row-btns"><button type="button" class="btn primary press" id="look-play">Play the lookup</button></div>
+      <canvas id="look" width="720" height="300" role="img" aria-labelledby="look-cap"></canvas>
+      <p class="status" id="look-cap" aria-live="polite"></p>
+      <h3 class="pic-h">The whole vocabulary on one map</h3>
+      <p class="small">Each dot is one row of <Sym k="W_E" t="W_E" />, placed by its two main directions of variation (principal components). The sentence's tokens are labelled; the three special markers lie far outside and are left off, and the outermost 1% are drawn at the edge.</p>
+      <canvas id="tmap" width="720" height="420" role="img" aria-label="A scatter map of all 768 token embeddings, with this sentence's tokens labelled"></canvas>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>Rows are token positions (design/NOTATION.md). For position <Eq inline t="i" /> with token id <Sym k="t_i" />:</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`e_i = W_E[t_i] \;=\; \mathrm{onehot}(t_i)\, W_E \in \mathbb{R}^{d}`} label="e i is row t i of W E, the same as a one-hot vector times W E" /><p>A lookup, which is the same as multiplying a one-hot row by the table <span class="shape">768 × 64</span>.</p></li>
+      <li><Eq t={String.raw`p_i = W_P[i] \in \mathbb{R}^{d}`} label="p i is row i of W P" /><p>Row <Eq inline t="i" /> of the position table <span class="shape">64 × 64</span>.</p></li>
+      <li><Eq t={String.raw`x^{(0)}_i = e_i + p_i, \qquad X^{(0)} \in \mathbb{R}^{T \times d}`} label="x zero i is e i plus p i; X zero has T rows and d columns" /><p>Number by number. Stacked, the rows form the stream <Sym k="X" t="X" /> <span class="shape">11 × 64</span>.</p></li>
+    </ol>
+    <p>Parameters: <Eq inline t={String.raw`768 \cdot 64 + 64 \cdot 64 = 49{,}152 + 4{,}096 = 53{,}248`} />, about a third of the lesson model's 153,344.</p>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>The three worked steps from Every step, for the last token, with its real numbers.</p>
+    <div class="tb-steps" id="hand"></div>
+    <p class="ok-line" id="hand-ok"></p>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>From <code>transparent_transformer/embedding.py</code>. The forward pass is two lookups and an addition.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Pick or type a word that is a single token, and see which other tokens have the most similar row in <Sym k="W_E" t="W_E" /> (cosine similarity: 1 means the same direction, 0 unrelated).</p>
+    <div class="try">
+      <div class="row-btns" id="nb-pick" role="group" aria-label="Examples"></div>
+      <label class="lbl" for="nb-in">A word with its leading space<input id="nb-in" class="word-in" maxlength="30" value=" Paris" spellcheck="false"></label>
+      <div class="bars" id="nb-out" aria-live="polite"></div>
+      <p class="note" id="nb-note"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="embedding" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Bengio, Y. et al. (2003). <cite>A Neural Probabilistic Language Model</cite>. JMLR 3. Learned word vectors. <a href="https://www.jmlr.org/papers/v3/bengio03a.html">jmlr.org</a></li>
+    <li>Mikolov, T. et al. (2013). <cite>Efficient Estimation of Word Representations in Vector Space</cite>. Similar words, similar vectors. <a href="https://arxiv.org/abs/1301.3781">arXiv:1301.3781</a></li>
+    <li>Press, O. and Wolf, L. (2017). <cite>Using the Output Embedding to Improve Language Models</cite>. EACL. Weight tying. <a href="https://arxiv.org/abs/1608.05859">arXiv:1608.05859</a></li>
+    <li>Vaswani, A. et al. (2017). <cite>Attention Is All You Need</cite>, section 3.5 on positions. <a href="https://arxiv.org/abs/1706.03762">arXiv:1706.03762</a></li>
+  </ol>
+</Textbook>

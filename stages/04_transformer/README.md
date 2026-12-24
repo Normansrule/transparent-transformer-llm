@@ -6,10 +6,10 @@
 
 <!-- DO -->
 <p align="center">
-<a href="https://Normansrule.github.io/transparent-transformer-llm/#4"><img src="https://img.shields.io/badge/🧪%20try%20it%20live-in%20your%20browser-FFB238?style=for-the-badge" alt="🧪 try it live: in your browser"></a>
+<a href="https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/#4"><img src="https://img.shields.io/badge/🧪%20try%20it%20live-in%20your%20browser-FFB238?style=for-the-badge" alt="🧪 try it live: in your browser"></a>
 <a href="../../classroom/exercises/ex04.py"><img src="https://img.shields.io/badge/✍️%20build%20it-exercise%2004-6FE3B4?style=for-the-badge" alt="✍️ build it: exercise 04"></a>
 <a href="../../notebooks/04_transformer.ipynb"><img src="https://img.shields.io/badge/📓%20the%20code,%20run-notebook-5CC8FF?style=for-the-badge" alt="📓 the code, run: notebook"></a>
-<br><sub>go deeper: <a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/math/04-backprop-through-the-transformer.md">📐 the math</a> &middot; <a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/angles/07-residual-stream.md">🔭 other angles</a> &middot; <a href="https://Normansrule.github.io/transparent-transformer-llm/3d.html#sphere">🧊 in 3D</a> &middot; <a href="https://Normansrule.github.io/transparent-transformer-llm/flashcards.html#the-ten-stages">📇 flashcards</a> &middot; <a href="https://colab.research.google.com/github/Normansrule/transparent-transformer-llm/blob/main/notebooks/04_transformer.ipynb">▶ Colab</a></sub>
+<br><sub>go deeper: <a href="https://github.com/YOUR_GITHUB_USERNAME/transparent-transformer-llm/blob/main/math/04-backprop-through-the-transformer.md">📐 the math</a> &middot; <a href="https://github.com/YOUR_GITHUB_USERNAME/transparent-transformer-llm/blob/main/angles/07-residual-stream.md">🔭 other angles</a> &middot; <a href="https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/3d.html#sphere">🧊 in 3D</a> &middot; <a href="https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/flashcards.html#the-ten-stages">📇 flashcards</a> &middot; <a href="https://colab.research.google.com/github/YOUR_GITHUB_USERNAME/transparent-transformer-llm/blob/main/notebooks/04_transformer.ipynb">▶ Colab</a></sub>
 </p>
 <!-- /DO -->
 
@@ -69,7 +69,7 @@ Nothing says the prediction has to be read only at the end. The **logit lens** a
 
 <img src="../../assets/lens.svg" width="100%" alt="Animation: after the embedding the top guess is junk at 19 percent; after block 1 it is the correct token at 97 percent; after block 2, 99 percent">
 
-The embedding alone knows nothing useful. One block later the answer is nearly settled. This trick, and the residual-stream view it depends on, is a working tool in interpretability research, not just a teaching aid. On the [live site](https://Normansrule.github.io/transparent-transformer-llm/#4) you can run it on your own prompt and also watch the last token's 64 numbers change colour as they pass through.
+The embedding alone knows nothing useful. One block later the answer is nearly settled. This trick, and the residual-stream view it depends on, is a working tool in interpretability research, not just a teaching aid. On the [live site](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/#4) you can run it on your own prompt and also watch the last token's 64 numbers change colour as they pass through.
 
 > [!TIP]
 > **Never seen a perceptron up close?** Take the [side trip](../../perceptron/): draw a digit and watch a classic 784 → 16 → 16 → 10 network light up, then come back. The MLP in each block below is the same idea.

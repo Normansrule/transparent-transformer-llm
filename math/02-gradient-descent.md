@@ -4,13 +4,13 @@
 
 <img src="../assets/math_descent.svg" width="100%" alt="Three optimizers on a valley with condition number 20: tuned momentum converges fastest, plain gradient descent zig-zags, Adam is slowest">
 
-> **See it in 3D:** the [🧊 3D lab](https://Normansrule.github.io/transparent-transformer-llm/3d.html#descent) puts the same optimizers on surfaces you can orbit, with the gradient arrow, the tangent plane and the contour drawn at any point you click, and shows [this model's real loss landscape](https://Normansrule.github.io/transparent-transformer-llm/3d.html#landscape).
+> **See it in 3D:** the [🧊 3D lab](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/3d.html#descent) puts the same optimizers on surfaces you can orbit, with the gradient arrow, the tangent plane and the contour drawn at any point you click, and shows [this model's real loss landscape](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/3d.html#landscape).
 >
-> **Run it:** the [math lab](https://Normansrule.github.io/transparent-transformer-llm/math.html#descent) races six optimizers across the same loss surface. **Check it:** [`math/verify.py`](verify.py) reproduces every claim below, including one Adam step of [`optimizer.py`](../transparent_transformer/optimizer.py) by hand.
+> **Run it:** the [math lab](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/math.html#descent) races six optimizers across the same loss surface. **Check it:** [`math/verify.py`](verify.py) reproduces every claim below, including one Adam step of [`optimizer.py`](../transparent_transformer/optimizer.py) by hand.
 
 ## 2.1 The update rule, and why it points downhill
 
-<a href="https://Normansrule.github.io/transparent-transformer-llm/3d.html#descent"><img src="../assets/descent3d.gif" width="100%" alt="Gradient descent, momentum and Adam on a 3D valley-shaped loss surface"></a>
+<a href="https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/3d.html#descent"><img src="../assets/descent3d.gif" width="100%" alt="Gradient descent, momentum and Adam on a 3D valley-shaped loss surface"></a>
 
 Training minimises a loss $`L(\boldsymbol{\theta})`$ over all parameters $`\boldsymbol{\theta}`$ (153,344 numbers here). Gradient descent repeats
 

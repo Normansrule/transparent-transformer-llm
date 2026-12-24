@@ -45,7 +45,7 @@ Both models in a pair learned the same text, so the small one usually guesses ri
 
 Why is the time saved smaller than the passes saved? On a laptop processor the draft is not free, and checking 5 tokens costs more than checking 1. On a graphics card, checking 5 tokens costs about the same as checking 1, because the slow part is loading the weights. So there the savings are much closer to the pass count.
 
-The [advanced lab](https://Normansrule.github.io/transparent-transformer-llm/advanced.html#spec) runs both models in your browser. Green guesses were kept, red ones rejected, and blue is the target's own token. A test checks that the browser gets exactly what Python gets.
+The [advanced lab](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/advanced.html#spec) runs both models in your browser. Green guesses were kept, red ones rejected, and blue is the target's own token. A test checks that the browser gets exactly what Python gets.
 
 ## With sampling, not just greedy
 

@@ -7,7 +7,7 @@ set -euo pipefail
 USER_NAME="${1:?usage: ./setup.sh <github-username> [ssh-host]}"
 SSH_HOST="${2:-github.com}"
 
-grep -rIl --exclude-dir=.git --exclude=setup.sh "Normansrule" . | xargs sed -i "s/Normansrule/${USER_NAME}/g"
+grep -rIl --exclude-dir=.git --exclude=setup.sh "YOUR_GITHUB_USERNAME" . | xargs sed -i "s/YOUR_GITHUB_USERNAME/${USER_NAME}/g"
 echo "links now point at github.com/${USER_NAME}/transparent-transformer-llm"
 
 [ -d .git ] || git init -q -b main

@@ -33,7 +33,7 @@ The 2014 review by Hameroff and Penrose ([Physics of Life Reviews 11: 39–78](h
 
 <img src="../assets/compute_scales.svg" width="100%" alt="Log-scale bars of computing estimates: a laptop processor, a datacenter GPU, Moravec's synapse-level estimate of the brain, and the microtubule-automata estimate of 10 to the 23 to 10 to the 25 bits per second">
 
-The [perceptron page](https://Normansrule.github.io/transparent-transformer-llm/perceptron.html) treats a neuron as one weighted sum and a switch. A 1990 paper by Rasmussen, Karampurwala, Vaidyanath, Jensen and Hameroff (*Physica D* 42: 428–449) argues real neurons are closer to whole computers. They modelled the microtubule lattice as a **cellular automaton**, where each subunit flips state based on its neighbours, and showed such a lattice could learn associations.
+The [perceptron page](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/perceptron.html) treats a neuron as one weighted sum and a switch. A 1990 paper by Rasmussen, Karampurwala, Vaidyanath, Jensen and Hameroff (*Physica D* 42: 428–449) argues real neurons are closer to whole computers. They modelled the microtubule lattice as a **cellular automaton**, where each subunit flips state based on its neighbours, and showed such a lattice could learn associations.
 
 Their back-of-envelope comparison is striking. Counting synapses the way Hans Moravec did gives the brain about **4 × 10¹⁵ bits per second**. Counting about 10¹⁴ microtubule subunits changing state 10⁹ to 10¹¹ times a second gives **10²³ to 10²⁵**. The authors themselves call the question of whether cognition needs that capacity "presently unanswerable". Two more points from the paper connect directly to this course: they note that **backpropagation**, which trains every model here, has no obvious equivalent in real neurons; and that the brain's "switches" are themselves complex machines.
 
@@ -52,4 +52,4 @@ Their back-of-envelope comparison is striking. Counting synapses the way Hans Mo
 
 
 > [!TIP]
-> **Test yourself:** the [minds and machines flashcards](https://Normansrule.github.io/transparent-transformer-llm/flashcards.html#minds-and-machines) take about five minutes. They are also readable [right here on GitHub](../flashcards/README.md#minds-and-machines).
+> **Test yourself:** the [minds and machines flashcards](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/flashcards.html#minds-and-machines) take about five minutes. They are also readable [right here on GitHub](../flashcards/README.md#minds-and-machines).

@@ -30,13 +30,13 @@ table.opt{border-collapse:collapse;width:100%;font-size:13.5px}table.opt td{padd
 @media(max-width:600px){.sl{grid-template-columns:96px minmax(0,1fr) 60px}}
 </style></head><body><div class="wrap">
 <h1>📐 Math lab: the equations, live</h1>
-<p class="sub">Four experiments where every number on screen comes from the equations in the <a href="https://github.com/Normansrule/transparent-transformer-llm/tree/main/math">math track</a>, and each experiment links to its derivation. <a href="app.html">studio</a> &middot; <a href="index.html">classroom</a> &middot; <a href="perceptron.html">the perceptron</a> &middot; <a href="flashcards.html#the-math">📇 flashcards</a> &middot; <a href="angles.html">🔭 many angles</a> &middot; <a href="3d.html">🧊 3D lab</a> &middot; <a href="train.html">🏋️ train your own</a> &middot; <a href="3d.html">🧊 3D lab</a></p>
+<p class="sub">Four experiments where every number on screen comes from the equations in the <a href="https://github.com/YOUR_GITHUB_USERNAME/transparent-transformer-llm/tree/main/math">math track</a>, and each experiment links to its derivation. <a href="app.html">studio</a> &middot; <a href="index.html">classroom</a> &middot; <a href="perceptron.html">the perceptron</a> &middot; <a href="flashcards.html#the-math">📇 flashcards</a> &middot; <a href="angles.html">🔭 many angles</a> &middot; <a href="3d.html">🧊 3D lab</a> &middot; <a href="train.html">🏋️ train your own</a> &middot; <a href="3d.html">🧊 3D lab</a></p>
 <div class="tabs"><a href="#perceptron" data-t="perceptron">1 · Perceptron learning rule</a><a href="#descent" data-t="descent">2 · Gradient descent race</a><a href="#softmax" data-t="softmax">3 · Softmax, cross-entropy, sampling</a><a href="#backprop" data-t="backprop">4 · Backpropagation by hand</a></div>
 
 <!-- ======================================================================= 1. perceptron -->
 <section class="lab" id="perceptron">
 <h2>1 · The perceptron learning rule, one update at a time</h2>
-<p class="sub">Pick a dataset, then step. Each step shows the full calculation for one example. Click the plane to add points. Derivation: <a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/math/01-perceptron.md">chapter 1</a>.</p>
+<p class="sub">Pick a dataset, then step. Each step shows the full calculation for one example. Click the plane to add points. Derivation: <a href="https://github.com/YOUR_GITHUB_USERNAME/transparent-transformer-llm/blob/main/math/01-perceptron.md">chapter 1</a>.</p>
 <div class="grid2">
  <div>
   <canvas id="pc" width="640" height="560"></canvas>
@@ -57,7 +57,7 @@ table.opt{border-collapse:collapse;width:100%;font-size:13.5px}table.opt td{padd
 <!-- ======================================================================= 2. descent -->
 <section class="lab" id="descent">
 <h2>2 · Six optimizers, one loss surface</h2>
-<p class="sub">Every optimizer starts from the same point and follows its own update rule. Click the map to choose a new start. Derivations: <a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/math/02-gradient-descent.md">chapter 2</a>.</p>
+<p class="sub">Every optimizer starts from the same point and follows its own update rule. Click the map to choose a new start. Derivations: <a href="https://github.com/YOUR_GITHUB_USERNAME/transparent-transformer-llm/blob/main/math/02-gradient-descent.md">chapter 2</a>.</p>
 <div class="grid2">
  <div>
   <canvas id="gc" width="680" height="520"></canvas>
@@ -78,7 +78,7 @@ table.opt{border-collapse:collapse;width:100%;font-size:13.5px}table.opt td{padd
 <!-- ======================================================================= 3. softmax -->
 <section class="lab" id="softmax">
 <h2>3 · Softmax, cross-entropy and sampling</h2>
-<p class="sub">Five logits for five tokens. The loss and its gradient are computed at temperature 1, as in training. Temperature, top-k and top-p shape only the sampling distribution, exactly as <code>sample_next</code> does. Derivations: <a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/math/03-softmax-and-cross-entropy.md">chapter 3</a>.</p>
+<p class="sub">Five logits for five tokens. The loss and its gradient are computed at temperature 1, as in training. Temperature, top-k and top-p shape only the sampling distribution, exactly as <code>sample_next</code> does. Derivations: <a href="https://github.com/YOUR_GITHUB_USERNAME/transparent-transformer-llm/blob/main/math/03-softmax-and-cross-entropy.md">chapter 3</a>.</p>
 <div class="grid2">
  <div>
   <h3>LOGITS z</h3><div class="logits" id="slog"></div>
@@ -101,7 +101,7 @@ table.opt{border-collapse:collapse;width:100%;font-size:13.5px}table.opt td{padd
 <!-- ======================================================================= 4. backpropagation by hand -->
 <section class="lab" id="backprop">
 <h2>4 · Backpropagation by hand: a network with 6 weights</h2>
-<p class="sub">Two inputs, two hidden units, one output, a sigmoid in each unit: the worked example from GeeksforGeeks' <a href="https://www.geeksforgeeks.org/machine-learning/backpropagation-in-neural-network/">Backpropagation in Neural Network</a>, reproduced in <a href="https://github.com/Normansrule/transparent-transformer-llm/tree/main/stages/07_backpropagation">stage 7</a>. Press the four steps in order, or change any number. Every value comes from the formulas on the right.</p>
+<p class="sub">Two inputs, two hidden units, one output, a sigmoid in each unit: the worked example from GeeksforGeeks' <a href="https://www.geeksforgeeks.org/machine-learning/backpropagation-in-neural-network/">Backpropagation in Neural Network</a>, reproduced in <a href="https://github.com/YOUR_GITHUB_USERNAME/transparent-transformer-llm/tree/main/stages/07_backpropagation">stage 7</a>. Press the four steps in order, or change any number. Every value comes from the formulas on the right.</p>
 <div class="grid2">
  <div>
   <svg id="bpnet" viewBox="0 0 560 300" width="100%" role="img" aria-label="the 2-2-1 network with its current values"></svg>

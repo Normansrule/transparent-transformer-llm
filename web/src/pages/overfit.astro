@@ -1,0 +1,102 @@
+---
+// Track B, stage 4: overfitting and the train / validation / test split, with polynomials through 15 iris flowers
+// (petal length from sepal length). tools/make_classic.py fits degrees 0 to 9; the browser's js/classic.js refits
+// them here at build time and the build stops if any error differs. tests/test_track_b_lessons.py checks them again.
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Sym from "../components/Sym.astro";
+import Quiz from "../components/Quiz.astro";
+import { pySource } from "../lib/data.js";
+import { C, CL, IRIS, close, f } from "../lib/classic.js";
+
+const O = C.overfit, z = IRIS.map(r => (r[0] - O.mu) / O.sd), fit = O.fit_idx as number[], val = (O.perm as number[]).slice(fit.length), test = IRIS.map((r, i) => [r, i]).filter(([r]) => r[5]).map(([, i]) => i as number);
+const err = (c: number[], idx: number[]) => CL.mean(idx.map(i => (CL.polyval(c, z[i]) - IRIS[i][2]) ** 2));
+const rows = O.rows.map((r: any) => { const c = CL.polyfit(fit.map(i => z[i]), fit.map(i => IRIS[i][2]), r.degree); close(err(c, fit), r.fit, 1e-8); close(err(c, val), r.val, 1e-6); return { ...r, c }; });
+const best = rows[O.best_degree], top = rows.at(-1), d2 = rows[2];
+const big = (v: number) => (v >= 1e4 ? v.toExponential(1).replace("e+", " × 10^") : v.toFixed(v >= 100 ? 0 : 3));
+const tex = (v: number) => (v >= 1e4 ? `${v.toExponential(1).split("e+")[0]} \\times 10^{${v.toExponential(1).split("e+")[1]}}` : v.toFixed(v >= 100 ? 0 : 3));
+const c1 = best.c, slope = c1[1] / O.sd, icpt = c1[0] - c1[1] * O.mu / O.sd;
+const code = ["# tools/make_classic.py", pySource("tools/make_classic.py", "polyfit"), "", "", pySource("tools/make_classic.py", "polyval")].join("\n");
+const quiz = [
+  { q: `Degree ${top.degree} fits the ${fit.length} flowers better than degree 1 (error ${top.fit.toFixed(3)} against ${best.fit.toFixed(3)}). Why not use it?`, options: [`On the other ${val.length} flowers its error is ${big(top.val)}: it learned the 15 points, not the pattern`, "It takes longer to compute", "Its error on the 15 flowers is too low to trust", "High degrees are not allowed"], answer: 0,
+    why: "With 10 coefficients for 15 points the curve can bend through the noise. Between and beyond the points it swings wildly." },
+  { q: "Why keep three groups of flowers instead of two?", options: ["The validation flowers choose the degree, so they are no longer unseen; the test flowers give the final honest score", "To have more data", "Because there are three species", "The test set is for training"], answer: 0,
+    why: `Picking the degree with the lowest validation error uses the validation flowers. Only the ${test.length} test flowers, used once at the end, still measure how it does on new data.` },
+  { q: "Which of these makes overfitting less likely?", options: ["More training data for the same model", "A higher degree", "Fewer training flowers", "Measuring error only on the training flowers"], answer: 0,
+    why: "Try it below: with 100 fitting flowers instead of 15, degree 9 has far less room to chase noise." },
+  { q: "Degree 0 (a flat line) has the worst error everywhere. What is that called?", options: ["Underfitting: the model is too simple to follow the pattern", "Overfitting", "Validation", "Regularization"], answer: 0,
+    why: `It predicts the same petal length for every flower: error ${rows[0].fit.toFixed(2)} on the fitting flowers, ${rows[0].val.toFixed(2)} on validation.` },
+];
+---
+<Textbook id="overfit" hl="Overfitting:" rest="train, validation and test" description="Track B, stage 4: polynomials from degree 0 to 9 through 15 iris flowers; the best fit to the training flowers is the worst on new ones, and a validation split picks degree 1." minutes={10} needs="lesson B1" syms={["mse", "y"]} model={false} foot={"Every number on this page is computed from <code>data/iris.csv</code> by <code>tools/make_classic.py</code> and again in your browser by <code>js/classic.js</code>; a test checks they agree."} scripts={["js/classic.js", "js/plot2d.js", "js/play.js", "js/d-overfit.js"]}>
+  <script type="application/json" id="iris" set:html={JSON.stringify(IRIS)} />
+  <script type="application/json" id="of-data" set:html={JSON.stringify({ mu: O.mu, sd: O.sd, perm: O.perm, nfit: fit.length, test })} />
+  <TbAngle k="intuition">
+    <p>A model can be too simple, or too flexible. Take {fit.length} training flowers and predict petal length from sepal length with a polynomial: a flat line (degree 0), a straight line (degree 1), a curve with a bend (degree 2), up to degree {top.degree}.</p>
+    <p>The more flexible the curve, the closer it gets to those {fit.length} flowers: the mean squared error falls from {rows[0].fit.toFixed(2)} at degree 0 to {top.fit.toFixed(3)} at degree {top.degree}. But on the other {val.length} training flowers, which it never saw, degree {top.degree} is off by an average squared error of {big(top.val)}. It has <strong class="hl">overfitted</strong>: learned the points, not the pattern.</p>
+    <p>So we split the data three ways. The <strong class="hl">training</strong> flowers fit the curve. The <strong class="hl">validation</strong> flowers choose the degree: degree {best.degree} has the lowest validation error, {best.val.toFixed(3)}. The <strong class="hl">test</strong> flowers, held back until the very end, give the honest score: {best.test.toFixed(3)}.</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <p>Top: the curve of each degree through the {fit.length} fitting flowers (filled); the hollow marks are the {val.length} validation flowers. Bottom: the error on each group, on a logarithmic scale. Play the degrees adds one number to choose at a time, with the last degree's curve dashed.</p>
+    <div class="explorer">
+      <div class="seg wrap" role="group" aria-label="Polynomial degree" id="of-deg"><span class="seg-l">Degree</span>{rows.map((r: any) => <button type="button" data-deg={r.degree} aria-pressed={r.degree === 1 ? "true" : "false"}>{r.degree}</button>)}</div>
+      <div class="row-btns"><button type="button" class="btn primary press" id="of-play">Play the degrees</button></div>
+      <canvas id="of-plot" width="720" height="400" role="img" aria-labelledby="of-cap"></canvas>
+      <p class="status" id="of-cap"></p>
+      <p class="opt-legend" aria-hidden="true"><span class="k gd">fitting flowers</span><span class="k adam">validation flowers</span></p>
+      <canvas id="of-err" width="720" height="260" role="img" aria-labelledby="of-err-cap"></canvas>
+      <p class="status" id="of-err-cap"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>With <Eq inline t="z" /> the sepal length scaled to mean 0 and spread 1 over the fitting flowers (it keeps high powers from getting huge):</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`\hat y = c_0 + c_1 z + c_2 z^2 + \dots + c_d z^d`} label="the prediction is a polynomial of degree d in z" /><p>A polynomial of degree <Eq inline t="d" /> has <Eq inline t="d + 1" /> numbers to choose. Degree 1 is the line of stage B1.</p></li>
+      <li><Eq t={String.raw`\min_{c}\ \frac{1}{n_{\text{train}}} \sum_{i \in \text{train}} (\hat y_i - y_i)^2`} label="choose the coefficients that minimise the mean squared error on the training flowers" /><p>Least squares again, on the training flowers only, solved exactly by a QR factorization.</p></li>
+      <li><Eq t={String.raw`d^\star = \arg\min_d\ \text{MSE}_{\text{val}}(d), \qquad \text{report}\ \text{MSE}_{\text{test}}(d^\star)`} label="pick the degree with the lowest validation error, then report its test error" /><p>Validation picks; test reports, once.</p></li>
+    </ol>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>The numbers behind the picture, from the same {fit.length} flowers.</p>
+    <ol class="walk">
+      <li><b>Scaling.</b> The fitting flowers' sepals average {O.mu.toFixed(4)} cm with spread {O.sd.toFixed(4)}: <Eq inline t={String.raw`z = (\text{sepal} - ${O.mu.toFixed(4)}) / ${O.sd.toFixed(4)}`} />.</li>
+      <li><b>Degree 1.</b> <Eq inline t={String.raw`\hat y = ${c1[0].toFixed(4)} + ${c1[1].toFixed(4)}\, z`} />, which is <Eq inline t={String.raw`\text{petal} = ${slope.toFixed(4)} \times \text{sepal} ${icpt < 0 ? "-" : "+"} ${Math.abs(icpt).toFixed(4)}`} />. Errors: {best.fit.toFixed(4)} fitting, {best.val.toFixed(4)} validation, {best.test.toFixed(4)} test.</li>
+      <li><b>Degree 2.</b> Lower on the fitting flowers ({d2.fit.toFixed(4)}), higher on validation ({d2.val.toFixed(4)}): the bend already chases noise.</li>
+      <li><b>Degree {top.degree}.</b> {top.fit.toFixed(4)} fitting, <Eq inline t={String.raw`${tex(top.val)}`} /> validation. Its largest coefficient is <Eq inline t={String.raw`${Math.max(...top.c.map(Math.abs)).toFixed(1)}`} />: wild swings between the points.</li>
+      <li><b>Choice.</b> The lowest validation error is degree {best.degree}. Its test error, {best.test.toFixed(4)}, is the number to report.</li>
+    </ol>
+    <p class="ok-line" id="hand-ok"></p>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>From <code>tools/make_classic.py</code>: the polynomial fit, by QR factorization rather than the normal equations, which lose accuracy at high degree.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Give the curve more flowers to learn from. With how many does degree 9 stop running wild?</p>
+    <div class="try">
+      <div class="sliders">
+        <label class="lbl" for="s-n"><span>fitting flowers = <b id="v-n">{fit.length}</b></span><input type="range" id="s-n" min="10" max="110" step="1" value={fit.length}></label>
+        <label class="lbl" for="s-d"><span>degree = <b id="v-d">9</b></span><input type="range" id="s-d" min="0" max="9" step="1" value="9"></label>
+      </div>
+      <canvas id="ot-plot" width="720" height="400" role="img" aria-labelledby="ot-cap"></canvas>
+      <p class="status" id="ot-cap" aria-live="polite"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="overfit" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Hastie, T., Tibshirani, R. and Friedman, J. (2009). <cite>The Elements of Statistical Learning</cite>, 2nd ed., chapter 7. <a href="https://hastie.su.domains/ElemStatLearn/">hastie.su.domains</a></li>
+    <li>Bishop, C. (2006). <cite>Pattern Recognition and Machine Learning</cite>, section 1.1: polynomial curve fitting.</li>
+    <li>Golub, G. and Van Loan, C. (2013). <cite>Matrix Computations</cite>, 4th ed., chapter 5. Least squares by Householder QR.</li>
+    <li>Fisher, R. A. (1936). <cite>The use of multiple measurements in taxonomic problems</cite>. Annals of Eugenics 7(2), 179–188.</li>
+  </ol>
+</Textbook>

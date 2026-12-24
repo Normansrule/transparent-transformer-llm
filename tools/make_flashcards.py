@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-USER, REPO = "Normansrule", "transparent-transformer-llm"
+USER, REPO = "YOUR_GITHUB_USERNAME", "transparent-transformer-llm"
 SITE = f"https://{USER}.github.io/{REPO}"
 cards = json.loads((ROOT / "flashcards" / "cards.json").read_text())
 decks = list(dict.fromkeys(c["deck"] for c in cards))

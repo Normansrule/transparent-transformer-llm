@@ -1,0 +1,31 @@
+---
+// The lesson template: kicker (track and lesson number), title, lede, the seven angle pills (sticky, with a check
+// once seen), the angles themselves (slot), sources, and the previous and next lesson in course order.
+import { lessons, angles, angleInk, trackInk } from "../lib/data.js";
+interface Props { id: string; lede: string; minutes: number }
+const { id, lede, minutes } = Astro.props;
+const i = lessons.findIndex(l => l.id === id), l = lessons[i];
+if (i < 0) throw new Error(`lesson ${id} is not in design/course.json`);
+const t = l.track, n = t.lessons.findIndex(x => x.id === id) + 1;
+const near = (d) => { for (let k = i + d; k >= 0 && k < lessons.length; k += d) if (lessons[k].kind !== "planned") return lessons[k]; return null; };
+const prev = near(-1), next = near(1);
+const href = (x) => (x.kind === "lesson" ? x.href.replace(/^learn\//, "") : "../" + x.href);
+---
+<article data-lesson={id} data-angles={angles.length}>
+  <header class="ls-head">
+    <p class="ls-kicker"><span class="badge" style={`background:${trackInk.stations[t.key]};color:${trackInk["on-station"]}`}>{t.key}{n}</span><span>Track {t.key} · {t.name}</span><span aria-hidden="true">·</span><span>About {minutes} minutes</span></p>
+    <h1>{l.title}</h1>
+    <p class="ls-lede">{lede}</p>
+    <nav class="ls-angles" aria-label="Seven angles of this lesson">
+      {angles.map(([k, name]) => <a href={`#${k}`} data-angle={k} style={`--ink-c:${angleInk.stations[k]}`}><i aria-hidden="true"></i>{name}</a>)}
+    </nav>
+  </header>
+  <div class="ls-body">
+    <slot />
+    <section class="angle" aria-labelledby="refs-h"><header><h2 id="refs-h">Sources</h2></header><slot name="refs" /></section>
+    <nav class="ls-next" aria-label="Previous and next lesson">
+      {prev ? <a href={href(prev)}><small>Previous · {prev.track.key}</small>{prev.title}</a> : <span></span>}
+      {next ? <a href={href(next)}><small>Next · {next.track.key}{next.kind === "lab" ? " · lab" : ""}</small>{next.title}</a> : <span></span>}
+    </nav>
+  </div>
+</article>

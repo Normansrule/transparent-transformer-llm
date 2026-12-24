@@ -1,0 +1,100 @@
+---
+// Track B, stage 1: linear regression on Fisher's iris flowers, petal width from petal length. The numbers come from
+// tools/make_classic.py (artifacts/classic_ml.json) and are recomputed here, at build time, by the browser's own
+// js/classic.js; the build stops if the two disagree. tests/test_track_b_lessons.py checks them again.
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Sym from "../components/Sym.astro";
+import Quiz from "../components/Quiz.astro";
+import { pySource } from "../lib/data.js";
+import { C, CL, IRIS, close, f } from "../lib/classic.js";
+
+const tr = IRIS.filter(r => !r[5]), te = IRIS.filter(r => r[5]);
+const x = tr.map(r => r[2]), y = tr.map(r => r[3]), L = CL.leastSquares(x, y), R = C.linreg;
+close(L.w, R.w); close(L.b, R.b);
+const mseTr = close(CL.mse(L.w, L.b, x, y), R.mse_train), mseTe = close(CL.mse(L.w, L.b, te.map(r => r[2]), te.map(r => r[3])), R.mse_test);
+const at = 4.5, pred = L.w * at + L.b, rmse = Math.sqrt(mseTe), meanTe = R.mse_mean_test;
+const one = tr[0], res = L.w * one[2] + L.b - one[3];
+const code = ["# tools/make_classic.py", pySource("tools/make_classic.py", "least_squares"), "", "", pySource("tools/make_classic.py", "mse")].join("\n");
+const quiz = [
+  { q: `The line is width = ${f(L.w)} × length ${f(L.b)}. A flower's petal is 4.5 cm long. What width does the line predict?`, options: [`${f(pred, 2)} cm`, "4.5 cm", `${f(L.w, 2)} cm`, "It cannot say: 4.5 is not in the data"], answer: 0,
+    why: `${f(L.w)} × 4.5 ${f(L.b)} = ${f(pred, 3)} cm.` },
+  { q: "Why square the errors instead of adding them up as they are?", options: ["Errors above and below the line would cancel; squaring makes every error count, big ones most", "To make the numbers smaller", "Because the data is in centimetres", "Squaring is needed for the line to pass through zero"], answer: 0,
+    why: "A line far above half the points and far below the other half has errors that add to zero. Squared, they cannot hide, and the sum has a smooth bottom we can solve for." },
+  { q: `The line's mean squared error is ${f(mseTr)} on the ${tr.length} flowers it was fitted on and ${f(mseTe)} on the ${te.length} test flowers. What does the test number tell you?`, options: ["How well it predicts flowers it has never seen", "How well it fits its own data", "Nothing new: it must be the same", "That the line is wrong"], answer: 0,
+    why: `The test flowers took no part in choosing w and b, so ${f(mseTe)} is an honest estimate. Here it is close to the training error, a sign the line has not memorised anything.` },
+  { q: "Where does the best line always pass?", options: ["Through the point (mean length, mean width)", "Through the origin", "Through the largest flower", "Through the first point"], answer: 0,
+    why: `From b = ȳ − w x̄: at x = x̄ = ${f(L.xm, 3)}, the line gives ȳ = ${f(L.ym, 3)}.` },
+];
+---
+<Textbook id="linreg" hl="Linear regression:" rest="the first loss function" description="Track B, stage 1: a straight line through 120 iris flowers, petal width from petal length, found by least squares and checked on 30 flowers it never saw." minutes={10} needs="nothing" syms={["wb", "mse", "loss", "y"]} model={false} foot={"Every number on this page is computed from <code>data/iris.csv</code> by <code>tools/make_classic.py</code> and again in your browser by <code>js/classic.js</code>; a test checks they agree."} scripts={["js/classic.js", "js/plot2d.js", "js/play.js", "js/d-linreg.js"]}>
+  <script type="application/json" id="iris" set:html={JSON.stringify(IRIS)} />
+  <TbAngle k="intuition">
+    <p>In 1936 Edgar Anderson measured 150 iris flowers and Ronald Fisher published them; every machine learning course still uses them. Plot each flower's petal length against its petal width and the points lie close to a straight line. <strong class="hl">Linear regression</strong> finds the line that fits them best.</p>
+    <p>"Best" needs a number. For each flower, take the line's prediction minus the real width, square it, and average over the flowers: the <strong class="hl">mean squared error</strong>. It is our first <strong class="hl">loss function</strong>: one number that says how wrong a model is. The line with the smallest loss on {tr.length} flowers is <Eq inline t={String.raw`\text{width} = ${f(L.w)} \times \text{length} ${f(L.b)}`} />.</p>
+    <p>Its typical miss on the {te.length} flowers held back for testing is about {f(rmse, 2)} cm, the square root of its mean squared error {f(mseTe)}. Guessing the average width for every flower would give a mean squared error of {f(meanTe, 3)}, about {Math.round(meanTe / mseTe)} times worse.</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <p>The {tr.length} training flowers (filled) and {te.length} test flowers (hollow), with the least-squares line. The dashed lines are the errors the loss squares and averages. <strong>Play the search</strong> tries slopes from 0 to 0.8, each with its best intercept, and plots the loss of each one below: it falls, bottoms out at the least-squares line, and rises again.</p>
+    <div class="explorer">
+      <p class="opt-legend iris-legend" aria-hidden="true" id="lr-legend"></p>
+      <canvas id="lr-plot" width="720" height="440" role="img" aria-labelledby="lr-cap"></canvas>
+      <div class="seg wrap" role="group" aria-label="Show the errors"><span class="seg-l">Errors</span><button type="button" data-res="on" aria-pressed="true">Show</button><button type="button" data-res="off" aria-pressed="false">Hide</button></div>
+      <div class="row-btns"><button type="button" class="btn primary press" id="lr-play">Play the search</button></div>
+      <p class="status" id="lr-cap" aria-live="polite"></p>
+      <canvas id="lr-loss" width="720" height="260" role="img" aria-label={`The mean squared error for slopes from 0 to 0.8, each with its best intercept: a curve with its lowest point at w = ${f(L.w)}, mean squared error ${f(mseTr)}.`}></canvas>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>A line has two numbers, the slope and the intercept, <Sym k="wb" t={String.raw`w,\ b`} />. For <Eq inline t="n" /> flowers with lengths <Eq inline t="x_i" /> and widths <Eq inline t="y_i" />:</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`\hat y_i = w\, x_i + b`} label="the prediction is w times x plus b" /><p>The model.</p></li>
+      <li><Eq t={String.raw`\text{MSE}(w, b) = \frac{1}{n} \sum_{i=1}^{n} (w\, x_i + b - y_i)^2`} label="the mean squared error is the average of the squared differences" /><p>The loss, <Sym k="mse" t={String.raw`\text{MSE}`} />.</p></li>
+      <li><Eq t={String.raw`\frac{\partial\, \text{MSE}}{\partial b} = 0 \;\Rightarrow\; b = \bar y - w \bar x, \qquad \frac{\partial\, \text{MSE}}{\partial w} = 0 \;\Rightarrow\; w = \frac{\sum_i (x_i - \bar x)(y_i - \bar y)}{\sum_i (x_i - \bar x)^2}`} label="setting both slopes of the loss to zero gives b equals mean y minus w mean x, and w equals the sum of products of deviations over the sum of squared x deviations" /><p>At the bottom of the loss both slopes are zero. Solving gives the line directly, with <Eq inline t={String.raw`\bar x`} /> and <Eq inline t={String.raw`\bar y`} /> the means. This is least squares (Legendre 1805, Gauss 1809).</p></li>
+    </ol>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>The {tr.length} training flowers, worked through.</p>
+    <ol class="walk">
+      <li><b>Means.</b> <Eq inline t={String.raw`\bar x = ${f(L.xm)}`} /> cm long, <Eq inline t={String.raw`\bar y = ${f(L.ym)}`} /> cm wide.</li>
+      <li><b>Sums.</b> <Eq inline t={String.raw`\sum (x_i - \bar x)(y_i - \bar y) = ${f(L.sxy)}`} />, <Eq inline t={String.raw`\sum (x_i - \bar x)^2 = ${f(L.sxx)}`} />.</li>
+      <li><b>Slope.</b> <Eq inline t={String.raw`w = ${f(L.sxy)} / ${f(L.sxx)} = ${f(L.w)}`} />: each extra centimetre of length adds {f(L.w, 2)} cm of width.</li>
+      <li><b>Intercept.</b> <Eq inline t={String.raw`b = ${f(L.ym)} - ${f(L.w)} \times ${f(L.xm)} = ${f(L.b)}`} />.</li>
+      <li><b>One flower.</b> The first training flower is {one[2]} cm long and {one[3]} cm wide. The line says <Eq inline t={String.raw`${f(L.w)} \times ${one[2]} ${f(L.b)} = ${f(L.w * one[2] + L.b)}`} />, an error of {f(res)} and a squared error of {f(res * res, 5)}.</li>
+      <li><b>Loss.</b> Averaged over all {tr.length}: <Eq inline t={String.raw`\text{MSE} = ${f(mseTr)}`} />. On the {te.length} test flowers: {f(mseTe)}.</li>
+    </ol>
+    <p class="ok-line" id="hand-ok"></p>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>From <code>tools/make_classic.py</code>. Two lines of arithmetic; no training loop is needed for a straight line. Stage B3 finds the same line by gradient descent.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Fit the line yourself. Move the slope and intercept and watch the loss. Can you get below {f(mseTr)}?</p>
+    <div class="try">
+      <div class="sliders">
+        <label class="lbl" for="s-w"><span>slope <Eq inline t="w" /> = <b id="v-w">0.3</b></span><input type="range" id="s-w" min="0" max="0.8" step="0.005" value="0.3"></label>
+        <label class="lbl" for="s-b"><span>intercept <Eq inline t="b" /> = <b id="v-b">0</b></span><input type="range" id="s-b" min="-1.5" max="1" step="0.01" value="0"></label>
+      </div>
+      <div class="row-btns"><button type="button" class="btn press" id="snap">Show the best line</button></div>
+      <canvas id="my-plot" width="720" height="440" role="img" aria-labelledby="my-cap"></canvas>
+      <p class="status" id="my-cap" aria-live="polite"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="linreg" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Fisher, R. A. (1936). <cite>The use of multiple measurements in taxonomic problems</cite>. Annals of Eugenics 7(2), 179–188. Measurements by E. Anderson.</li>
+    <li>Legendre, A.-M. (1805). <cite>Nouvelles méthodes pour la détermination des orbites des comètes</cite>. The first published least squares.</li>
+    <li>James, G., Witten, D., Hastie, T. and Tibshirani, R. (2021). <cite>An Introduction to Statistical Learning</cite>, 2nd ed., chapter 3. <a href="https://www.statlearning.com/">statlearning.com</a></li>
+  </ol>
+</Textbook>

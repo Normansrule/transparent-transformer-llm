@@ -66,7 +66,7 @@ cache bytes = 2 (K and V) × layers × K/V heads × head width × tokens × byte
 | LLaMA 3 8B | 8,192 | 1,024 MiB (4,096 without grouped-query attention) |
 | LLaMA 3 70B | 8,192 | 2,560 MiB (20,480 without grouped-query attention) |
 
-Now multiply by the number of users at once. Often the cache, not the model itself, decides how many chats fit on one graphics card. That is why newer models share keys and values ([grouped-query attention](02-the-modern-block.md)). It is also why long chats are expensive. Try the memory slider in the [advanced lab](https://Normansrule.github.io/transparent-transformer-llm/advanced.html#kv).
+Now multiply by the number of users at once. Often the cache, not the model itself, decides how many chats fit on one graphics card. That is why newer models share keys and values ([grouped-query attention](02-the-modern-block.md)). It is also why long chats are expensive. Try the memory slider in the [advanced lab](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/advanced.html#kv).
 
 ## Run it
 

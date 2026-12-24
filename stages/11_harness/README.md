@@ -6,8 +6,8 @@
 
 <!-- DO -->
 <p align="center">
-<a href="https://Normansrule.github.io/transparent-transformer-llm/harness.html"><img src="https://img.shields.io/badge/🔌%20live%20harness-in%20your%20browser-FFB238?style=for-the-badge" alt="🔌 live harness: in your browser"></a>
-<br><sub>go deeper: <a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/math/02-gradient-descent.md">📐 the math</a> &middot; <a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/angles/11-sampling.md">🔭 other angles</a> &middot; <a href="https://Normansrule.github.io/transparent-transformer-llm/flashcards.html#harness">📇 flashcards</a></sub>
+<a href="https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/harness.html"><img src="https://img.shields.io/badge/🔌%20live%20harness-in%20your%20browser-FFB238?style=for-the-badge" alt="🔌 live harness: in your browser"></a>
+<br><sub>go deeper: <a href="https://github.com/YOUR_GITHUB_USERNAME/transparent-transformer-llm/blob/main/math/02-gradient-descent.md">📐 the math</a> &middot; <a href="https://github.com/YOUR_GITHUB_USERNAME/transparent-transformer-llm/blob/main/angles/11-sampling.md">🔭 other angles</a> &middot; <a href="https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/flashcards.html#harness">📇 flashcards</a></sub>
 </p>
 <!-- /DO -->
 
@@ -93,7 +93,7 @@ The normalizer's three misses (*tokio*, *Bostn*, *Denvr*) are deliberate. It onl
 9. **Show examples in the prompt (few-shot)** in models big enough to use them.
 10. **Retrieve, do not memorise:** looking facts up beats hoping the weights hold them.
 
-Try every one of them on the [live harness page](https://Normansrule.github.io/transparent-transformer-llm/harness.html): each trick has an on/off switch.
+Try every one of them on the [live harness page](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/harness.html): each trick has an on/off switch.
 
 ## The model was taught to read the tool result
 
@@ -109,7 +109,7 @@ A 2-layer model copies imperfectly: it sometimes swaps the city for a familiar o
 
 ## It works live: a real reply from this repository's robot
 
-Someone opened [issue #3](https://github.com/Normansrule/transparent-transformer-llm/issues/3) titled *Ask: What is the weather in San Pedro?*. A GitHub Actions runner started, ran the harness, called Open-Meteo, and posted:
+Someone opened [issue #3](https://github.com/YOUR_GITHUB_USERNAME/transparent-transformer-llm/issues/3) titled *Ask: What is the weather in San Pedro?*. A GitHub Actions runner started, ran the harness, called Open-Meteo, and posted:
 
 > **Right now it is 80 degrees and clear in San Pedro, according to live data.**
 
@@ -121,7 +121,7 @@ Someone opened [issue #3](https://github.com/Normansrule/transparent-transformer
 | model | copied the name, number and sky correctly |
 | output guard | passed |
 
-The bare model, asked the same thing with no harness, produced *"Iot, and cool, acket."* Same weights, same question. **The difference is entirely the software around the model.** Try it yourself: [open an "Ask the model" issue](https://github.com/Normansrule/transparent-transformer-llm/issues/new?template=ask-the-model.yml).
+The bare model, asked the same thing with no harness, produced *"Iot, and cool, acket."* Same weights, same question. **The difference is entirely the software around the model.** Try it yourself: [open an "Ask the model" issue](https://github.com/YOUR_GITHUB_USERNAME/transparent-transformer-llm/issues/new?template=ask-the-model.yml).
 
 ## Memorising versus copying: a failure caught in the wild
 
@@ -211,7 +211,7 @@ Notice the last turn: no 'right now', so no tool call, so the model answers from
 </details>
 <!-- /RUN -->
 
-On the [live harness page](https://Normansrule.github.io/transparent-transformer-llm/harness.html) every part lights up as it runs, and the weather lookup is a real request from your browser.
+On the [live harness page](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/harness.html) every part lights up as it runs, and the weather lookup is a real request from your browser.
 
 ## Read the code
 

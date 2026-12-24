@@ -1,0 +1,184 @@
+---
+// Track C: every step of a harness. One full turn of the tool-use model (artifacts/tools.npz, 64-token window): the
+// template, the call written token by token, the parse, the tool's arithmetic, the loop, the cache, the window over a
+// conversation and retries at high temperature. Every number is computed here with web/public/js/hsteps.js on
+// docs/engine.js, agent.js and agent_harness.js, and checked against artifacts/harness_steps.json, written by the
+// Python reference transparent_transformer/harness_steps.py. tests/test_harness_steps.py checks the two agree.
+import vm from "node:vm";
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Sym from "../components/Sym.astro";
+import Quiz from "../components/Quiz.astro";
+import { read, pySource, model } from "../lib/data.js";
+
+const M: any = model();
+vm.runInContext(read("web/public/js/hsteps.js"), M, { filename: "hsteps.js" });
+const E = M.Engine, A = M.ToolAgent, H = M.AgentHarness, S = M.HSTEPS, REC = JSON.parse(read("artifacts/harness_steps.json"));
+const CTX = E.config.context_length, Q = REC.question;
+const NW = Object.values(E.weights("tools")).reduce((n: number, a: any) => n + a.length, 0);
+const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
+const fail = (m: string) => { throw new Error("harness-steps: " + m); };
+
+// 1-6. one turn, every token
+const T = S.turn(E, A, Q);
+if (T.calls.length !== REC.turn.calls.length) fail("number of model calls");
+T.calls.forEach((c: any, i: number) => {
+  const p = REC.turn.calls[i];
+  if (!same(c.tokens.map((t: any) => [t.id, t.role]), p.tokens.map((t: any) => [t.id, t.role]))) fail(`call ${i}: labelled prompt`);
+  if (!same(c.steps.map((s: any) => s.id), p.steps.map((s: any) => s.id))) fail(`call ${i}: written tokens`);
+  c.steps.forEach((s: any, k: number) => { if (Math.abs(s.p - p.steps[k].p) > 1e-4) fail(`call ${i} token ${k}: chance ${s.p} vs ${p.steps[k].p}`); });
+  if (c.reply !== p.reply || c.kind !== p.kind || c.plain !== p.plain || c.cached !== p.cached) fail(`call ${i}: reply, parse or cache`);
+  if (c.result !== p.result) fail(`call ${i}: tool result`);
+});
+const [c1, c2] = T.calls;
+if (c1.kind !== "tool" || c2.kind !== "final") fail("the turn should be one tool call and one answer");
+const math = c1.math;
+if (math.result !== c1.result) fail("the tool's arithmetic");
+
+// a 'system prompt' in front of the template
+const PRE = S.prefixes(E, A, Q, REC.prefixes.map((p: any) => p.prefix));
+PRE.forEach((p: any, i: number) => { const r = REC.prefixes[i]; if (p.reply !== r.reply || p.n !== r.n) fail(`prefix ${JSON.stringify(p.prefix)}`); });
+
+// 7. the window over a conversation
+const CHAT = S.conversation(E, A, H, REC.chat.raw.map((t: any) => t.question));
+for (const k of Object.keys(REC.chat)) CHAT[k].forEach((t: any, i: number) => { const r = REC.chat[k][i]; if (t.answer !== r.answer || !same(t.calls.map((c: any) => c.n), r.calls.map((c: any) => c.n))) fail(`conversation ${k}, turn ${i}`); });
+const deg = (c: string) => parseInt(A.weather(c), 10);
+const qs = REC.chat.raw.map((t: any) => t.question);
+const want = [`It is ${A.weather("Los Angeles").replace(",", " and")} in Los Angeles.`, `It is ${A.weather("Paris").replace(",", " and")} in Paris.`,
+  `It is ${A.weather("Tokyo").replace(",", " and")} in Tokyo.`, `${deg("Tokyo")} F is ${A.celsius(String(deg("Tokyo")))}.`];
+const right: Record<string, boolean[]> = Object.fromEntries(Object.entries(CHAT).map(([k, ts]: any) => [k, ts.map((t: any, i: number) => t.answer === want[i])]));
+const nRight = (k: string) => right[k].filter(Boolean).length;
+if (nRight("memory") !== 4) fail("with a working memory all four answers should be right");
+
+// 8. retries: browser draws (seeded mulberry32 + Engine.sampleNext); the summaries must equal Python's
+const temps = Object.keys(REC.retries).map(Number).sort((a, b) => a - b), cities = REC.retries[temps[0]].rows.map((r: any) => r.city), TRIES = REC.retries[temps[0]].rows[0].drafts.length;
+const RET = S.retries(E, A, cities, temps, TRIES);
+let drawsSame = 0, drawsAll = 0;
+for (const t of Object.keys(REC.retries)) {
+  const a = RET[t], b = REC.retries[t];
+  if (!same(a.within, b.within) || !same(a.repaired, b.repaired) || a.greedy_ok !== b.greedy_ok) fail(`retries at temperature ${t}: summaries differ`);
+  a.rows.forEach((r: any, i: number) => r.drafts.forEach((d: any, j: number) => { drawsAll++; if (same(d.ids, b.rows[i].drafts[j].ids)) drawsSame++; }));
+}
+const hot = RET["1.5"], cold = RET["0.7"];
+const pct = (n: number, d: number) => Math.round(100 * n / d);
+const q15 = hot.drafts_ok / hot.drafts;
+const indep = [1, 2, 3, 4].map(r => 1 - (1 - q15) ** r);
+
+const roleName: Record<string, string> = { special: "special token", question: "question", call: "the model's call", harness: "harness text", result: "tool result", prefix: "system prompt" };
+const data = { q: Q, ctx: CTX, turn: T, pre: PRE, chat: CHAT, right, want, ret: RET, temps, tries: TRIES, roleName, end: E.encode("<|end|>")[0], skies: S.SKIES };
+const K = (n: number) => n.toLocaleString("en"), f = (v: number, d = 2) => v.toFixed(d);
+const code = ["# transparent_transformer/harness_steps.py", pySource("transparent_transformer/harness_steps.py", "turn"), "", "",
+  pySource("transparent_transformer/harness_steps.py", "check_draft"), "", "", pySource("transparent_transformer/harness_steps.py", "retries")].join("\n");
+const sys = PRE[1];
+const quiz = [
+  { q: `The first prompt is ${c1.tokens.length} tokens. How does the model know which part is the question?`, options: ["Only from the special tokens <|user|> and <|assistant|> around it", "From a hidden flag the harness sends", "It guesses from the question mark", "The tokenizer marks it"], answer: 0,
+    why: "The model is given token ids and nothing else. The template is the whole protocol: the harness writes the markers, the model learned what they mean during fine-tuning." },
+  { q: `“${sys.prefix.trim()}” in front of the template made the model call weather(“${sys.arg}”). Why?`, options: ["The model never saw text before <|user|> in training, so the extra tokens shift what it predicts", "System prompts are forbidden in small models", "The prefix used up the whole window", "The tool rejected the city"], answer: 0,
+    why: `It used ${sys.n_prefix} of the ${CTX} tokens and moved every position. Large chat models are trained with a system role in their template, so for them it is just another part of the protocol.` },
+  { q: `The turn computed ${K(T.plain)} token positions without a cache and ${K(T.cached)} with one. Where does the saving come from?`, options: ["Each new token's keys and values for earlier positions are already stored, so only the new position is computed", "The cache skips the tool call", "The cache stores answers to old questions", "It compresses the prompt"], answer: 0,
+    why: "Without a cache, every written token reruns the whole window. With one, positions shared with the previous pass are reused; the second call also reuses the first call's prompt, which it starts with." },
+  { q: "In the conversation with raw history, the second answer was broken. Why?", options: [`The history plus the new question is longer than ${CTX} tokens, so the window keeps only the last ${CTX} and cuts the start of the template`, "The model got tired", "The tool returned an error", "Paris is not in the training data"], answer: 0,
+    why: "A model sees a fixed window. A harness must decide what goes in it: cut, drop old turns, or keep a few facts in a working memory and rewrite the question." },
+  { q: `At temperature 1.5, ${pct(hot.drafts_ok, hot.drafts)}% of drafts passed the checks. If drafts were independent, how often would at least one of 4 pass?`, options: [`1 − (1 − ${f(q15)})⁴ ≈ ${pct(indep[3], 1)}%`, `4 × ${f(q15)}`, `${f(q15)}⁴`, "Always"], answer: 0,
+    why: `Measured: ${hot.within[3]} of ${cities.length} cities. Drafts for the same city are not independent: a city the model cannot spell fails every time, which is why the argument check (${hot.repaired[3]} of ${cities.length}) helps more than more tries.` },
+];
+---
+<Textbook id="harness-steps" hl="Every step of a harness:" rest="one turn, measured" description="Track C: one full turn of the tool-use model inside its harness: the template token by token, the tool call written and parsed, the tool's arithmetic, the agent loop, the key/value cache, the 64-token window over a conversation, and retries at high temperature, every number measured on the course's model." minutes={16} needs="Encode and decode" syms={["ctx", "p", "tau", "gen", "reuse"]} scripts={["../agent.js", "../agent_harness.js", "js/hsteps.js", "js/why.js", "js/c-harness.js"]}>
+  <script type="application/json" id="hs-data" set:html={JSON.stringify(data)} />
+  <TbAngle k="intuition">
+    <p>A language model does one thing: given token ids, it scores every possible next token. It cannot look anything up, run code, or remember yesterday. The <strong class="hl">harness</strong> is the ordinary software around it that does all of that, and on this page every step of it is measured on the course's tool-use model ({K(NW)} weights, a {CTX}-token window).</p>
+    <p>One turn goes like this. The harness wraps <q>{Q}</q> in a <strong class="hl">template</strong> ({c1.tokens.length} tokens). The model writes <code>{c1.reply}</code>, one token at a time. The harness <strong class="hl">parses</strong> that text as a call and <strong class="hl">runs the tool</strong>, which returns <q>{c1.result}</q>. It pastes the result back into a longer prompt ({c2.tokens.length} tokens) and asks again. The model answers <q>{T.answer}</q>, and the <strong class="hl">loop</strong> stops because the reply is not a call.</p>
+    <p>Around that loop sit the decisions a harness makes: what goes in the window when a conversation is longer than {CTX} tokens, and what to do when a call comes back broken. Each one is measured below.</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <p>Every number below is a button: press it to see the recipe that made it and the numbers it was made from.</p>
+    <div class="explorer cd hs">
+      <h3 class="pic-h">1 · The template: all the model is given</h3>
+      <div class="hs-legend" id="hs-legend"></div>
+      <div class="cd-toks" id="hs-p1"></div>
+      <div class="hs-meter" id="hs-m1"></div>
+      <p class="small">A “system prompt” is more text in front of the template. This model was never trained with one. Here is what four of them do:</p>
+      <div class="tbl-wrap" tabindex="0" role="group" aria-label="Text in front of the template; scroll sideways if it is cut off"><table class="tbl cd-t" id="hs-pre"></table></div>
+
+      <h3 class="pic-h">2 · The model writes the call, one token at a time</h3>
+      <div class="row-btns"><button type="button" class="btn primary press" id="hs-play">Play the call</button></div>
+      <div class="hs-gen" id="hs-g1" aria-live="polite"></div>
+      <div class="hs-top" id="hs-top1"></div>
+
+      <h3 class="pic-h">3 · The harness parses the text</h3>
+      <div class="hs-parse" id="hs-parse"></div>
+
+      <h3 class="pic-h">4 · The tool runs: ordinary code</h3>
+      <div class="hs-tool" id="hs-tool"></div>
+
+      <h3 class="pic-h">5 · Pasted back: the loop asks again</h3>
+      <div class="cd-toks" id="hs-p2"></div>
+      <div class="hs-meter" id="hs-m2"></div>
+      <div class="hs-gen" id="hs-g2"></div>
+      <figure class="cd-fig"><svg id="hs-loop" role="img" aria-label="The agent loop: prompt, model, parse, tool, paste back, until the reply is not a call"></svg></figure>
+
+      <h3 class="pic-h">6 · The cache: positions computed</h3>
+      <div class="hs-cache" id="hs-cache"></div>
+
+      <h3 class="pic-h">7 · A conversation in a {CTX}-token window</h3>
+      <div class="seg wrap" role="group" aria-label="Fill the window with"><span class="seg-l">Fill the window with</span><button type="button" data-st="raw" aria-pressed="false">raw history</button><button type="button" data-st="fresh" aria-pressed="false">only the question</button><button type="button" data-st="memory" aria-pressed="true">a working memory</button></div>
+      <div class="hs-chat" id="hs-chat" aria-live="polite"></div>
+
+      <h3 class="pic-h">8 · Retries: check each draft, ask again</h3>
+      <div class="seg wrap" role="group" aria-label="Temperature"><span class="seg-l">Temperature</span>{temps.map(t => <button type="button" data-tp={String(t)} aria-pressed={t === 1.5 ? "true" : "false"}>{t}</button>)}</div>
+      <div class="tbl-wrap" tabindex="0" role="group" aria-label="Drafts of the first call per city; scroll sideways if it is cut off"><table class="tbl cd-t hs-rt" id="hs-ret"></table></div>
+      <figure class="cd-fig"><svg id="hs-curve" role="img" aria-label="Cities with a good call after 1 to 4 tries, per temperature, with and without the argument check"></svg><figcaption class="small">Cities (of {cities.length}) with a good call after 1, 2, 3 and 4 tries. Solid: drafts must pass. Dashed: the argument check may fix the city name.</figcaption></figure>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>The model is one function. Given the window of the last <Sym k="ctx" t="C" /> ids, it gives a chance to every next token:</p>
+    <Eq t={String.raw`p(v \mid x_{t-C+1}, \dots, x_t) = \mathrm{softmax}(z)_v, \qquad C = ${CTX}`} label="the model gives the next token's chance from the last C tokens" />
+    <p>Greedy writing takes the most likely token each time. The call's first token after the space, <code>&lt;</code>, had chance <Eq inline t={String.raw`${f(c1.steps[1].p, 4)}`} />; the least sure token of the call was <code>{c1.steps.reduce((a: any, s: any) => (s.p < a.p ? s : a)).piece}</code> at <Eq inline t={String.raw`${f(Math.min(...c1.steps.map((s: any) => s.p)), 4)}`} />. The harness then reads the text with one regular expression:</p>
+    <pre class="code" tabindex="0"><code>{"CALL = /^<tool>([a-z]+) ([^<>]{1,40})<\/tool>$/      →  (" + c1.tool + ", " + c1.arg + ")"}</code></pre>
+    <p>The tool is plain arithmetic on the city's letters, so you can check its answer by hand (Angle 4):</p>
+    <Eq t={String.raw`h = \sum_{i=1}^{n} \mathrm{code}(c_i) \cdot i = ${K(math.h)}`} label="the canned weather tool: a hash of the letters" />
+    <Eq t={String.raw`\text{degrees} = 35 + (h \bmod 70) = 35 + ${math.h % 70} = ${math.t}`} label="degrees from h" />
+    <Eq t={String.raw`\text{sky} = \mathrm{SKIES}[h \bmod 8] = \mathrm{SKIES}[${math.sky_i}] = \text{${math.sky}}`} label="sky from h" />
+    <p>Without a cache, writing <Sym k="gen" t="g" /> tokens after a prompt of <Eq inline t="n" /> reruns the whole window each time. With one, a pass only computes positions it has not seen (<Sym k="reuse" t="r" /> reused):</p>
+    <Eq t={String.raw`\text{plain} = \sum_{k=0}^{g-1} \min(n + k, C) = ${K(T.plain)}, \qquad \text{cached} = \sum_k (\text{window}_k - r_k) = ${K(T.cached)}`} label="positions computed without and with a key/value cache" />
+    <p>If each draft passed with the same chance <Eq inline t="q" />, the chance that one of <Eq inline t="r" /> tries passes would be <Eq inline t={String.raw`1 - (1-q)^r`} />. At temperature <Sym k="tau" t={String.raw`\tau = 1.5`} />, <Eq inline t={String.raw`q = ${hot.drafts_ok}/${hot.drafts} = ${f(q15, 3)}`} />, so four tries would give <Eq inline t={String.raw`${pct(indep[3], 1)}\%`} />. Measured: {hot.within[3]} of {cities.length} cities, {pct(hot.within[3], cities.length)}%. Drafts for one city are not independent: a name the model cannot spell fails again and again.</p>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>The tool's answer and the cache count, by hand, from the real turn.</p>
+    <div class="tb-steps" id="hs-hand"></div>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>The reference in Python. <code>turn</code> is the agent loop with every token kept; <code>check_draft</code> is the harness's gate; <code>retries</code> asks again with a new seed. <code>js/hsteps.js</code> repeats each one in the browser, and this page's build stops if any number differs.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Ask about any city, with or without text in front of the template. Then draw one call at a temperature and see whether the harness would accept it.</p>
+    <div class="try">
+      <label class="lbl" for="hs-q">Question<input id="hs-q" class="try-in cd-own" value="What is the weather in Santa Monica?" maxlength="80" spellcheck="false"></label>
+      <label class="lbl" for="hs-sys">Text in front (a “system prompt”, optional)<input id="hs-sys" class="try-in cd-own" value="" maxlength="60" spellcheck="false"></label>
+      <div class="row-btns"><button type="button" class="btn primary press" id="hs-run">Run one turn</button></div>
+      <div id="hs-run-out" aria-live="polite"></div>
+      <label class="lbl" for="hs-t"><span>Temperature: <b id="hs-t-v">1.5</b></span><input type="range" id="hs-t" min="0.1" max="2.5" step="0.1" value="1.5"></label>
+      <div class="row-btns"><button type="button" class="btn press" id="hs-draw">Draw one call</button></div>
+      <div id="hs-draw-out" aria-live="polite"></div>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="harness-steps" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Raschka, S. (2026). <cite>Components of a coding agent</cite>. Ahead of AI. The six parts of a harness used in stage D13. <a href="https://magazine.sebastianraschka.com/">magazine.sebastianraschka.com</a></li>
+    <li>Yao, S. et al. (2023). <cite>ReAct: synergizing reasoning and acting in language models</cite>. ICLR. The model writes an action, the harness runs it and pastes the observation back. <a href="https://arxiv.org/abs/2210.03629">arXiv:2210.03629</a></li>
+    <li>Schick, T. et al. (2023). <cite>Toolformer: language models can teach themselves to use tools</cite>. Tool calls as text the model writes. <a href="https://arxiv.org/abs/2302.04761">arXiv:2302.04761</a></li>
+    <li>Pope, R. et al. (2023). <cite>Efficiently scaling transformer inference</cite>. MLSys. The key/value cache and its memory cost. <a href="https://arxiv.org/abs/2211.05102">arXiv:2211.05102</a></li>
+    <li>Ouyang, L. et al. (2022). <cite>Training language models to follow instructions with human feedback</cite>. Why a chat model follows its template: it was fine-tuned on it. <a href="https://arxiv.org/abs/2203.02155">arXiv:2203.02155</a></li>
+  </ol>
+</Textbook>

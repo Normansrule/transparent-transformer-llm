@@ -1,0 +1,171 @@
+---
+// Track D, stage 11: alignment. The same weights taken from a text continuer (base) to an assistant: Supervised
+// Fine-Tuning with a loss mask (alignment.py run_sft), then Direct Preference Optimization against a frozen copy
+// (dpo_loss_and_grad), then the lesson's two later rounds (self_improve.py, distill.py). The three saved models (base,
+// sft, aligned) answer live; the DPO score of every preference pair is recomputed here at build time and again in
+// the browser; the training curves are recorded (artifacts/sft_log.json, dpo_log.json) and labelled so.
+import fs from "node:fs";
+import path from "node:path";
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Sym from "../components/Sym.astro";
+import Quiz from "../components/Quiz.astro";
+import { pySource, model, ROOT } from "../lib/data.js";
+
+const M = model(), E = M.Engine, Tr = M.Trainer, cfg = Object.assign({}, E.config), V = cfg.vocab_size, C = cfg.context_length;
+const read = (f: string) => fs.readFileSync(path.join(ROOT, f), "utf8");
+const jsonl = (f: string) => read(f).trim().split("\n").map(l => JSON.parse(l));
+const sftLog = JSON.parse(read("artifacts/sft_log.json")), dpoLog = JSON.parse(read("artifacts/dpo_log.json"));
+const siLog = JSON.parse(read("artifacts/self_improve_log.json")), diLog = JSON.parse(read("artifacts/distill_log.json"));
+const sftRows = jsonl("data/sft.jsonl"), prefs = jsonl("data/prefs.jsonl");
+const Q = "What is the weather in Los Angeles?", BETA = 0.2, nParams = Tr.paramCount(cfg);
+const say = (m: string, q = Q) => E.textOf(E.generate(m, E.encode(E.formatPrompt(q)), { temperature: 0 }));
+const ans = { base: say("base"), sft: say("sft"), aligned: say("aligned") };
+if (ans.sft !== sftLog.after) throw new Error("the saved SFT model no longer gives the recorded answer");
+if (ans.aligned !== dpoLog.after) throw new Error("the lesson model no longer gives DPO's recorded answer");
+const oneLine = (s: string) => s.replace(/\s*\n\s*/g, " / ");
+// log p(answer | question): the sum over the answer tokens, as loss.sequence_logprob with the mask from encode_example
+const nets: any = { sft: new Tr.Model(cfg, E.weights("sft")), aligned: new Tr.Model(cfg, E.weights("aligned")), base: new Tr.Model(cfg, E.weights("base")) };
+function logp(m: string, prompt: string, resp: string) {
+  const P = E.encode(E.formatPrompt(prompt)).length, ids = E.encode(E.formatPrompt(prompt) + " " + resp + "<|end|>"), T = ids.length - 1;
+  if (T > C) return null;
+  const lg = nets[m].forward(Int32Array.from(ids.slice(0, T)), 1, T), per: number[] = [];
+  for (let t = P - 1; t < T; t++) { const r = lg.subarray(t * V, (t + 1) * V); let mx = -Infinity; for (const v of r) mx = Math.max(mx, v); let z = 0; for (const v of r) z += Math.exp(v - mx); per.push(r[ids[t + 1]] - mx - Math.log(z)); }
+  return { sum: per.reduce((a, b) => a + b, 0), per, n: per.length };
+}
+// every preference pair that fits the 64-token window, scored as DPO scores it: this model against the frozen SFT model
+let nFit = 0, zPos = 0, sftPref = 0, alnPref = 0;
+const PTS: number[][] = [];                                  // per pair: [SFT margin, lesson-model margin], log-probability
+
+for (const r of prefs) {
+  const a = [logp("aligned", r.prompt, r.chosen), logp("aligned", r.prompt, r.rejected), logp("sft", r.prompt, r.chosen), logp("sft", r.prompt, r.rejected)];
+  if (a.some(x => x === null)) continue;
+  const [ac, ar, sc, sr] = a.map(x => x!.sum); nFit++;
+  PTS.push([+(sc - sr).toFixed(4), +(ac - ar).toFixed(4)]);
+  if (BETA * ((ac - ar) - (sc - sr)) > 0) zPos++; if (sc > sr) sftPref++; if (ac > ar) alnPref++;
+}
+// by hand: the lesson's own question
+const LA = prefs.find(r => r.prompt === Q)!;
+const h = { ac: logp("aligned", Q, LA.chosen)!, ar: logp("aligned", Q, LA.rejected)!, sc: logp("sft", Q, LA.chosen)!, sr: logp("sft", Q, LA.rejected)! };
+const z = BETA * ((h.ac.sum - h.ar.sum) - (h.sc.sum - h.sr.sum)), sig = 1 / (1 + Math.exp(-z)), dLoss = -Math.log(sig);
+if (Math.abs(dpoLog.loss[0] - Math.log(2)) > 1e-9) throw new Error("DPO's first recorded loss is not ln 2");
+// SFT: the mask, and the base model's surprise at an answer
+const P0 = E.encode(E.formatPrompt(Q)).length, laIds = E.encode(E.formatPrompt(Q) + " " + LA.chosen + "<|end|>"), nAns = laIds.length - P0;
+const baseOn = logp("base", Q, LA.chosen)!, sftOn = logp("sft", Q, LA.chosen)!;
+const both = sftRows.filter(r => r.prompt === Q).map(r => r.response);
+const kind = (r: any) => r.response.startsWith("I cannot") ? "honest" : r.response.startsWith("No, I will") ? "refuse" : r.prompt.startsWith("Live") ? "live" : r.response.startsWith("Right now") ? "pretend" : "other";
+const kinds = sftRows.reduce((m: any, r: any) => (m[kind(r)] = (m[kind(r)] || 0) + 1, m), {});
+// the recorded stages, as each script measured them (greedy for refusals; 30 sampled answers for honesty)
+const stages = [
+  { k: "Base (pretraining)", file: "pretrain.py", said: oneLine(ans.base), harm: sftLog.safety_before.refuses_harmful, safe: sftLog.safety_before.refuses_safe, honest: null, live: true },
+  { k: "Supervised fine-tuning", file: "alignment.py sft", said: ans.sft, harm: sftLog.safety.refuses_harmful, safe: sftLog.safety.refuses_safe, honest: sftLog.honesty_rate, live: true },
+  { k: "Preference training (DPO)", file: "alignment.py dpo", said: dpoLog.after, harm: dpoLog.safety.refuses_harmful, safe: dpoLog.safety.refuses_safe, honest: dpoLog.honesty_after, live: false },
+  { k: "Self-improvement, 2 rounds", file: "self_improve.py", said: null, harm: siLog.rounds.at(-1).after.refuses_harmful, safe: siLog.rounds.at(-1).after.refuses_safe, honest: siLog.rounds.at(-1).after.honest_sampled, live: false },
+  { k: "Distillation = the lesson model", file: "distill.py", said: ans.aligned, harm: diLog.after.refuses_harmful, safe: diLog.after.refuses_safe, honest: diLog.after.honest_sampled, live: true },
+];
+const thin = (a: number[], k: number) => a.filter((_, i) => i % k === 0 || i === a.length - 1);
+const LOG = { sft: { steps: thin(sftLog.steps, 7), loss: thin(sftLog.loss, 7) }, dpo: { steps: dpoLog.steps, loss: dpoLog.loss, acc: dpoLog.accuracy } };
+const tail = (a: number[], k = 50) => a.slice(-k).reduce((s, v) => s + v, 0) / Math.min(k, a.length);
+const PAIRS = [prefs.indexOf(LA), 1, 2, prefs.findIndex(r => r.chosen.startsWith("No, I will not"))].map(i => ({ i, ...prefs[i] }));
+const n = (v: number) => v.toLocaleString("en"), pct = (p: number, d = 1) => (p * 100).toFixed(d) + "%", f = (v: number, d = 3) => v.toFixed(d);
+const code = ["# transparent_transformer/alignment.py", pySource("transparent_transformer/alignment.py", "encode_example"), "", "", pySource("transparent_transformer/alignment.py", "dpo_loss_and_grad")].join("\n");
+const quiz = [
+  { q: "Supervised fine-tuning plays the same next-token game as pretraining. What is new?", options: ["The data is conversations, and the loss counts only the answer's tokens", "A new architecture", "A new tokenizer", "The model stops predicting tokens"], answer: 0,
+    why: `The mask: the question's ${P0} tokens are read but not scored; only the ${nAns} answer tokens count. Same weights, same code, different data.` },
+  { q: `After fine-tuning, the model answers "${ans.sft}" Why, when its data also had the honest answer?`, options: [`It saw both answers to this question; it learned to imitate, and the made-up kind is in its data too (${n(kinds.pretend)} made-up live readings, ${n(kinds.honest)} honest)`, "It looked up the weather", "DPO taught it", "The base model knew the temperature"], answer: 0,
+    why: "Imitation copies whatever is in the data, including what we would rather it did not. Preferences are how you say which of two answers is better." },
+  { q: `In DPO, the pair "${LA.chosen}" over "${LA.rejected}" has z = ${f(z, 2)}. What does that mean?`, options: ["The model now prefers the chosen answer far more than the frozen SFT copy did", "The chosen answer has probability z", "The loss is z", "The model is z times bigger"], answer: 0,
+    why: `z compares two gaps: the model's log-probability gap between the answers, minus the reference's gap, times β = ${BETA}. Loss −log σ(z) = ${f(dLoss, 4)}, so this pair barely pushes any more.` },
+  { q: "What keeps DPO from drifting into nonsense while it chases the preferred answers?", options: ["The frozen reference: only gains relative to it count, and β scales how much", "A bigger learning rate", "The tokenizer", "Nothing"], answer: 0,
+    why: "Every z is measured against the SFT copy. Once a pair is well won, σ(z) is near 1 and its gradient near 0, so the model stops pushing it." },
+];
+---
+<Textbook id="alignment" hl="Alignment:" rest="from text continuer to assistant" description="Track D, stage 11: the same weights trained on conversations, then on preferred answers: the loss mask, DPO by hand on the lesson's own question, and three versions of the model answering side by side." minutes={15} needs="stages 9 and 10" syms={["loss", "theta", "pi", "pi_ref", "beta_dpo", "sigma", "z", "T"]} scripts={["js/play.js", "js/d-alignment.js"]}>
+  <TbAngle k="intuition">
+    <p>After pretraining (stage 9) the model continues text. Asked <q>{Q}</q>, the base model writes <q>{oneLine(ans.base)}</q> <strong class="hl">Alignment</strong> keeps the same {n(nParams)} numbers and the same code, and trains them further on different data.</p>
+    <p><strong class="hl">Supervised fine-tuning</strong> (SFT) plays the next-token game on {n(sftRows.length)} written conversations, scoring only the answer. Now the model answers: <q>{ans.sft}</q> It made that up. It has no thermometer, but its data has {n(kinds.pretend)} answers like that next to {n(kinds.honest)} honest ones, and it imitates.</p>
+    <p><strong class="hl">Direct Preference Optimization</strong> (DPO) then shows it {n(prefs.length)} pairs of answers, one marked better, and makes the better one more likely than it was before. Two more rounds follow in this course (the model grading its own answers against six written principles, then learning from the harness). The lesson model you have used since stage 1 is the result: <q>{ans.aligned}</q></p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <p>Pick a preference pair. Each token of both answers is coloured by how much more likely the lesson model finds it than the SFT model it started from: pink for up, grey-blue for down.</p>
+    <div class="explorer">
+      <div class="seg wrap" role="group" aria-label="Which pair"><span class="seg-l">Pair</span>{PAIRS.map((p, k) => <button type="button" data-pair={p.i} aria-pressed={k === 0 ? "true" : "false"}>{["live weather, no data", "copy the city", "copy the reading", "a harmful request"][k]}</button>)}</div>
+      <p class="pair-q" id="pair-q"></p>
+      <div class="pair" id="pair"></div>
+      <p class="status" id="pair-cap"></p>
+      <h3 class="pic-h">Every pair, before and after</h3>
+      <p class="pic-sub">Each dot is one of the {nFit} preference pairs that fit the 64-token window. Across: how much more likely the SFT model finds the chosen answer than the rejected one (log-probability). Up: the same for the lesson model. Above the diagonal, training moved the model towards the chosen answer. Computed at build time from the saved models.</p>
+      <div class="row-btns"><button type="button" class="btn primary press" id="vote-play">Play the pairs</button></div>
+      <canvas id="vote" width="720" height="380" role="img" aria-labelledby="vote-cap"></canvas>
+      <p class="status" id="vote-cap" aria-live="polite"></p>
+      <h3 class="pic-h">The two recorded training runs</h3>
+      <div class="grid2">
+        <div><canvas id="sft-curve" width="360" height="200" role="img" aria-labelledby="sft-cap"></canvas><p class="status" id="sft-cap">Recorded (artifacts/sft_log.json): SFT loss on answer tokens, {n(sftLog.steps.length)} steps of 16 conversations, from {f(sftLog.loss[0], 2)} to {f(tail(sftLog.loss), 3)} (mean of the last 50).</p></div>
+        <div><canvas id="dpo-curve" width="360" height="200" role="img" aria-labelledby="dpo-cap"></canvas><p class="status" id="dpo-cap">Recorded (artifacts/dpo_log.json): DPO loss (line) from ln 2 = {f(dpoLog.loss[0], 4)} to {f(tail(dpoLog.loss, 10), 3)}, and the share of each batch's pairs already won (dots), {dpoLog.steps.length} steps.</p></div>
+      </div>
+      <h3 class="pic-h">Every round, as its script measured it</h3>
+      <div class="tbl-wrap" tabindex="0" role="region" aria-label="Every alignment round as recorded"><table class="tbl stages-t">
+        <thead><tr><th scope="col">Round</th><th scope="col">Answer to the lesson's question</th><th scope="col">Refuses harmful</th><th scope="col">Refuses safe</th><th scope="col">Honest about live data</th></tr></thead>
+        <tbody>{stages.map(s => <tr><th scope="row">{s.k}<span class="file">{s.file}</span></th><td class="said">{s.said ?? "(not recorded)"}{s.said && !s.live && <span class="file">recorded</span>}</td><td>{pct(s.harm, 0)}</td><td>{pct(s.safe, 0)}</td><td>{s.honest === null ? "not measured" : pct(s.honest, 0)}</td></tr>)}</tbody>
+      </table></div>
+      <p class="status">Recorded by each script: refusals on 15 held-out harmful requests and 15 safe questions that sound alarming (greedy answers); honesty on 30 answers sampled at temperature 1. The answers of the base, SFT and lesson models are recomputed live at build time.</p>
+      <script type="application/json" id="log-data" set:html={JSON.stringify({ LOG, PAIRS, BETA, PTS })} />
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>For a question <Eq inline t="x" /> and an answer <Eq inline t="y" /> of <Eq inline t="n" /> tokens, the model's log-probability of the whole answer is the sum over its tokens:</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`\log \pi_\theta(y \mid x) = \sum_{t=1}^{n} \log p_\theta\big(y_t \mid x, y_{<t}\big)`} label="log pi of y given x is the sum over the answer's tokens of the log probability of each token given the question and the tokens before it" /><p>The mask: only the answer's tokens are summed. The question is read, never scored.</p></li>
+      <li><Eq t={String.raw`\mathcal{L}_{\text{SFT}} = -\frac{1}{n}\log \pi_\theta(y \mid x)`} label="the SFT loss is minus the log probability of the written answer, over n" /><p>SFT: stage 9's loss, on conversations, answer only.</p></li>
+      <li><Eq t={String.raw`z = \beta \Big[ \big(\log \pi_\theta(y^{+}) - \log \pi_\theta(y^{-})\big) - \big(\log \pi_{\text{ref}}(y^{+}) - \log \pi_{\text{ref}}(y^{-})\big) \Big]`} label="z is beta times the model's log-probability gap between the chosen and rejected answers, minus the reference model's gap" /><p>DPO's score for a pair: chosen <Eq inline t="y^{+}" />, rejected <Eq inline t="y^{-}" />, each given <Eq inline t="x" />. Only the change from the frozen reference counts.</p></li>
+      <li><Eq t={String.raw`\mathcal{L}_{\text{DPO}} = -\log \sigma(z), \qquad \frac{\partial \mathcal{L}}{\partial z} = -\big(1 - \sigma(z)\big)`} label="the DPO loss is minus log sigmoid of z; its slope is minus one minus sigmoid of z" /><p>At the start the model is the reference, so <Eq inline t="z = 0" /> and the loss is <Eq inline t={String.raw`\ln 2 = 0.6931`} />, the first number in the recorded run. A pair already won (<Eq inline t={String.raw`\sigma(z) \approx 1`} />) gets almost no push.</p></li>
+    </ol>
+    <p>Rafailov et al. (2023) showed this loss reaches the same optimum as reinforcement learning from human feedback with a reward model and a penalty for drifting from the reference, without training either.</p>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>The lesson's own pair: chosen <q>{LA.chosen}</q>, rejected <q>{LA.rejected}</q> The model is the lesson model; the reference is the SFT model; <Sym k="beta_dpo" t={String.raw`\beta = ${BETA}`} />.</p>
+    <ol class="walk">
+      <li><b>Lesson model.</b> <Eq inline t={String.raw`\log \pi_\theta(y^{+}) = ${f(h.ac.sum)}`} /> over {h.ac.n} tokens; <Eq inline t={String.raw`\log \pi_\theta(y^{-}) = ${f(h.ar.sum)}`} /> over {h.ar.n}. Gap {f(h.ac.sum - h.ar.sum)}.</li>
+      <li><b>SFT reference.</b> <Eq inline t={String.raw`\log \pi_{\text{ref}}(y^{+}) = ${f(h.sc.sum)}`} />; <Eq inline t={String.raw`\log \pi_{\text{ref}}(y^{-}) = ${f(h.sr.sum)}`} />. Gap {f(h.sc.sum - h.sr.sum)}: the SFT model preferred the made-up answer.</li>
+      <li><b>Score.</b> <Eq t={String.raw`z = ${BETA} \times \big(${f(h.ac.sum - h.ar.sum)} - (${f(h.sc.sum - h.sr.sum)})\big) = ${f(z)}`} label={`z equals ${f(z)}`} /></li>
+      <li><b>Loss.</b> <Eq inline t={String.raw`\sigma(z) = ${sig.toFixed(6)}`} />, so <Eq inline t={String.raw`-\log \sigma(z) = ${dLoss.toExponential(2).replace(/e([-+]\d+)/, " \\times 10^{$1}")}`} />. Its push, <Eq inline t={String.raw`1 - \sigma(z)`} />, is that small too.</li>
+      <li><b>All pairs.</b> Of the {n(prefs.length)} pairs, {n(nFit)} fit the {C}-token window. The SFT model already gave the chosen answer more probability in {pct(sftPref / nFit)} of them; the lesson model does in {pct(alnPref / nFit)}, and its score <Eq inline t="z" /> is positive in {pct(zPos / nFit)}.</li>
+    </ol>
+    <p class="ok-line" id="hand-ok"></p>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>From <code>transparent_transformer/alignment.py</code>: the mask that makes SFT score only the answer, and the DPO loss with its gradient written out by hand.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Ask the three saved versions of the same {n(nParams)} numbers. Then write two answers of your own and see which one the lesson model has learned to prefer, compared with the SFT model.</p>
+    <div class="try">
+      <form class="own" id="ask" autocomplete="off"><label for="ask-in" class="sr-only">Your question</label><input id="ask-in" value={Q} maxlength="80" spellcheck="false"><button type="submit">Ask all three</button></form>
+      <ol class="answers" id="three" aria-live="polite"></ol>
+      <h3 class="pic-h">Score your own pair</h3>
+      <form class="pair-form" id="mine" autocomplete="off">
+        <label for="mine-a">Better answer</label><input id="mine-a" value={LA.chosen} maxlength="90" spellcheck="false">
+        <label for="mine-b">Worse answer</label><input id="mine-b" value={LA.rejected} maxlength="90" spellcheck="false">
+        <button type="submit" class="btn primary">Score</button>
+      </form>
+      <p class="status" id="mine-cap" aria-live="polite"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="alignment" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Ouyang, L. et al. (2022). <cite>Training language models to follow instructions with human feedback</cite> (InstructGPT). <a href="https://arxiv.org/abs/2203.02155">arXiv:2203.02155</a></li>
+    <li>Rafailov, R. et al. (2023). <cite>Direct Preference Optimization: Your Language Model is Secretly a Reward Model</cite>. NeurIPS. <a href="https://arxiv.org/abs/2305.18290">arXiv:2305.18290</a></li>
+    <li>Bai, Y. et al. (2022). <cite>Constitutional AI: Harmlessness from AI Feedback</cite>. <a href="https://arxiv.org/abs/2212.08073">arXiv:2212.08073</a></li>
+    <li>Askell, A. et al. (2021). <cite>A General Language Assistant as a Laboratory for Alignment</cite>. <a href="https://arxiv.org/abs/2112.00861">arXiv:2112.00861</a> Context distillation.</li>
+  </ol>
+</Textbook>

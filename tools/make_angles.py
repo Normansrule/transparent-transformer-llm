@@ -20,8 +20,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ANG = ROOT / "angles"
-REPO = "https://github.com/Normansrule/transparent-transformer-llm"
-SITE = "https://Normansrule.github.io/transparent-transformer-llm/"
+REPO = "https://github.com/YOUR_GITHUB_USERNAME/transparent-transformer-llm"
+SITE = "https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/"
 
 IDS = ["tokens", "embeddings", "prediction", "softmax", "attention", "mlp",
        "residual", "descent", "backprop", "alignment", "sampling", "scale"]
@@ -141,7 +141,7 @@ def inline(s: str, page_file: str) -> str:
         return f'<a href="{html.escape(tgt)}"{ext}>{text}</a>'
 
     s = re.sub(r"\[([^\]]+)\]\(((?:[^()\s]|\([^()]*\))+)\)", link, s)
-    s = s.replace('src="../', 'src="https://raw.githubusercontent.com/Normansrule/transparent-transformer-llm/main/')
+    s = s.replace('src="../', 'src="https://raw.githubusercontent.com/YOUR_GITHUB_USERNAME/transparent-transformer-llm/main/')
     s = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", s)
     s = re.sub(r"(?<![\w*])\*([^*\s][^*]*?)\*(?![\w*])", r"<i>\1</i>", s)
     s = re.sub(r"\x00(\d+)\x00", lambda m: keep[int(m.group(1))], s)

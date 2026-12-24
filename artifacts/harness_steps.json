@@ -1,0 +1,5174 @@
+{
+ "question": "What is the weather in Los Angeles?",
+ "ctx": 64,
+ "turn": {
+  "question": "What is the weather in Los Angeles?",
+  "calls": [
+   {
+    "prompt": "<|user|>What is the weather in Los Angeles?<|assistant|>",
+    "tokens": [
+     {
+      "id": 765,
+      "piece": "<|user|>",
+      "role": "special"
+     },
+     {
+      "id": 87,
+      "piece": "W",
+      "role": "question"
+     },
+     {
+      "id": 362,
+      "piece": "hat",
+      "role": "question"
+     },
+     {
+      "id": 262,
+      "piece": " is",
+      "role": "question"
+     },
+     {
+      "id": 270,
+      "piece": " the",
+      "role": "question"
+     },
+     {
+      "id": 279,
+      "piece": " weather",
+      "role": "question"
+     },
+     {
+      "id": 259,
+      "piece": " in",
+      "role": "question"
+     },
+     {
+      "id": 598,
+      "piece": " Los",
+      "role": "question"
+     },
+     {
+      "id": 559,
+      "piece": " Angeles",
+      "role": "question"
+     },
+     {
+      "id": 63,
+      "piece": "?",
+      "role": "question"
+     },
+     {
+      "id": 766,
+      "piece": "<|assistant|>",
+      "role": "special"
+     }
+    ],
+    "steps": [
+     {
+      "id": 32,
+      "piece": " ",
+      "p": 0.9996369226383008,
+      "window": 11,
+      "top": [
+       {
+        "id": 32,
+        "p": 0.9996369226383008
+       },
+       {
+        "id": 110,
+        "p": 0.0002219876783898792
+       },
+       {
+        "id": 393,
+        "p": 2.085029998485717e-05
+       },
+       {
+        "id": 291,
+        "p": 1.9993273160268114e-05
+       },
+       {
+        "id": 331,
+        "p": 1.0991939487932822e-05
+       }
+      ]
+     },
+     {
+      "id": 60,
+      "piece": "<",
+      "p": 0.9998981305788605,
+      "window": 12,
+      "top": [
+       {
+        "id": 60,
+        "p": 0.9998981305788605
+       },
+       {
+        "id": 278,
+        "p": 3.710059118824366e-05
+       },
+       {
+        "id": 47,
+        "p": 1.691806123282058e-05
+       },
+       {
+        "id": 456,
+        "p": 8.81229045074258e-06
+       },
+       {
+        "id": 393,
+        "p": 6.355966456959242e-06
+       }
+      ]
+     },
+     {
+      "id": 456,
+      "piece": "to",
+      "p": 0.999672893359697,
+      "window": 13,
+      "top": [
+       {
+        "id": 456,
+        "p": 0.999672893359697
+       },
+       {
+        "id": 47,
+        "p": 7.560510579780234e-05
+       },
+       {
+        "id": 497,
+        "p": 6.896461525616779e-05
+       },
+       {
+        "id": 119,
+        "p": 4.789107098688968e-05
+       },
+       {
+        "id": 329,
+        "p": 1.861015272616782e-05
+       }
+      ]
+     },
+     {
+      "id": 332,
+      "piece": "ol",
+      "p": 0.9998721072097145,
+      "window": 14,
+      "top": [
+       {
+        "id": 332,
+        "p": 0.9998721072097145
+       },
+       {
+        "id": 346,
+        "p": 2.7216120866398116e-05
+       },
+       {
+        "id": 60,
+        "p": 9.260204997048578e-06
+       },
+       {
+        "id": 366,
+        "p": 7.73469597306222e-06
+       },
+       {
+        "id": 456,
+        "p": 7.672304304666437e-06
+       }
+      ]
+     },
+     {
+      "id": 62,
+      "piece": ">",
+      "p": 0.9999229298922102,
+      "window": 15,
+      "top": [
+       {
+        "id": 62,
+        "p": 0.9999229298922102
+       },
+       {
+        "id": 456,
+        "p": 1.8560741428475163e-05
+       },
+       {
+        "id": 60,
+        "p": 1.5033164952311592e-05
+       },
+       {
+        "id": 280,
+        "p": 5.662693484108879e-06
+       },
+       {
+        "id": 354,
+        "p": 3.428747325388158e-06
+       }
+      ]
+     },
+     {
+      "id": 119,
+      "piece": "w",
+      "p": 0.9998993890246063,
+      "window": 16,
+      "top": [
+       {
+        "id": 119,
+        "p": 0.9998993890246063
+       },
+       {
+        "id": 424,
+        "p": 2.3331957174178555e-05
+       },
+       {
+        "id": 635,
+        "p": 7.576750770239465e-06
+       },
+       {
+        "id": 618,
+        "p": 7.231372225571909e-06
+       },
+       {
+        "id": 406,
+        "p": 6.463891934148758e-06
+       }
+      ]
+     },
+     {
+      "id": 274,
+      "piece": "eather",
+      "p": 0.9999206596367142,
+      "window": 17,
+      "top": [
+       {
+        "id": 274,
+        "p": 0.9999206596367142
+       },
+       {
+        "id": 62,
+        "p": 3.317445873936493e-05
+       },
+       {
+        "id": 767,
+        "p": 1.3522590147132207e-05
+       },
+       {
+        "id": 60,
+        "p": 5.515784720032123e-06
+       },
+       {
+        "id": 299,
+        "p": 4.474793399759164e-06
+       }
+      ]
+     },
+     {
+      "id": 598,
+      "piece": " Los",
+      "p": 0.9870829272228516,
+      "window": 18,
+      "top": [
+       {
+        "id": 598,
+        "p": 0.9870829272228516
+       },
+       {
+        "id": 596,
+        "p": 0.003324305585648654
+       },
+       {
+        "id": 544,
+        "p": 0.0025333795241706592
+       },
+       {
+        "id": 112,
+        "p": 0.001291732491634712
+       },
+       {
+        "id": 619,
+        "p": 0.0007941375909018906
+       }
+      ]
+     },
+     {
+      "id": 559,
+      "piece": " Angeles",
+      "p": 0.9747104533758796,
+      "window": 19,
+      "top": [
+       {
+        "id": 559,
+        "p": 0.9747104533758796
+       },
+       {
+        "id": 605,
+        "p": 0.00662522619217297
+       },
+       {
+        "id": 544,
+        "p": 0.004638463756030134
+       },
+       {
+        "id": 563,
+        "p": 0.002924586127125138
+       },
+       {
+        "id": 513,
+        "p": 0.002789683112516218
+       }
+      ]
+     },
+     {
+      "id": 60,
+      "piece": "<",
+      "p": 0.9999315239565292,
+      "window": 20,
+      "top": [
+       {
+        "id": 60,
+        "p": 0.9999315239565292
+       },
+       {
+        "id": 456,
+        "p": 3.0616389095698796e-05
+       },
+       {
+        "id": 46,
+        "p": 8.447635200817296e-06
+       },
+       {
+        "id": 262,
+        "p": 3.884650974349714e-06
+       },
+       {
+        "id": 45,
+        "p": 2.3581017962840848e-06
+       }
+      ]
+     },
+     {
+      "id": 47,
+      "piece": "/",
+      "p": 0.9996490664019694,
+      "window": 21,
+      "top": [
+       {
+        "id": 47,
+        "p": 0.9996490664019694
+       },
+       {
+        "id": 329,
+        "p": 0.00019660095748713546
+       },
+       {
+        "id": 456,
+        "p": 8.584156696333134e-05
+       },
+       {
+        "id": 99,
+        "p": 1.8516758967978e-05
+       },
+       {
+        "id": 495,
+        "p": 6.6585324724265555e-06
+       }
+      ]
+     },
+     {
+      "id": 456,
+      "piece": "to",
+      "p": 0.9989159039501199,
+      "window": 22,
+      "top": [
+       {
+        "id": 456,
+        "p": 0.9989159039501199
+       },
+       {
+        "id": 331,
+        "p": 0.0002144019101698392
+       },
+       {
+        "id": 112,
+        "p": 0.00019086755702778794
+       },
+       {
+        "id": 350,
+        "p": 0.0001248951255014042
+       },
+       {
+        "id": 311,
+        "p": 6.268574492056526e-05
+       }
+      ]
+     },
+     {
+      "id": 332,
+      "piece": "ol",
+      "p": 0.999946024919173,
+      "window": 23,
+      "top": [
+       {
+        "id": 332,
+        "p": 0.999946024919173
+       },
+       {
+        "id": 760,
+        "p": 1.549846331259958e-05
+       },
+       {
+        "id": 346,
+        "p": 1.1241783556319806e-05
+       },
+       {
+        "id": 767,
+        "p": 2.8202286872231073e-06
+       },
+       {
+        "id": 287,
+        "p": 1.8824724384161964e-06
+       }
+      ]
+     },
+     {
+      "id": 62,
+      "piece": ">",
+      "p": 0.9993928276142261,
+      "window": 24,
+      "top": [
+       {
+        "id": 62,
+        "p": 0.9993928276142261
+       },
+       {
+        "id": 300,
+        "p": 0.00011447645974641378
+       },
+       {
+        "id": 60,
+        "p": 0.00010104849605272252
+       },
+       {
+        "id": 332,
+        "p": 5.2307020244368084e-05
+       },
+       {
+        "id": 280,
+        "p": 2.817198601423176e-05
+       }
+      ]
+     },
+     {
+      "id": 767,
+      "piece": "<|end|>",
+      "p": 0.999778016565822,
+      "window": 25,
+      "top": [
+       {
+        "id": 767,
+        "p": 0.999778016565822
+       },
+       {
+        "id": 119,
+        "p": 0.00015445102753688678
+       },
+       {
+        "id": 47,
+        "p": 2.051200149754407e-05
+       },
+       {
+        "id": 355,
+        "p": 4.646932899617399e-06
+       },
+       {
+        "id": 346,
+        "p": 4.329357882224362e-06
+       }
+      ]
+     }
+    ],
+    "reply": "<tool>weather Los Angeles</tool>",
+    "kind": "tool",
+    "plain": 270,
+    "cached": 25,
+    "tool": "weather",
+    "arg": "Los Angeles",
+    "result": "57 degrees, foggy",
+    "math": {
+     "city": "Los Angeles",
+     "terms": [
+      {
+       "ch": "L",
+       "cp": 76,
+       "k": 1,
+       "v": 76
+      },
+      {
+       "ch": "o",
+       "cp": 111,
+       "k": 2,
+       "v": 222
+      },
+      {
+       "ch": "s",
+       "cp": 115,
+       "k": 3,
+       "v": 345
+      },
+      {
+       "ch": " ",
+       "cp": 32,
+       "k": 4,
+       "v": 128
+      },
+      {
+       "ch": "A",
+       "cp": 65,
+       "k": 5,
+       "v": 325
+      },
+      {
+       "ch": "n",
+       "cp": 110,
+       "k": 6,
+       "v": 660
+      },
+      {
+       "ch": "g",
+       "cp": 103,
+       "k": 7,
+       "v": 721
+      },
+      {
+       "ch": "e",
+       "cp": 101,
+       "k": 8,
+       "v": 808
+      },
+      {
+       "ch": "l",
+       "cp": 108,
+       "k": 9,
+       "v": 972
+      },
+      {
+       "ch": "e",
+       "cp": 101,
+       "k": 10,
+       "v": 1010
+      },
+      {
+       "ch": "s",
+       "cp": 115,
+       "k": 11,
+       "v": 1265
+      }
+     ],
+     "h": 6532,
+     "t": 57,
+     "sky_i": 4,
+     "sky": "foggy",
+     "result": "57 degrees, foggy"
+    }
+   },
+   {
+    "prompt": "<|user|>What is the weather in Los Angeles?<|assistant|> <tool>weather Los Angeles</tool><|end|><|user|>result: 57 degrees, foggy<|assistant|>",
+    "tokens": [
+     {
+      "id": 765,
+      "piece": "<|user|>",
+      "role": "special"
+     },
+     {
+      "id": 87,
+      "piece": "W",
+      "role": "question"
+     },
+     {
+      "id": 362,
+      "piece": "hat",
+      "role": "question"
+     },
+     {
+      "id": 262,
+      "piece": " is",
+      "role": "question"
+     },
+     {
+      "id": 270,
+      "piece": " the",
+      "role": "question"
+     },
+     {
+      "id": 279,
+      "piece": " weather",
+      "role": "question"
+     },
+     {
+      "id": 259,
+      "piece": " in",
+      "role": "question"
+     },
+     {
+      "id": 598,
+      "piece": " Los",
+      "role": "question"
+     },
+     {
+      "id": 559,
+      "piece": " Angeles",
+      "role": "question"
+     },
+     {
+      "id": 63,
+      "piece": "?",
+      "role": "question"
+     },
+     {
+      "id": 766,
+      "piece": "<|assistant|>",
+      "role": "special"
+     },
+     {
+      "id": 32,
+      "piece": " ",
+      "role": "call"
+     },
+     {
+      "id": 60,
+      "piece": "<",
+      "role": "call"
+     },
+     {
+      "id": 456,
+      "piece": "to",
+      "role": "call"
+     },
+     {
+      "id": 332,
+      "piece": "ol",
+      "role": "call"
+     },
+     {
+      "id": 62,
+      "piece": ">",
+      "role": "call"
+     },
+     {
+      "id": 119,
+      "piece": "w",
+      "role": "call"
+     },
+     {
+      "id": 274,
+      "piece": "eather",
+      "role": "call"
+     },
+     {
+      "id": 598,
+      "piece": " Los",
+      "role": "call"
+     },
+     {
+      "id": 559,
+      "piece": " Angeles",
+      "role": "call"
+     },
+     {
+      "id": 60,
+      "piece": "<",
+      "role": "call"
+     },
+     {
+      "id": 47,
+      "piece": "/",
+      "role": "call"
+     },
+     {
+      "id": 456,
+      "piece": "to",
+      "role": "call"
+     },
+     {
+      "id": 332,
+      "piece": "ol",
+      "role": "call"
+     },
+     {
+      "id": 62,
+      "piece": ">",
+      "role": "call"
+     },
+     {
+      "id": 767,
+      "piece": "<|end|>",
+      "role": "special"
+     },
+     {
+      "id": 765,
+      "piece": "<|user|>",
+      "role": "special"
+     },
+     {
+      "id": 443,
+      "piece": "res",
+      "role": "harness"
+     },
+     {
+      "id": 469,
+      "piece": "ul",
+      "role": "harness"
+     },
+     {
+      "id": 116,
+      "piece": "t",
+      "role": "harness"
+     },
+     {
+      "id": 58,
+      "piece": ":",
+      "role": "harness"
+     },
+     {
+      "id": 444,
+      "piece": " 5",
+      "role": "result"
+     },
+     {
+      "id": 55,
+      "piece": "7",
+      "role": "result"
+     },
+     {
+      "id": 322,
+      "piece": " degrees",
+      "role": "result"
+     },
+     {
+      "id": 44,
+      "piece": ",",
+      "role": "result"
+     },
+     {
+      "id": 618,
+      "piece": " foggy",
+      "role": "result"
+     },
+     {
+      "id": 766,
+      "piece": "<|assistant|>",
+      "role": "special"
+     }
+    ],
+    "steps": [
+     {
+      "id": 333,
+      "piece": " I",
+      "p": 0.9998896230774699,
+      "window": 37,
+      "top": [
+       {
+        "id": 333,
+        "p": 0.9998896230774699
+       },
+       {
+        "id": 291,
+        "p": 3.073141485788858e-05
+       },
+       {
+        "id": 469,
+        "p": 2.706269249146557e-05
+       },
+       {
+        "id": 62,
+        "p": 1.194684398317597e-05
+       },
+       {
+        "id": 32,
+        "p": 8.791040035510923e-06
+       }
+      ]
+     },
+     {
+      "id": 116,
+      "piece": "t",
+      "p": 0.9999967927837576,
+      "window": 38,
+      "top": [
+       {
+        "id": 116,
+        "p": 0.9999967927837576
+       },
+       {
+        "id": 648,
+        "p": 5.323516754437199e-07
+       },
+       {
+        "id": 340,
+        "p": 4.0144079966120224e-07
+       },
+       {
+        "id": 605,
+        "p": 3.771918079641506e-07
+       },
+       {
+        "id": 344,
+        "p": 2.420872548096614e-07
+       }
+      ]
+     },
+     {
+      "id": 262,
+      "piece": " is",
+      "p": 0.9999288225694053,
+      "window": 39,
+      "top": [
+       {
+        "id": 262,
+        "p": 0.9999288225694053
+       },
+       {
+        "id": 333,
+        "p": 3.472862276673722e-05
+       },
+       {
+        "id": 259,
+        "p": 1.0545948410998184e-05
+       },
+       {
+        "id": 329,
+        "p": 7.095225954364938e-06
+       },
+       {
+        "id": 371,
+        "p": 6.283774463963067e-06
+       }
+      ]
+     },
+     {
+      "id": 444,
+      "piece": " 5",
+      "p": 0.999335609852456,
+      "window": 40,
+      "top": [
+       {
+        "id": 444,
+        "p": 0.999335609852456
+       },
+       {
+        "id": 493,
+        "p": 0.0002474034541148943
+       },
+       {
+        "id": 358,
+        "p": 0.00020847093073560595
+       },
+       {
+        "id": 334,
+        "p": 4.100068403740975e-05
+       },
+       {
+        "id": 390,
+        "p": 2.817983666236231e-05
+       }
+      ]
+     },
+     {
+      "id": 55,
+      "piece": "7",
+      "p": 0.9996666707959007,
+      "window": 41,
+      "top": [
+       {
+        "id": 55,
+        "p": 0.9996666707959007
+       },
+       {
+        "id": 56,
+        "p": 0.00014791252835769995
+       },
+       {
+        "id": 493,
+        "p": 3.885321797963395e-05
+       },
+       {
+        "id": 50,
+        "p": 3.0631960493514095e-05
+       },
+       {
+        "id": 57,
+        "p": 2.360800675611331e-05
+       }
+      ]
+     },
+     {
+      "id": 322,
+      "piece": " degrees",
+      "p": 0.9999370680659068,
+      "window": 42,
+      "top": [
+       {
+        "id": 322,
+        "p": 0.9999370680659068
+       },
+       {
+        "id": 350,
+        "p": 3.0196606194785107e-05
+       },
+       {
+        "id": 326,
+        "p": 6.115845469013365e-06
+       },
+       {
+        "id": 46,
+        "p": 6.077666029905158e-06
+       },
+       {
+        "id": 414,
+        "p": 4.86301528522941e-06
+       }
+      ]
+     },
+     {
+      "id": 264,
+      "piece": " and",
+      "p": 0.9999902031944456,
+      "window": 43,
+      "top": [
+       {
+        "id": 264,
+        "p": 0.9999902031944456
+       },
+       {
+        "id": 46,
+        "p": 3.2323929526584762e-06
+       },
+       {
+        "id": 767,
+        "p": 1.973221197733118e-06
+       },
+       {
+        "id": 381,
+        "p": 1.959154992259721e-06
+       },
+       {
+        "id": 259,
+        "p": 1.012613720184658e-06
+       }
+      ]
+     },
+     {
+      "id": 618,
+      "piece": " foggy",
+      "p": 0.9995012066863077,
+      "window": 44,
+      "top": [
+       {
+        "id": 618,
+        "p": 0.9995012066863077
+       },
+       {
+        "id": 414,
+        "p": 0.00013589150198684097
+       },
+       {
+        "id": 471,
+        "p": 0.00013218699574756636
+       },
+       {
+        "id": 390,
+        "p": 9.511770310152029e-05
+       },
+       {
+        "id": 358,
+        "p": 6.32528179337768e-05
+       }
+      ]
+     },
+     {
+      "id": 259,
+      "piece": " in",
+      "p": 0.9999909779807219,
+      "window": 45,
+      "top": [
+       {
+        "id": 259,
+        "p": 0.9999909779807219
+       },
+       {
+        "id": 371,
+        "p": 2.437747744093773e-06
+       },
+       {
+        "id": 414,
+        "p": 1.8828582969335986e-06
+       },
+       {
+        "id": 32,
+        "p": 1.0994661411900095e-06
+       },
+       {
+        "id": 44,
+        "p": 8.657931396294385e-07
+       }
+      ]
+     },
+     {
+      "id": 598,
+      "piece": " Los",
+      "p": 0.98493535636774,
+      "window": 46,
+      "top": [
+       {
+        "id": 598,
+        "p": 0.98493535636774
+       },
+       {
+        "id": 439,
+        "p": 0.0029033119797844554
+       },
+       {
+        "id": 544,
+        "p": 0.0027388138932094718
+       },
+       {
+        "id": 447,
+        "p": 0.001616514317403405
+       },
+       {
+        "id": 571,
+        "p": 0.0008394197421902282
+       }
+      ]
+     },
+     {
+      "id": 559,
+      "piece": " Angeles",
+      "p": 0.9714500533990845,
+      "window": 47,
+      "top": [
+       {
+        "id": 559,
+        "p": 0.9714500533990845
+       },
+       {
+        "id": 544,
+        "p": 0.006948435399594907
+       },
+       {
+        "id": 605,
+        "p": 0.006943583829275701
+       },
+       {
+        "id": 563,
+        "p": 0.002439510120735378
+       },
+       {
+        "id": 508,
+        "p": 0.0013024957579642767
+       }
+      ]
+     },
+     {
+      "id": 46,
+      "piece": ".",
+      "p": 0.9999943004002532,
+      "window": 48,
+      "top": [
+       {
+        "id": 46,
+        "p": 0.9999943004002532
+       },
+       {
+        "id": 322,
+        "p": 3.41494967714339e-06
+       },
+       {
+        "id": 259,
+        "p": 1.0252203855668566e-06
+       },
+       {
+        "id": 337,
+        "p": 4.1169894479399343e-07
+       },
+       {
+        "id": 63,
+        "p": 2.057756262001946e-07
+       }
+      ]
+     },
+     {
+      "id": 767,
+      "piece": "<|end|>",
+      "p": 0.9999908198339061,
+      "window": 49,
+      "top": [
+       {
+        "id": 767,
+        "p": 0.9999908198339061
+       },
+       {
+        "id": 417,
+        "p": 2.542774215481799e-06
+       },
+       {
+        "id": 355,
+        "p": 1.9478781938045174e-06
+       },
+       {
+        "id": 346,
+        "p": 5.396104516249415e-07
+       },
+       {
+        "id": 276,
+        "p": 4.5373843232333975e-07
+       }
+      ]
+     }
+    ],
+    "reply": "It is 57 degrees and foggy in Los Angeles.",
+    "kind": "final",
+    "plain": 559,
+    "cached": 24
+   }
+  ],
+  "answer": "It is 57 degrees and foggy in Los Angeles.",
+  "plain": 829,
+  "cached": 49
+ },
+ "prefixes": [
+  {
+   "prefix": "",
+   "n": 11,
+   "n_prefix": 0,
+   "reply": "<tool>weather Los Angeles</tool>",
+   "kind": "tool",
+   "arg": "Los Angeles",
+   "ok": true
+  },
+  {
+   "prefix": "You are a weather helper. ",
+   "n": 22,
+   "n_prefix": 11,
+   "reply": "<tool>weather Ais</tool>",
+   "kind": "tool",
+   "arg": "Ais",
+   "ok": false
+  },
+  {
+   "prefix": "Answer briefly. ",
+   "n": 24,
+   "n_prefix": 13,
+   "reply": "<tool>weather Los Angelesownllinsvyow</tool>",
+   "kind": "tool",
+   "arg": "Los Angelesownllinsvyow",
+   "ok": false
+  },
+  {
+   "prefix": "<|user|>Be helpful.<|end|>",
+   "n": 21,
+   "n_prefix": 10,
+   "reply": "Los Angeles is usually sunny and warm. People there often go to the beach.",
+   "kind": "final",
+   "arg": null,
+   "ok": false
+  }
+ ],
+ "chat": {
+  "raw": [
+   {
+    "question": "What is the weather in Los Angeles?",
+    "asked": "What is the weather in Los Angeles?",
+    "answer": "It is 57 degrees and foggy in Los Angeles.",
+    "calls": [
+     {
+      "n": 11,
+      "prompt": "<|user|>What is the weather in Los Angeles?<|assistant|>",
+      "reply": "<tool>weather Los Angeles</tool>",
+      "kind": "tool"
+     },
+     {
+      "n": 37,
+      "prompt": "<|user|>What is the weather in Los Angeles?<|assistant|> <tool>weather Los Angeles</tool><|end|><|user|>result: 57 degrees, foggy<|assistant|>",
+      "reply": "It is 57 degrees and foggy in Los Angeles.",
+      "kind": "final"
+     }
+    ],
+    "memory": {
+     "task": "weather",
+     "city": "Los Angeles",
+     "f": 57
+    }
+   },
+   {
+    "question": "What about Paris?",
+    "asked": "What about Paris?",
+    "answer": ".",
+    "calls": [
+     {
+      "n": 57,
+      "prompt": "<|user|>What is the weather in Los Angeles?<|assistant|> <tool>weather Los Angeles</tool><|end|><|user|>result: 57 degrees, foggy<|assistant|> It is 57 degrees and foggy in Los Angeles.<|end|><|user|>What about Paris?<|assistant|>",
+      "reply": ".",
+      "kind": "final"
+     }
+    ],
+    "memory": {
+     "task": "weather",
+     "city": "Los Angeles",
+     "f": 57
+    }
+   },
+   {
+    "question": "What about Tokyo?",
+    "asked": "What about Tokyo?",
+    "answer": "I.",
+    "calls": [
+     {
+      "n": 67,
+      "prompt": "<|user|>What is the weather in Los Angeles?<|assistant|> <tool>weather Los Angeles</tool><|end|><|user|>result: 57 degrees, foggy<|assistant|> It is 57 degrees and foggy in Los Angeles.<|end|><|user|>What about Paris?<|assistant|> .<|end|><|user|>What about Tokyo?<|assistant|>",
+      "reply": "I.",
+      "kind": "final"
+     }
+    ],
+    "memory": {
+     "task": "weather",
+     "city": "Los Angeles",
+     "f": 57
+    }
+   },
+   {
+    "question": "And in Celsius?",
+    "asked": "And in Celsius?",
+    "answer": "",
+    "calls": [
+     {
+      "n": 82,
+      "prompt": "<|user|>What is the weather in Los Angeles?<|assistant|> <tool>weather Los Angeles</tool><|end|><|user|>result: 57 degrees, foggy<|assistant|> It is 57 degrees and foggy in Los Angeles.<|end|><|user|>What about Paris?<|assistant|> .<|end|><|user|>What about Tokyo?<|assistant|> I.<|end|><|user|>And in Celsius?<|assistant|>",
+      "reply": "",
+      "kind": "final"
+     }
+    ],
+    "memory": {
+     "task": "weather",
+     "city": "Los Angeles",
+     "f": 57
+    }
+   }
+  ],
+  "fresh": [
+   {
+    "question": "What is the weather in Los Angeles?",
+    "asked": "What is the weather in Los Angeles?",
+    "answer": "It is 57 degrees and foggy in Los Angeles.",
+    "calls": [
+     {
+      "n": 11,
+      "prompt": "<|user|>What is the weather in Los Angeles?<|assistant|>",
+      "reply": "<tool>weather Los Angeles</tool>",
+      "kind": "tool"
+     },
+     {
+      "n": 37,
+      "prompt": "<|user|>What is the weather in Los Angeles?<|assistant|> <tool>weather Los Angeles</tool><|end|><|user|>result: 57 degrees, foggy<|assistant|>",
+      "reply": "It is 57 degrees and foggy in Los Angeles.",
+      "kind": "final"
+     }
+    ],
+    "memory": {
+     "task": "weather",
+     "city": "Los Angeles",
+     "f": 57
+    }
+   },
+   {
+    "question": "What about Paris?",
+    "asked": "What about Paris?",
+    "answer": "Paris is usually mild and cloudy.",
+    "calls": [
+     {
+      "n": 7,
+      "prompt": "<|user|>What about Paris?<|assistant|>",
+      "reply": "Paris is usually mild and cloudy.",
+      "kind": "final"
+     }
+    ],
+    "memory": {
+     "task": "weather",
+     "city": "Los Angeles",
+     "f": 57
+    }
+   },
+   {
+    "question": "What about Tokyo?",
+    "asked": "What about Tokyo?",
+    "answer": "Tokyo: Tokyo? In summer Tokyo is usually hot and humid. People there often watch the cherry trees.",
+    "calls": [
+     {
+      "n": 7,
+      "prompt": "<|user|>What about Tokyo?<|assistant|>",
+      "reply": "Tokyo: Tokyo? In summer Tokyo is usually hot and humid. People there often watch the cherry trees.",
+      "kind": "final"
+     }
+    ],
+    "memory": {
+     "task": "weather",
+     "city": "Los Angeles",
+     "f": 57
+    }
+   },
+   {
+    "question": "And in Celsius?",
+    "asked": "And in Celsius?",
+    "answer": "It is 40 degrees and clear in C.",
+    "calls": [
+     {
+      "n": 12,
+      "prompt": "<|user|>And in Celsius?<|assistant|>",
+      "reply": "<tool>weather Csusius -</tool>",
+      "kind": "tool"
+     },
+     {
+      "n": 42,
+      "prompt": "<|user|>And in Celsius?<|assistant|> <tool>weather Celsius</tool><|end|><|user|>result: 40 degrees, clear<|assistant|>",
+      "reply": "It is 40 degrees and clear in C.",
+      "kind": "final"
+     }
+    ],
+    "memory": {
+     "task": "weather",
+     "city": "Celsius",
+     "f": 40
+    }
+   }
+  ],
+  "memory": [
+   {
+    "question": "What is the weather in Los Angeles?",
+    "asked": "What is the weather in Los Angeles?",
+    "answer": "It is 57 degrees and foggy in Los Angeles.",
+    "calls": [
+     {
+      "n": 11,
+      "prompt": "<|user|>What is the weather in Los Angeles?<|assistant|>",
+      "reply": "<tool>weather Los Angeles</tool>",
+      "kind": "tool"
+     },
+     {
+      "n": 37,
+      "prompt": "<|user|>What is the weather in Los Angeles?<|assistant|> <tool>weather Los Angeles</tool><|end|><|user|>result: 57 degrees, foggy<|assistant|>",
+      "reply": "It is 57 degrees and foggy in Los Angeles.",
+      "kind": "final"
+     }
+    ],
+    "memory": {
+     "task": "weather",
+     "city": "Los Angeles",
+     "f": 57
+    }
+   },
+   {
+    "question": "What about Paris?",
+    "asked": "What is the weather in Paris right now?",
+    "answer": "It is 36 degrees and windy in Paris.",
+    "calls": [
+     {
+      "n": 12,
+      "prompt": "<|user|>What is the weather in Paris right now?<|assistant|>",
+      "reply": "<tool>weather Paris</tool>",
+      "kind": "tool"
+     },
+     {
+      "n": 37,
+      "prompt": "<|user|>What is the weather in Paris right now?<|assistant|> <tool>weather Paris</tool><|end|><|user|>result: 36 degrees, windy<|assistant|>",
+      "reply": "It is 36 degrees and windy in Paris.",
+      "kind": "final"
+     }
+    ],
+    "memory": {
+     "task": "weather",
+     "city": "Paris",
+     "f": 36
+    }
+   },
+   {
+    "question": "What about Tokyo?",
+    "asked": "What is the weather in Tokyo right now?",
+    "answer": "It is 91 degrees and rainy in Tokyo.",
+    "calls": [
+     {
+      "n": 12,
+      "prompt": "<|user|>What is the weather in Tokyo right now?<|assistant|>",
+      "reply": "<tool>weather Tokyo</tool>",
+      "kind": "tool"
+     },
+     {
+      "n": 37,
+      "prompt": "<|user|>What is the weather in Tokyo right now?<|assistant|> <tool>weather Tokyo</tool><|end|><|user|>result: 91 degrees, rainy<|assistant|>",
+      "reply": "It is 91 degrees and rainy in Tokyo.",
+      "kind": "final"
+     }
+    ],
+    "memory": {
+     "task": "weather",
+     "city": "Tokyo",
+     "f": 91
+    }
+   },
+   {
+    "question": "And in Celsius?",
+    "asked": "What is 91 F in Celsius?",
+    "answer": "91 F is 33 C.",
+    "calls": [
+     {
+      "n": 16,
+      "prompt": "<|user|>What is 91 F in Celsius?<|assistant|>",
+      "reply": "<tool>celsius 91</tool>",
+      "kind": "tool"
+     },
+     {
+      "n": 43,
+      "prompt": "<|user|>What is 91 F in Celsius?<|assistant|> <tool>celsius 91</tool><|end|><|user|>result: 33 C<|assistant|>",
+      "reply": "91 F is 33 C.",
+      "kind": "final"
+     }
+    ],
+    "memory": {
+     "task": "celsius",
+     "city": "Tokyo",
+     "f": 91
+    }
+   }
+  ]
+ },
+ "retries": {
+  "0.7": {
+   "rows": [
+    {
+     "city": "Los Angeles",
+     "drafts": [
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        598,
+        559,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Los Angeles</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        598,
+        559,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Los Angeles</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        598,
+        559,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Los Angeles</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        598,
+        559,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Los Angeles</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      }
+     ],
+     "greedy": "<tool>weather Los Angeles</tool>",
+     "greedy_ok": true
+    },
+    {
+     "city": "Torrance",
+     "drafts": [
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        309,
+        271,
+        482,
+        600,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Torrance</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        309,
+        271,
+        482,
+        600,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Torrance</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        309,
+        271,
+        482,
+        600,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Torrance</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        309,
+        271,
+        482,
+        600,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Torrance</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      }
+     ],
+     "greedy": "<tool>weather Torrance</tool>",
+     "greedy_ok": true
+    },
+    {
+     "city": "Carson",
+     "drafts": [
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        346,
+        300,
+        115,
+        293,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Carson</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        346,
+        300,
+        115,
+        293,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Carson</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        346,
+        300,
+        115,
+        293,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Carson</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        346,
+        300,
+        115,
+        293,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Carson</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      }
+     ],
+     "greedy": "<tool>weather Carson</tool>",
+     "greedy_ok": true
+    },
+    {
+     "city": "Gardena",
+     "drafts": [
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        32,
+        71,
+        300,
+        100,
+        301,
+        97,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Gardena</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        32,
+        71,
+        300,
+        301,
+        97,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Garena</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"Garena\" is not in the question",
+       "fixable": true
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        32,
+        71,
+        300,
+        100,
+        280,
+        97,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Garduma</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"Garduma\" is not in the question",
+       "fixable": true
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        32,
+        71,
+        300,
+        301,
+        97,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Garena</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"Garena\" is not in the question",
+       "fixable": true
+      }
+     ],
+     "greedy": "<tool>weather Gardena</tool>",
+     "greedy_ok": true
+    },
+    {
+     "city": "Long Beach",
+     "drafts": [
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        417,
+        293,
+        103,
+        686,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Longeach</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"Longeach\" is not in the question",
+       "fixable": true
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        417,
+        293,
+        103,
+        686,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Longeach</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"Longeach\" is not in the question",
+       "fixable": true
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        417,
+        293,
+        103,
+        686,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Longeach</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"Longeach\" is not in the question",
+       "fixable": true
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        417,
+        293,
+        103,
+        686,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Longeach</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"Longeach\" is not in the question",
+       "fixable": true
+      }
+     ],
+     "greedy": "<tool>weather Longeach</tool>",
+     "greedy_ok": false
+    },
+    {
+     "city": "San Pedro",
+     "drafts": [
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        439,
+        335,
+        101,
+        100,
+        101,
+        527,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather San Pedero</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"San Pedero\" is not in the question",
+       "fixable": true
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        439,
+        335,
+        101,
+        100,
+        101,
+        527,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather San Pedero</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"San Pedero\" is not in the question",
+       "fixable": true
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        439,
+        335,
+        101,
+        100,
+        101,
+        527,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather San Pedero</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"San Pedero\" is not in the question",
+       "fixable": true
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        439,
+        335,
+        101,
+        100,
+        101,
+        527,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather San Pedero</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"San Pedero\" is not in the question",
+       "fixable": true
+      }
+     ],
+     "greedy": "<tool>weather San Pedero</tool>",
+     "greedy_ok": false
+    },
+    {
+     "city": "Pasadena",
+     "drafts": [
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        335,
+        660,
+        466,
+        301,
+        97,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Pasgoena</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"Pasgoena\" is not in the question",
+       "fixable": true
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        335,
+        660,
+        428,
+        301,
+        97,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Pasadena</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        335,
+        660,
+        428,
+        301,
+        97,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Pasadena</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        335,
+        660,
+        428,
+        301,
+        97,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Pasadena</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      }
+     ],
+     "greedy": "<tool>weather Pasadena</tool>",
+     "greedy_ok": true
+    },
+    {
+     "city": "Anaheim",
+     "drafts": [
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        430,
+        97,
+        258,
+        366,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Anaheim</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        430,
+        97,
+        258,
+        366,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Anaheim</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        430,
+        97,
+        258,
+        366,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Anaheim</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        430,
+        97,
+        258,
+        366,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Anaheim</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      }
+     ],
+     "greedy": "<tool>weather Anaheim</tool>",
+     "greedy_ok": true
+    }
+   ],
+   "within": [
+    5,
+    6,
+    6,
+    6
+   ],
+   "repaired": [
+    8,
+    8,
+    8,
+    8
+   ],
+   "drafts_ok": 20,
+   "drafts": 32,
+   "greedy_ok": 6
+  },
+  "1": {
+   "rows": [
+    {
+     "city": "Los Angeles",
+     "drafts": [
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        598,
+        559,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Los Angeles</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        598,
+        559,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Los Angeles</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        598,
+        559,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Los Angeles</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        598,
+        559,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Los Angeles</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      }
+     ],
+     "greedy": "<tool>weather Los Angeles</tool>",
+     "greedy_ok": true
+    },
+    {
+     "city": "Torrance",
+     "drafts": [
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        309,
+        271,
+        613,
+        600,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Torromce</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"Torromce\" is not in the question",
+       "fixable": true
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        309,
+        271,
+        482,
+        600,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Torrance</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        309,
+        271,
+        482,
+        600,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Torrance</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        309,
+        271,
+        482,
+        600,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Torrance</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      }
+     ],
+     "greedy": "<tool>weather Torrance</tool>",
+     "greedy_ok": true
+    },
+    {
+     "city": "Carson",
+     "drafts": [
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        346,
+        300,
+        115,
+        293,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Carson</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        346,
+        300,
+        115,
+        293,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Carson</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        346,
+        300,
+        115,
+        293,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Carson</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        346,
+        300,
+        115,
+        293,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Carson</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      }
+     ],
+     "greedy": "<tool>weather Carson</tool>",
+     "greedy_ok": true
+    },
+    {
+     "city": "Gardena",
+     "drafts": [
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        32,
+        71,
+        300,
+        277,
+        97,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Garoua</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"Garoua\" is not in the question",
+       "fixable": true
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        32,
+        71,
+        300,
+        308,
+        97,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Garusa</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"Garusa\" is not in the question",
+       "fixable": true
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        32,
+        71,
+        300,
+        100,
+        97,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Garda</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"Garda\" is not in the question",
+       "fixable": true
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        32,
+        71,
+        300,
+        301,
+        97,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Garena</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"Garena\" is not in the question",
+       "fixable": true
+      }
+     ],
+     "greedy": "<tool>weather Gardena</tool>",
+     "greedy_ok": true
+    },
+    {
+     "city": "Long Beach",
+     "drafts": [
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        417,
+        293,
+        103,
+        686,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Longeach</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"Longeach\" is not in the question",
+       "fixable": true
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        417,
+        293,
+        103,
+        686,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Longeach</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"Longeach\" is not in the question",
+       "fixable": true
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        417,
+        293,
+        103,
+        613,
+        686,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Longromeach</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"Longromeach\" is not in the question",
+       "fixable": true
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        417,
+        293,
+        103,
+        686,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Longeach</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"Longeach\" is not in the question",
+       "fixable": true
+      }
+     ],
+     "greedy": "<tool>weather Longeach</tool>",
+     "greedy_ok": false
+    },
+    {
+     "city": "San Pedro",
+     "drafts": [
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        439,
+        335,
+        278,
+        527,
+        527,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather San Pitroro</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"San Pitroro\" is not in the question",
+       "fixable": true
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        439,
+        335,
+        101,
+        100,
+        101,
+        527,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather San Pedero</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"San Pedero\" is not in the question",
+       "fixable": true
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        439,
+        335,
+        101,
+        100,
+        101,
+        527,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather San Pedero</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"San Pedero\" is not in the question",
+       "fixable": true
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        439,
+        335,
+        101,
+        100,
+        101,
+        527,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather San Pedero</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"San Pedero\" is not in the question",
+       "fixable": true
+      }
+     ],
+     "greedy": "<tool>weather San Pedero</tool>",
+     "greedy_ok": false
+    },
+    {
+     "city": "Pasadena",
+     "drafts": [
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        335,
+        660,
+        685,
+        301,
+        97,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Pasiesena</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"Pasiesena\" is not in the question",
+       "fixable": true
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        335,
+        660,
+        428,
+        301,
+        97,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Pasadena</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        335,
+        660,
+        428,
+        301,
+        97,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Pasadena</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        335,
+        660,
+        428,
+        301,
+        97,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Pasadena</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      }
+     ],
+     "greedy": "<tool>weather Pasadena</tool>",
+     "greedy_ok": true
+    },
+    {
+     "city": "Anaheim",
+     "drafts": [
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        430,
+        97,
+        258,
+        366,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Anaheim</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        430,
+        97,
+        258,
+        366,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Anaheim</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        430,
+        97,
+        258,
+        366,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Anaheim</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        430,
+        97,
+        258,
+        366,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Anaheim</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      }
+     ],
+     "greedy": "<tool>weather Anaheim</tool>",
+     "greedy_ok": true
+    }
+   ],
+   "within": [
+    3,
+    5,
+    5,
+    5
+   ],
+   "repaired": [
+    8,
+    8,
+    8,
+    8
+   ],
+   "drafts_ok": 18,
+   "drafts": 32,
+   "greedy_ok": 6
+  },
+  "1.5": {
+   "rows": [
+    {
+     "city": "Los Angeles",
+     "drafts": [
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        598,
+        559,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Los Angeles</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        598,
+        559,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Los Angeles</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        598,
+        559,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Los Angeles</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        602,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Tokyo</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"Tokyo\" is not in the question",
+       "fixable": true
+      }
+     ],
+     "greedy": "<tool>weather Los Angeles</tool>",
+     "greedy_ok": true
+    },
+    {
+     "city": "Torrance",
+     "drafts": [
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        309,
+        271,
+        744,
+        600,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Tororadce</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"Tororadce\" is not in the question",
+       "fixable": true
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        309,
+        271,
+        397,
+        600,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Torpecce</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"Torpecce\" is not in the question",
+       "fixable": true
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        309,
+        271,
+        482,
+        600,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Torrance</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        439,
+        372,
+        482,
+        600,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Saningrance</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"Saningrance\" is not in the question",
+       "fixable": true
+      }
+     ],
+     "greedy": "<tool>weather Torrance</tool>",
+     "greedy_ok": true
+    },
+    {
+     "city": "Carson",
+     "drafts": [
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        346,
+        300,
+        648,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Carght</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"Carght\" is not in the question",
+       "fixable": true
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        346,
+        300,
+        115,
+        293,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Carson</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        346,
+        300,
+        115,
+        293,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Carson</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        424,
+        300,
+        115,
+        293,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Rarson</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"Rarson\" is not in the question",
+       "fixable": true
+      }
+     ],
+     "greedy": "<tool>weather Carson</tool>",
+     "greedy_ok": true
+    },
+    {
+     "city": "Gardena",
+     "drafts": [
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        32,
+        71,
+        502,
+        97,
+        358,
+        32,
+        71,
+        300,
+        100,
+        261,
+        73,
+        97,
+        106,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Gagea cool GardtheIaj</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"Gagea cool GardtheIaj\" is not in the question",
+       "fixable": true
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        32,
+        71,
+        300,
+        466,
+        97,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Gargoa</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"Gargoa\" is not in the question",
+       "fixable": true
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        32,
+        71,
+        300,
+        100,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Gard</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"Gard\" is not in the question",
+       "fixable": true
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        32,
+        71,
+        300,
+        457,
+        97,
+        512,
+        553,
+        97,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Gar meauenlesa</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"Gar meauenlesa\" is not in the question",
+       "fixable": true
+      }
+     ],
+     "greedy": "<tool>weather Gardena</tool>",
+     "greedy_ok": true
+    },
+    {
+     "city": "Long Beach",
+     "drafts": [
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        417,
+        293,
+        457,
+        613,
+        686,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Lon meromeach</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"Lon meromeach\" is not in the question",
+       "fixable": true
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        417,
+        293,
+        103,
+        686,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Longeach</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"Longeach\" is not in the question",
+       "fixable": true
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        417,
+        293,
+        103,
+        490,
+        301,
+        280,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Longuluenum</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"Longuluenum\" is not in the question",
+       "fixable": true
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        417,
+        293,
+        103,
+        686,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Longeach</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"Longeach\" is not in the question",
+       "fixable": true
+      }
+     ],
+     "greedy": "<tool>weather Longeach</tool>",
+     "greedy_ok": false
+    },
+    {
+     "city": "San Pedro",
+     "drafts": [
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        439,
+        335,
+        665,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather San P ski</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"San P ski\" is not in the question",
+       "fixable": true
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        439,
+        335,
+        101,
+        100,
+        101,
+        527,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather San Pedero</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"San Pedero\" is not in the question",
+       "fixable": true
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        439,
+        335,
+        101,
+        100,
+        101,
+        527,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather San Pedero</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"San Pedero\" is not in the question",
+       "fixable": true
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        439,
+        335,
+        101,
+        100,
+        101,
+        527,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather San Pedero</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"San Pedero\" is not in the question",
+       "fixable": true
+      }
+     ],
+     "greedy": "<tool>weather San Pedero</tool>",
+     "greedy_ok": false
+    },
+    {
+     "city": "Pasadena",
+     "drafts": [
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        335,
+        660,
+        766,
+        32,
+        334,
+        111,
+        302,
+        97,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Pas<|assistant|>  coldoega</tool>",
+       "kind": "malformed",
+       "ok": false,
+       "why": "does not parse as a tool call"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        335,
+        660,
+        332,
+        473,
+        97,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Pasoleza</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"Pasoleza\" is not in the question",
+       "fixable": true
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        335,
+        660,
+        428,
+        301,
+        97,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Pasadena</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        417,
+        660,
+        428,
+        301,
+        97,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Lasadena</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"Lasadena\" is not in the question",
+       "fixable": true
+      }
+     ],
+     "greedy": "<tool>weather Pasadena</tool>",
+     "greedy_ok": true
+    },
+    {
+     "city": "Anaheim",
+     "drafts": [
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        430,
+        97,
+        671,
+        366,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Anastalim</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"Anastalim\" is not in the question",
+       "fixable": true
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        430,
+        97,
+        258,
+        366,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Anaheim</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        430,
+        97,
+        258,
+        366,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Anaheim</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        553,
+        366,
+        394,
+        516,
+        340,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weatherlesim Peoplelinex</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "no tool named weatherlesim"
+      }
+     ],
+     "greedy": "<tool>weather Anaheim</tool>",
+     "greedy_ok": true
+    }
+   ],
+   "within": [
+    1,
+    3,
+    5,
+    5
+   ],
+   "repaired": [
+    7,
+    8,
+    8,
+    8
+   ],
+   "drafts_ok": 9,
+   "drafts": 32,
+   "greedy_ok": 6
+  },
+  "2": {
+   "rows": [
+    {
+     "city": "Los Angeles",
+     "drafts": [
+      {
+       "ids": [
+        32,
+        45,
+        56,
+        741,
+        725,
+        268,
+        60,
+        456,
+        332,
+        719,
+        268,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "-8ms caer<toolanader</tool>",
+       "kind": "final",
+       "ok": false,
+       "why": "no tool call"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        596,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Sydney</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"Sydney\" is not in the question",
+       "fixable": true
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        407,
+        290,
+        60,
+        47,
+        358,
+        566,
+        262,
+        368,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather lan</ cool Dubai is cloudtool>",
+       "kind": "malformed",
+       "ok": false,
+       "why": "does not parse as a tool call"
+      },
+      {
+       "ids": [
+        270,
+        406,
+        46,
+        238,
+        114,
+        328,
+        60,
+        497,
+        311,
+        264,
+        331,
+        46,
+        767
+       ],
+       "reply": "the clear.\ufffdrally< very hot and dry.",
+       "kind": "final",
+       "ok": false,
+       "why": "no tool call"
+      }
+     ],
+     "greedy": "<tool>weather Los Angeles</tool>",
+     "greedy_ok": true
+    },
+    {
+     "city": "Torrance",
+     "drafts": [
+      {
+       "ids": [
+        32,
+        47,
+        456,
+        553,
+        738,
+        60,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "/tolesMexico<tool>",
+       "kind": "final",
+       "ok": false,
+       "why": "no tool call"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        309,
+        362,
+        165,
+        521,
+        266,
+        266,
+        360,
+        60,
+        47,
+        456,
+        332,
+        563,
+        60,
+        439,
+        60,
+        47,
+        456,
+        62,
+        767
+       ],
+       "reply": "<tool>weather That\ufffdloeaeaoud</tool Mumbai< San</to>",
+       "kind": "malformed",
+       "ok": false,
+       "why": "does not parse as a tool call"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        309,
+        271,
+        482,
+        370,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Torranain</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"Torranain\" is not in the question",
+       "fixable": true
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        695,
+        456,
+        459,
+        271,
+        482,
+        600,
+        541,
+        352,
+        456,
+        60,
+        47,
+        456,
+        332,
+        496,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather stormyto Yorranceixicto</toolery</tool>",
+       "kind": "malformed",
+       "ok": false,
+       "why": "does not parse as a tool call"
+      }
+     ],
+     "greedy": "<tool>weather Torrance</tool>",
+     "greedy_ok": true
+    },
+    {
+     "city": "Carson",
+     "drafts": [
+      {
+       "ids": [
+        32,
+        46,
+        644,
+        717,
+        710,
+        87,
+        421,
+        560,
+        262,
+        750,
+        369,
+        60,
+        334,
+        264,
+        392,
+        145,
+        346,
+        46,
+        767
+       ],
+       "reply": ". hillutnerW to Oslo is formsate< cold and The\ufffd C.",
+       "kind": "final",
+       "ok": false,
+       "why": "no tool call"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        346,
+        300,
+        115,
+        293,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Carson</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        346,
+        300,
+        115,
+        293,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Carson</tool>",
+       "kind": "tool",
+       "ok": true,
+       "why": "ok"
+      },
+      {
+       "ids": [
+        113,
+        262,
+        329,
+        324,
+        46,
+        767
+       ],
+       "reply": "q is usually usu.",
+       "kind": "final",
+       "ok": false,
+       "why": "no tool call"
+      }
+     ],
+     "greedy": "<tool>weather Carson</tool>",
+     "greedy_ok": true
+    },
+    {
+     "city": "Gardena",
+     "drafts": [
+      {
+       "ids": [
+        32,
+        47,
+        456,
+        498,
+        699,
+        293,
+        473,
+        449,
+        188,
+        759,
+        279,
+        293,
+        277,
+        269,
+        60,
+        62,
+        276,
+        107,
+        97,
+        613,
+        60,
+        47,
+        305,
+        320,
+        547,
+        652,
+        60,
+        257,
+        540,
+        373,
+        629,
+        60
+       ],
+       "reply": "/tomi groundonezell\ufffd 70 weatheronoure<> skarom</isowjavade< ahoortlla<",
+       "kind": "final",
+       "ok": false,
+       "why": "no tool call"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        280,
+        97,
+        352,
+        97,
+        529,
+        73,
+        527,
+        106,
+        296,
+        428,
+        268,
+        60,
+        87,
+        299,
+        681,
+        90,
+        685,
+        60,
+        47,
+        456,
+        60,
+        538,
+        296,
+        469,
+        754,
+        119,
+        327,
+        97
+       ],
+       "reply": "<toolumaica breezIrojopader<W it wearZies</to<ydnopul 3wida",
+       "kind": "malformed",
+       "ok": false,
+       "why": "does not parse as a tool call"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        32,
+        71,
+        300,
+        106,
+        97,
+        400,
+        117,
+        299,
+        333,
+        116,
+        379,
+        97,
+        262,
+        518,
+        547,
+        60,
+        47,
+        456,
+        332,
+        595,
+        285,
+        300,
+        400,
+        97,
+        60
+       ],
+       "reply": "<tool>weather Garjaisitu it Iteca iseouljav</tool Chicago ofarisita<",
+       "kind": "malformed",
+       "ok": false,
+       "why": "does not parse as a tool call"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        32,
+        71,
+        300,
+        512,
+        301,
+        293,
+        655,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Garuenenonve</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"Garuenenonve\" is not in the question",
+       "fixable": true
+      }
+     ],
+     "greedy": "<tool>weather Gardena</tool>",
+     "greedy_ok": true
+    },
+    {
+     "city": "Long Beach",
+     "drafts": [
+      {
+       "ids": [
+        32,
+        47,
+        456,
+        525,
+        760,
+        293,
+        594,
+        262,
+        369,
+        766,
+        32,
+        60,
+        325,
+        283,
+        270,
+        278,
+        516,
+        97,
+        277,
+        449,
+        309,
+        290,
+        60,
+        415,
+        464,
+        540,
+        269,
+        60,
+        456,
+        332,
+        398,
+        278
+       ],
+       "reply": "/toei Jon Boston isate<|assistant|> <ildle theitlinaouell Tan<ik Fhore<tool thereit",
+       "kind": "final",
+       "ok": false,
+       "why": "no tool call"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        417,
+        293,
+        103,
+        686,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Longeach</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"Longeach\" is not in the question",
+       "fixable": true
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        417,
+        293,
+        103,
+        342,
+        153,
+        686,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Longbout\ufffdeach</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"Longbout\ufffdeach\" is not in the question",
+       "fixable": true
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        717,
+        112,
+        528,
+        548,
+        428,
+        400,
+        482,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weatherutpairokjavadisitran</tool>",
+       "kind": "malformed",
+       "ok": false,
+       "why": "does not parse as a tool call"
+      }
+     ],
+     "greedy": "<tool>weather Longeach</tool>",
+     "greedy_ok": false
+    },
+    {
+     "city": "San Pedro",
+     "drafts": [
+      {
+       "ids": [
+        32,
+        47,
+        456,
+        670,
+        691,
+        122,
+        527,
+        465,
+        60,
+        733,
+        455,
+        489,
+        60,
+        456,
+        332,
+        62,
+        599,
+        103,
+        487,
+        767
+       ],
+       "reply": "/tohadeCitieszroome< seeoreonol<tool> hegoron",
+       "kind": "final",
+       "ok": false,
+       "why": "no tool call"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        439,
+        455,
+        106,
+        540,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Sanorejho</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"Sanorejho\" is not in the question",
+       "fixable": true
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        355,
+        101,
+        100,
+        101,
+        86,
+        101,
+        489,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather BedeVeonol</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"BedeVeonol\" is not in the question",
+       "fixable": true
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        635,
+        335,
+        278,
+        520,
+        375,
+        527,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather E Pitcotenrool>",
+       "kind": "malformed",
+       "ok": false,
+       "why": "does not parse as a tool call"
+      }
+     ],
+     "greedy": "<tool>weather San Pedero</tool>",
+     "greedy_ok": false
+    },
+    {
+     "city": "Pasadena",
+     "drafts": [
+      {
+       "ids": [
+        32,
+        47,
+        456,
+        635,
+        717,
+        281,
+        462,
+        333,
+        116,
+        766,
+        32,
+        60,
+        456,
+        332,
+        62,
+        413,
+        300,
+        121,
+        264,
+        603,
+        274,
+        335,
+        98,
+        352,
+        301,
+        469,
+        60,
+        47,
+        456,
+        355,
+        534,
+        274
+       ],
+       "reply": "/to Eutalork It<|assistant|> <tool> rainary and watereather Pbicenul</to Bariseather",
+       "kind": "final",
+       "ok": false,
+       "why": "no tool call"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        335,
+        660,
+        198,
+        433,
+        97,
+        346,
+        516,
+        97,
+        60,
+        47,
+        456,
+        473,
+        60,
+        47,
+        456,
+        332,
+        62,
+        191,
+        680,
+        354,
+        469,
+        748,
+        332,
+        280,
+        262
+       ],
+       "reply": "<tool>weather Pas\ufffduesa Clina</toez</tool>\ufffdeeghuloloradolum is",
+       "kind": "malformed",
+       "ok": false,
+       "why": "does not parse as a tool call"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        335,
+        419,
+        428,
+        301,
+        97,
+        512,
+        75,
+        496,
+        542,
+        154,
+        477,
+        257,
+        462,
+        280,
+        453,
+        329,
+        33,
+        620,
+        57,
+        719,
+        281,
+        358,
+        419,
+        257,
+        349
+       ],
+       "reply": "<tool>weather P normaladenauenKery chan\ufffd today aorkum like usually! 49anadal cool normal any",
+       "kind": "malformed",
+       "ok": false,
+       "why": "does not parse as a tool call"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        635,
+        660,
+        446,
+        473,
+        97,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Easaveza</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"Easaveza\" is not in the question",
+       "fixable": true
+      }
+     ],
+     "greedy": "<tool>weather Pasadena</tool>",
+     "greedy_ok": true
+    },
+    {
+     "city": "Anaheim",
+     "drafts": [
+      {
+       "ids": [
+        32,
+        45,
+        291,
+        714,
+        730,
+        119,
+        274,
+        430,
+        97,
+        763,
+        332,
+        62,
+        60,
+        47,
+        456,
+        332,
+        62,
+        258,
+        294,
+        520,
+        62,
+        767
+       ],
+       "reply": "- S tinynotweather AnaNool></tool>heayco>",
+       "kind": "final",
+       "ok": false,
+       "why": "no tool call"
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        430,
+        97,
+        258,
+        473,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Anaheez</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"Anaheez\" is not in the question",
+       "fixable": true
+      },
+      {
+       "ids": [
+        32,
+        60,
+        456,
+        332,
+        62,
+        119,
+        274,
+        404,
+        97,
+        258,
+        342,
+        116,
+        473,
+        60,
+        47,
+        456,
+        332,
+        62,
+        767
+       ],
+       "reply": "<tool>weather Dahebouttez</tool>",
+       "kind": "tool",
+       "ok": false,
+       "why": "argument \"Dahebouttez\" is not in the question",
+       "fixable": true
+      },
+      {
+       "ids": [
+        406,
+        46,
+        430,
+        97,
+        208,
+        299,
+        262,
+        647,
+        398,
+        427,
+        449,
+        381,
+        480,
+        767
+       ],
+       "reply": "clear. Ana\ufffd it isound thereomell you City",
+       "kind": "final",
+       "ok": false,
+       "why": "no tool call"
+      }
+     ],
+     "greedy": "<tool>weather Anaheim</tool>",
+     "greedy_ok": true
+    }
+   ],
+   "within": [
+    0,
+    1,
+    1,
+    1
+   ],
+   "repaired": [
+    0,
+    5,
+    6,
+    8
+   ],
+   "drafts_ok": 2,
+   "drafts": 32,
+   "greedy_ok": 6
+  }
+ },
+ "special": {
+  "<|user|>": 765,
+  "<|assistant|>": 766,
+  "<|end|>": 767
+ },
+ "skies": [
+  "sunny",
+  "cloudy",
+  "rainy",
+  "windy",
+  "foggy",
+  "clear",
+  "snowy",
+  "stormy"
+ ]
+}

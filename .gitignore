@@ -12,3 +12,4 @@ data_books/
 data_library/
 artifacts/scaling/library_tokens_*.npz
 artifacts/scaling/*_checkpoint.npz
+models/

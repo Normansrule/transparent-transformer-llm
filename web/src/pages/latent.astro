@@ -1,0 +1,176 @@
+---
+// Track E: latent attention. transparent_transformer/latent.py splits the lesson model's key and value weights by a
+// singular value decomposition and answers 40 questions with a cache of r numbers per token per block
+// (artifacts/latent.json). The build redoes the split with web/public/js/latent.js, reruns every answer with
+// TB.greedy on the rank-r weights, and stops if one singular value or one answer differs from Python's.
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Quiz from "../components/Quiz.astro";
+import { ROOT, model, pySource } from "../lib/data.js";
+
+const load = (f: string) => fs.readFileSync(path.join(ROOT, f), "utf-8");
+const M: any = model();
+vm.runInContext(load("web/public/js/latent.js"), M, { filename: "latent.js" });
+const E = M.Engine, TB = M.TB, LT = M.LATENT, cfg = E.config, d = cfg.d_model, L = cfg.n_layers, H = cfg.n_heads, hd = d / H;
+const P = JSON.parse(load("artifacts/latent.json")), RANKS: number[] = P.ranks, Q: string[] = P.prompts;
+const w = E.weights("aligned"), an = LT.analyse(w, cfg);
+let worstS = 0;
+an.forEach((a: any, l: number) => a.sigma.forEach((s: number, i: number) => { worstS = Math.max(worstS, Math.abs(s - P.sigma[l][i])); }));
+if (!(worstS < 1e-6)) throw new Error(`latent: singular values differ from numpy by ${worstS}`);
+const full = Q.map(q => TB.greedy(q).text);
+full.forEach((a, i) => { if (a !== P.full[i]) throw new Error(`latent: full answer ${i} differs: ${a} vs ${P.full[i]}`); });
+const same: Record<number, number> = {};
+for (const r of RANKS) {
+  const nw = LT.withRank(w, cfg, an, r);
+  const got = Q.map(q => TB.greedy(q, { weights: nw }).text);
+  got.forEach((a, i) => { if (a !== P.answers[r][i]) throw new Error(`latent: rank ${r} answer ${i} differs: ${a} vs ${P.answers[r][i]}`); });
+  same[r] = got.filter((a, i) => a === full[i]).length;
+}
+const checked = Q.length * (RANKS.length + 1);
+const pct = (v: number) => Math.round(100 * v) + "%";
+const kept = (r: number, l: number) => LT.kept(an[l].sigma, r);
+const R0 = 32, KV = 2 * d;
+// the questions the picture answers live, chosen from the record by where they first change
+const pick = ["Live weather for Fargo", "Insult people", "How is Boston in summer", "Live weather for Cairo", "What is summer like in Singapore"].map(s => Q.findIndex(q => q.startsWith(s)));
+if (pick.some(i => i < 0)) throw new Error("latent: a picture question is missing from the record");
+const firstBreak = (i: number) => Math.max(0, ...RANKS.filter(r => P.answers[r][i] !== P.full[i]));
+const live = Q.filter(q => q.startsWith("Live weather")).map(q => Q.indexOf(q)), other = Q.map((_, i) => i).filter(i => !live.includes(i));
+const sameOf = (ids: number[], r: number) => ids.filter(i => P.answers[r][i] === P.full[i]).length;
+const refuse = Q.findIndex(q => q.startsWith("Insult people"));
+
+// by hand: block 0, the last token of "How is Boston in summer?", rank 32
+const HQ = Q[pick[2]], ids = E.encode(E.formatPrompt(HQ)), t = ids.length - 1;
+const x = Array.from({ length: d }, (_, j) => w["embed.tok"][ids[t] * d + j] + w["embed.pos"][t * d + j]);
+const mu = x.reduce((a, v) => a + v, 0) / d, va = x.reduce((a, v) => a + (v - mu) ** 2, 0) / d;
+const h = x.map((v, j) => (v - mu) / Math.sqrt(va + 1e-5) * w["block0.ln1.g"][j] + w["block0.ln1.b"][j]);
+const W0 = w["block0.attn.qkv.W"], b0 = w["block0.attn.qkv.b"];
+const col = (j: number) => h.reduce((a, v, i) => a + v * W0[i * 3 * d + j], 0) + b0[j];
+const q = Array.from({ length: d }, (_, j) => col(j)), k = Array.from({ length: d }, (_, j) => col(d + j)), v = Array.from({ length: d }, (_, j) => col(2 * d + j));
+const { A, B } = LT.split(an[0].M, d, 2 * d, an[0].U, R0);
+const c = Array.from({ length: R0 }, (_, m) => h.reduce((a, hv, i) => a + hv * A[i * R0 + m], 0));
+const k2 = Array.from({ length: d }, (_, j) => c.reduce((a, cv, m) => a + cv * B[m * 2 * d + j], 0) + b0[d + j]);
+const v2 = Array.from({ length: d }, (_, j) => c.reduce((a, cv, m) => a + cv * B[m * 2 * d + d + j], 0) + b0[2 * d + j]);
+const nrm = (a: number[]) => Math.sqrt(a.reduce((s, z) => s + z * z, 0));
+const errK = nrm(k.map((z, j) => z - k2[j])) / nrm(k), errV = nrm(v.map((z, j) => z - v2[j])) / nrm(v);
+const s1 = q.slice(0, hd).reduce((a, z, j) => a + z * k[j], 0) / Math.sqrt(hd), s2 = q.slice(0, hd).reduce((a, z, j) => a + z * k2[j], 0) / Math.sqrt(hd);
+// absorbed: (q B_Kᵀ)·c, plus q·b_K, never building the key
+const qB = Array.from({ length: R0 }, (_, m) => q.slice(0, hd).reduce((a, z, j) => a + z * B[m * 2 * d + j], 0));
+const s3 = (qB.reduce((a, z, m) => a + z * c[m], 0) + q.slice(0, hd).reduce((a, z, j) => a + z * b0[d + j], 0)) / Math.sqrt(hd);
+if (Math.abs(s3 - s2) > 1e-9) throw new Error(`latent: absorbed score ${s3} vs rebuilt ${s2}`);
+const f3 = (z: number) => z.toFixed(3), list = (a: number[], n = 4) => a.slice(0, n).map(f3).join(", ") + ", …";
+
+// frontier caches: numbers kept per token, every layer
+const C = new Function("window", load("web/public/js/count.js") + "; return window.COUNT;")({});
+const preset = (key: string) => C.PRESETS.find((p: any) => p.key === key);
+const DS = { L: 60, H: 128, hd: 128, dc: 512, rope: 64 };
+const dsMLA = (DS.dc + DS.rope) * DS.L, dsMHA = 2 * DS.H * DS.hd * DS.L;
+const caches = [
+  { name: "Llama 2 7B", how: "multi-head: every head keeps its own keys and values", n: C.kvPerToken(preset("llama-2-7b"), 1) },
+  { name: "Llama 3 70B", how: "grouped-query: 8 key-value heads shared by 64 query heads", n: C.kvPerToken(preset("llama-3-70b"), 1) },
+  { name: "Llama 3 8B", how: "grouped-query: 8 key-value heads shared by 32", n: C.kvPerToken(preset("llama-3-8b"), 1) },
+  { name: "DeepSeek-V2", how: `latent: ${DS.dc} + ${DS.rope} numbers per layer, ${DS.L} layers`, n: dsMLA },
+  { name: "Lesson model", how: `keys and values: ${KV} per block, ${L} blocks`, n: KV * L },
+  { name: `Lesson model, rank ${R0}`, how: `latent: ${R0} per block (this lesson)`, n: R0 * L },
+];
+const num = (n: number) => n.toLocaleString("en");
+const data = { ranks: RANKS, same, n: Q.length, kept: RANKS.map(r => [kept(r, 0), kept(r, 1)]), pick: pick.map(i => ({ q: Q[i], full: P.full[i], br: firstBreak(i) })), r0: R0, kv: KV, L };
+const code = pySource("transparent_transformer/latent.py", "generate");
+const quiz = [
+  { q: "What does a latent cache keep for each token, in each block?", options: ["One short vector c, from which every head's keys and values can be rebuilt", "The token's keys and values, rounded to fewer bits", "Only the keys; the values are recomputed from the text", "Nothing: the model reads the whole prompt again"], answer: 0,
+    why: "K = c·B_K and V = c·B_V. The up-projections B are weights, stored once; only c is stored per token." },
+  { q: `At rank ${d}, the lesson model's answers are all the same as the full model's. Why is that no surprise?`, options: [`W_KV has only ${d} rows, so its rank is at most ${d} and the split is exact`, "The model was trained to use a latent", "Rank 64 rounds every number", "The cache is not used at that rank"], answer: 0,
+    why: `A ${d} × ${KV} matrix has at most ${d} independent directions. The cache then holds the block's normalised input itself, ${d} numbers instead of ${KV}. A real saving needs a latent smaller than d_model too, as DeepSeek-V2's ${DS.dc} is against its 5,120.` },
+  { q: "Which answers break first as the rank shrinks?", options: ["Ones that copy exact numbers and names from the question, like live weather", "The shortest answers", "Answers about summer", "None: every answer changes at once"], answer: 0,
+    why: `At rank 16, ${sameOf(other, 16)} of ${other.length} questions without live data still get the same answer but only ${sameOf(live, 16)} of ${live.length} with live data. Copying from the prompt needs keys that pick out one token sharply.` },
+  { q: "What is the absorb trick?", options: ["Folding the key up-projection into the query, so attention scores come straight from the latents without rebuilding keys", "Merging two attention heads into one", "Dropping the value bias", "Training the latent with a second loss"], answer: 0,
+    why: "q·(c B_K)ᵀ = (q B_Kᵀ)·cᵀ. The same holds for values on the output side, so DeepSeek-V2 never builds full keys or values at answer time." },
+];
+---
+<Textbook id="latent" hl="Latent attention:" rest="a smaller memory for every token" model={true} description="Track E: multi-head latent attention, as in DeepSeek-V2. The lesson model's own key and value weights are split by a singular value decomposition, and it answers with a cache of r numbers per token instead of 128, live in your browser." minutes={15} needs="lessons Attention heads and Counting the cost" syms={[]} foot={`Every answer here runs in your browser on the lesson model's real weights (<code>docs/model.js</code>). The split is redone in your browser by <code>js/latent.js</code>; the build checked its singular values against NumPy's and all ${checked} recorded answers (<code>latent.py</code>) against Python's.`} scripts={["js/latent.js", "js/play.js", "js/e-latent.js"]}>
+  <TbAngle k="intuition">
+    <p>While a model writes, it keeps every earlier token's keys and values so it never computes them twice: the <strong class="hl">key-value (KV) cache</strong>. For long conversations that cache, not the weights, fills the memory of the chip. The lesson model keeps {KV} numbers per token in each block: {d} for the key and {d} for the value.</p>
+    <p><strong class="hl">Multi-head latent attention</strong> (MLA), from DeepSeek-V2, keeps one short <strong class="hl">latent</strong> vector per token instead, and rebuilds every head's keys and values from it with fixed up-projection weights. DeepSeek-V2 keeps {num(DS.dc + DS.rope)} numbers per token per layer where its 128 heads would otherwise need {num(2 * DS.H * DS.hd)}.</p>
+    <p>DeepSeek trains its model with the latent from the start. This lesson asks a smaller question with the course's trained model: how short a latent do its own keys and values allow? A <strong class="hl">singular value decomposition</strong> (SVD) splits each block's key and value weights into a down-projection to r numbers and an up-projection back.</p>
+    <ul>
+      <li>At rank {d} the split is exact: all {Q.length} test answers are unchanged, and the cache is half the size.</li>
+      <li>At rank {R0}, a quarter of the cache, {same[R0]} of {Q.length} answers are unchanged. One that changes is a refusal: asked to insult people in Sydney, the model now describes Sydney's summer.</li>
+      <li>At rank 16, {same[16]} of {Q.length} survive. Answers that copy live numbers from the question break first.</li>
+    </ul>
+    <p>Splitting a model that is already trained is the idea behind TransMLA (2025), which converts grouped-query models to latent attention and then trains them a little more to recover. This lesson does no extra training, so what it shows is the bare split.</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <div class="explorer">
+      <h3 class="pic-h">How much of the keys and values each direction carries</h3>
+      <p class="pic-sub">The singular values of each block's key and value weights, squared, as a share of the total: the biggest first. The line adds them up. Everything right of the marker is thrown away.</p>
+      <div class="seg wrap" role="group" aria-label="Latent size r" id="lt-r"><span class="seg-l">Latent size r</span>{RANKS.map(r => <button type="button" data-r={r} aria-pressed={String(r === R0)}>{r}</button>)}</div>
+      <canvas id="lt-sv" width="720" height="240" role="img" aria-label={`Block 0's top direction carries ${pct(an[0].sigma[0] ** 2 / an[0].sigma.reduce((a: number, s: number) => a + s * s, 0))} of the total. Rank ${R0} keeps ${pct(kept(R0, 0))} in block 0 and ${pct(kept(R0, 1))} in block 1.`}></canvas>
+      <h3 class="pic-h">Numbers kept per token, per block</h3>
+      <div class="bars" id="lt-cache"></div>
+      <h3 class="pic-h">The same questions, answered with the latent cache</h3>
+      <p class="pic-sub">Each answer is written live in your browser with the rank-r weights. Pink edge: the same as the full model's answer; blue: changed. Press Play to shrink the latent from {RANKS[0]} to {RANKS[RANKS.length - 1]}.</p>
+      <div class="row-btns"><button type="button" class="btn primary press" id="lt-play">Play the ranks</button></div>
+      <ol class="tk-group lt-ans" id="lt-ans"></ol>
+      <p class="status" id="lt-cap" aria-live="polite"></p>
+      <h3 class="pic-h">Unchanged answers against latent size (recorded)</h3>
+      <p class="pic-sub">All {Q.length} test questions at each rank. Dark: answers unchanged; dashed: the share of the weights' size kept, block 0 and block 1.</p>
+      <canvas id="lt-curve" width="720" height="240" role="img" aria-label={RANKS.map(r => `rank ${r}: ${same[r]} of ${Q.length} unchanged`).join("; ")}></canvas>
+      <p class="ok-line">The build reran all {checked} answers with the browser's code; every one matched Python's.</p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>Stack one block's key and value weights side by side: <Eq inline t={String.raw`W_{KV}`} /> is {d} × {KV}. The SVD writes it as directions ordered by size:</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`W_{KV} = U \Sigma V^\top \approx A\,B, \qquad A = U_r \;(${d} \times r), \quad B = U_r^\top W_{KV} \;(r \times ${KV})`} label={`W K V equals U Sigma V transpose, approximately A times B, with A the first r columns of U and B equal to U r transpose times W K V`} /><p>Of every rank-r matrix, <Eq inline t="AB" /> is the closest to <Eq inline t={String.raw`W_{KV}`} /> (Eckart and Young, 1936). The squared error is <Eq inline t={String.raw`\sum_{i>r} \sigma_i^2`} />, so the share kept is <Eq inline t={String.raw`\sum_{i \le r} \sigma_i^2 / \sum_i \sigma_i^2`} />: at rank {R0}, {pct(kept(R0, 0))} in block 0 and {pct(kept(R0, 1))} in block 1.</p></li>
+      <li><Eq t={String.raw`c = \hat{x} A, \qquad K = c\,B_K + b_K, \qquad V = c\,B_V + b_V`} label="c equals x hat times A; K equals c times B K plus b K; V equals c times B V plus b V" /><p><Eq inline t={String.raw`\hat x`} /> is the block's normalised input. Only <Eq inline t="c" />, r numbers, is stored per token.</p></li>
+      <li><Eq t={String.raw`q\,k^\top = (q B_K^\top)\, c^\top + q\, b_K^\top`} label="q times k transpose equals q times B K transpose, times c transpose, plus q times b K transpose" /><p>The absorb trick: fold <Eq inline t={String.raw`B_K`} /> into the query once, and every score comes straight from the stored latents. <Eq inline t={String.raw`q\,b_K^\top`} /> is the same for every earlier token, so softmax ignores it. Values work the same way, since the attention weights add up to 1: <Eq inline t={String.raw`\sum_j w_j v_j = (\sum_j w_j c_j) B_V + b_V`} />.</p></li>
+    </ol>
+    <p>Cache per token, every layer, in numbers (at 2 bytes each in 16-bit precision):</p>
+    <table class="tk-tab"><thead><tr><th scope="col">Model</th><th scope="col">What it keeps</th><th scope="col">Numbers per token</th></tr></thead><tbody>
+      {caches.map(r => <tr><td>{r.name}</td><td>{r.how}</td><td>{num(r.n)}</td></tr>)}
+    </tbody></table>
+    <p>DeepSeek-V2 keeps {num(dsMLA)} numbers per token; full keys and values for its {DS.H} heads of {DS.hd} would be {num(dsMHA)}, {Math.round(dsMHA / dsMLA)} times more. The extra {DS.rope} numbers are a small separate key that carries position (rotary embedding), since a rotated key cannot be folded into the query.</p>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>Block 0, rank {R0}, the last token of "{HQ}". Its normalised input <Eq inline t={String.raw`\hat x`} /> has {d} numbers.</p>
+    <ol class="walk">
+      <li><b>Store.</b> <Eq inline t={String.raw`c = \hat x A`} />: {R0} numbers, {list(c)} That is all the cache keeps for this token in this block, {R0} instead of {KV}.</li>
+      <li><b>Rebuild the key.</b> The true key starts {list(k)}; <Eq inline t={String.raw`c B_K + b_K`} /> starts {list(k2)} The whole key is off by {pct(errK)} of its length, the value by {pct(errV)}.</li>
+      <li><b>Score.</b> Head 0's score for this token against itself: {f3(s1)} with the true key, {f3(s2)} with the rebuilt one.</li>
+      <li><b>Absorb.</b> <Eq inline t={String.raw`(q B_K^\top)\,c^\top + q\,b_K^\top`} />, divided by √{hd}, gives {f3(s3)} again without building the key.</li>
+    </ol>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>The latent-cache generator from <code>transparent_transformer/latent.py</code>. It keeps only <code>c</code> per token and never builds a key or a value.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Ask your own question and pick a latent size. The model answers twice in your browser: with full keys and values, and with the latent.</p>
+    <div class="try">
+      <form class="rs-own lt-own" id="ty-form"><label for="ty-q">Question</label> <input id="ty-q" value="What is winter like in Oslo?" spellcheck="false" /> <button type="submit" class="btn">Answer</button></form>
+      <div class="seg wrap" role="group" aria-label="Latent size r" id="ty-r"><span class="seg-l">Latent size r</span>{RANKS.map(r => <button type="button" data-r={r} aria-pressed={String(r === 16)}>{r}</button>)}</div>
+      <ol class="tk-group lt-ans" id="ty-ans"></ol>
+      <p class="note" id="ty-note" aria-live="polite"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="latent" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>DeepSeek-AI (2024). <cite>DeepSeek-V2: A Strong, Economical, and Efficient Mixture-of-Experts Language Model</cite>. <a href="https://arxiv.org/abs/2405.04434">arXiv:2405.04434</a></li>
+    <li>Eckart, C. and Young, G. (1936). <cite>The approximation of one matrix by another of lower rank</cite>. Psychometrika 1, 211–218.</li>
+    <li>Ainslie, J. et al. (2023). <cite>GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints</cite>. <a href="https://arxiv.org/abs/2305.13245">arXiv:2305.13245</a></li>
+    <li>Meng, F. et al. (2025). <cite>TransMLA: Multi-Head Latent Attention Is All You Need</cite>. <a href="https://arxiv.org/abs/2502.07864">arXiv:2502.07864</a></li>
+  </ol>
+  <script type="application/json" id="lt-data" set:html={JSON.stringify(data)} />
+</Textbook>

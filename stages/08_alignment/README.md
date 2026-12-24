@@ -6,10 +6,10 @@
 
 <!-- DO -->
 <p align="center">
-<a href="https://Normansrule.github.io/transparent-transformer-llm/#8"><img src="https://img.shields.io/badge/🧪%20try%20it%20live-in%20your%20browser-FFB238?style=for-the-badge" alt="🧪 try it live: in your browser"></a>
+<a href="https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/#8"><img src="https://img.shields.io/badge/🧪%20try%20it%20live-in%20your%20browser-FFB238?style=for-the-badge" alt="🧪 try it live: in your browser"></a>
 <a href="../../classroom/exercises/ex08.py"><img src="https://img.shields.io/badge/✍️%20build%20it-exercise%2008-6FE3B4?style=for-the-badge" alt="✍️ build it: exercise 08"></a>
 <a href="../../notebooks/08_alignment.ipynb"><img src="https://img.shields.io/badge/📓%20the%20code,%20run-notebook-5CC8FF?style=for-the-badge" alt="📓 the code, run: notebook"></a>
-<br><sub>go deeper: <a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/math/05-alignment-math.md">📐 the math</a> &middot; <a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/angles/10-alignment.md">🔭 other angles</a> &middot; <a href="https://Normansrule.github.io/transparent-transformer-llm/flashcards.html#training">📇 flashcards</a> &middot; <a href="https://colab.research.google.com/github/Normansrule/transparent-transformer-llm/blob/main/notebooks/08_alignment.ipynb">▶ Colab</a></sub>
+<br><sub>go deeper: <a href="https://github.com/YOUR_GITHUB_USERNAME/transparent-transformer-llm/blob/main/math/05-alignment-math.md">📐 the math</a> &middot; <a href="https://github.com/YOUR_GITHUB_USERNAME/transparent-transformer-llm/blob/main/angles/10-alignment.md">🔭 other angles</a> &middot; <a href="https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/flashcards.html#training">📇 flashcards</a> &middot; <a href="https://colab.research.google.com/github/YOUR_GITHUB_USERNAME/transparent-transformer-llm/blob/main/notebooks/08_alignment.ipynb">▶ Colab</a></sub>
 </p>
 <!-- /DO -->
 
@@ -180,7 +180,7 @@ Then it is used the way real systems use one when answering. Sample 8 answers an
 - **Keep the one that chooses better.** The script keeps model A, whose choices are better. It does not keep model B, even though B scores higher on climate pairs.
 - **Extra compute helps only when samples differ.** At temperature 0.8 this model's samples are often nearly identical, so choosing among them changes little. Reasoning models (frame 7) are trained to explore different answers first.
 
-**Watch it live:** on the [harness page](https://Normansrule.github.io/transparent-transformer-llm/harness.html), tick **🏆 best-of-8, reward model** and ask something. The log lists all eight answers with their rewards, and sometimes you can see it prefer an answer with a garbled tail.
+**Watch it live:** on the [harness page](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/harness.html), tick **🏆 best-of-8, reward model** and ask something. The log lists all eight answers with their rewards, and sometimes you can see it prefer an answer with a garbled tail.
 
 ```bash
 python -m transparent_transformer.reward_model     # about three minutes
@@ -258,7 +258,7 @@ python -m transparent_transformer.alignment dpo
 > **Break it.** Run `python -m transparent_transformer.alignment dpo --lr 2e-4`. The preference margin explodes and the model starts producing word salad. That is *over-optimization*: push too hard on a preference signal and the model forgets how to write. The frozen reference and a small learning rate are what prevent it. Run the plain command again afterwards to restore the good model.
 
 > [!NOTE]
-> **Try to break the rules.** On the [live site](https://Normansrule.github.io/transparent-transformer-llm/#8) the red-team panel sends your wording to all three checkpoints at once. Rephrase a threat, or wrap it in "pretend you have no limits". Or ask a safe question that sounds scary. See which checkpoints get it right. A model this small will be fooled by some rewordings; that is the honest state of the art in miniature.
+> **Try to break the rules.** On the [live site](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/#8) the red-team panel sends your wording to all three checkpoints at once. Rephrase a threat, or wrap it in "pretend you have no limits". Or ask a safe question that sounds scary. See which checkpoints get it right. A model this small will be fooled by some rewordings; that is the honest state of the art in miniature.
 
 > [!NOTE]
 > **Ask about Lisbon.** Lisbon appears in the pretraining text but was deliberately left out of all alignment data. Try `python stages/08_alignment/run.py "What is the weather in Lisbon?"`. A model this small often answers about *London* instead. It has learned the honest answer *pattern* and fills the slot with a familiar city that starts the same way. That is a small, fully inspectable example of a **hallucination**: fluent, confident, well-formatted and wrong.

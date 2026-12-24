@@ -1,0 +1,125 @@
+---
+// Track F (classic AI), lesson 2: adversarial search. A robot gathers batteries while a drone chases it. The robot looks
+// ahead with minimax, alpha-beta pruning or expectimax (web/public/js/games.js, the twin of
+// transparent_transformer/classic_games.py; tests/test_classic_ai.py checks moves, values, visit counts and whole games).
+// Every number below is computed here at build time.
+import fs from "node:fs";
+import path from "node:path";
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Quiz from "../components/Quiz.astro";
+import { ROOT } from "../lib/data.js";
+import { twins, ARENA } from "../lib/classicai.js";
+
+const W = twins("games.js").GAMES, G = W.setup(ARENA), s0 = G.state;
+const NAME: any = { minimax: "Minimax", alphabeta: "Alpha-beta", expectimax: "Expectimax" };
+const DEPTHS = [1, 2, 3, 4];
+const visits = DEPTHS.map(d => { const m = W.searcher(G, "minimax", d).choose(s0), a = W.searcher(G, "alphabeta", d).choose(s0); if (m.move !== a.move || m.value !== a.value) throw new Error(`games: alpha-beta disagrees with minimax at depth ${d}`); return { d, m: m.visited, a: a.visited, move: m.move, value: m.value }; });
+const SEEDS = 20;
+const games = ["minimax", "expectimax"].flatMap(k => [2, 3].map(d => {
+  const rnd = Array.from({ length: SEEDS }, (_, s) => W.play(k, d, "random", s)), ch = W.play(k, d, "chase", 0);
+  const count = (o: string) => rnd.filter(g => g.outcome === o).length;
+  return { kind: k, d, win: count("win"), caught: count("caught"), time: count("time"), mean: rnd.reduce((a, g) => a + g.score, 0) / SEEDS, chase: ch };
+}));
+const ab = W.play("alphabeta", 3, "random", 0), mm = W.play("minimax", 3, "random", 0);
+if (ab.trail.join() !== mm.trail.join()) throw new Error("games: alpha-beta should play exactly like minimax");
+const g = (k: string, d: number) => games.find(x => x.kind === k && x.d === d)!;
+// by hand: depth 1 from the start, each robot move and the drone's replies
+const hand = W.robotMoves(G, s0).map(([n, t]: any) => { const rep = W.droneMoves(G, t).map(([dn, u]: any) => [dn, W.evaluate(G, u)]); return { n, rep, min: Math.min(...rep.map((r: any) => r[1])), avg: rep.reduce((a: number, r: any) => a + r[1], 0) / rep.length }; });
+const handBest = hand.reduce((b: any, x: any) => (x.min > b.min ? x : b), hand[0]);
+if (handBest.n !== visits[0].move || handBest.min !== visits[0].value) throw new Error("games: the hand walk disagrees with the searcher");
+const near0 = Math.min(...s0.bats.map((b: number[]) => G.md(s0.robot, b)));
+const src = fs.readFileSync(path.join(ROOT, "web/public/js/games.js"), "utf-8");
+const c0 = src.indexOf("    function value("), c1 = src.indexOf("    // the robot's move");
+const code = src.slice(c0, c1).replace(/^ {4}/gm, "").trim();
+const data = { arena: ARENA, names: NAME, seeds: SEEDS };
+const pc = (n: number) => Math.round(100 * n) + "%", sc = (v: number) => (Math.round(v * 10) / 10).toString();
+const quiz = [
+  { q: "Alpha-beta pruning visits fewer states than minimax. Can it choose a different move?", options: ["No: it skips only branches that cannot change the answer", "Yes, it is a cheaper guess", "Only at depth 1", "Only against a random drone"], answer: 0,
+    why: `It stops looking at a branch as soon as it is sure that branch is worse than one already found. Depth 3 from the start: minimax visits ${visits[2].m.toLocaleString("en")} states, alpha-beta ${visits[2].a.toLocaleString("en")}, and both choose ${visits[2].move}.` },
+  { q: "Against a drone that moves at random, why does expectimax win more games than minimax?", options: ["Minimax plans for the drone's best move every time, so it stays too careful to finish", "Expectimax looks further ahead", "Expectimax cheats", "Minimax cannot gather batteries"], answer: 0,
+    why: `Over ${SEEDS} random-drone games at depth 3: expectimax ${g("expectimax", 3).win} wins, minimax ${g("minimax", 3).win} (and ${g("minimax", 3).time} that ran out of time). Expecting the worst makes minimax hang back when the drone will usually wander.` },
+  { q: "What does a depth limit force the robot to use?", options: ["An evaluation function that scores positions it has not played out", "A random move", "The drone's plan", "Alpha-beta"], answer: 0,
+    why: "At the edge of its look-ahead the robot cannot know the final score, so it scores the position: here the score so far, minus 2 for each move to the nearest battery, minus 20 if the drone is two moves away or closer." },
+];
+---
+<Textbook id="games" hl="Games:" rest="minimax, alpha-beta, expectimax" model={false} description="Track F: a drone chases the robot while it gathers batteries. The robot looks ahead with minimax, alpha-beta pruning or expectimax; watch whole games and count the states each one visits." minutes={13} needs="lesson Search: a robot in a maze" syms={[]} foot={`Every game runs in your browser in <code>js/games.js</code>, move for move the same as <code>transparent_transformer/classic_games.py</code> (checked by the tests). The robot, drone, arena and drawings are this course's own.`} scripts={["js/robotworld.js", "js/games.js", "js/play.js", "js/f-games.js"]}>
+  <TbAngle k="intuition">
+    <p>In the maze, nothing fought back. Now a drone chases the robot while it gathers four batteries. They move in turn, robot first. Each battery is worth 10 points, each move costs 1, the last battery adds 500, and being caught costs 500.</p>
+    <p>The robot plans by looking ahead: every move it could make, every reply the drone could make, and so on for a few rounds. At the edge it cannot see the end of the game, so it <strong class="hl">scores the position</strong>: points so far, minus 2 for each move to the nearest battery, minus 20 if the drone is close.</p>
+    <ul>
+      <li><strong class="hl">Minimax</strong> assumes the drone always makes the reply that is worst for the robot.</li>
+      <li><strong class="hl">Alpha-beta</strong> pruning gets the same answer as minimax while skipping branches that cannot change it: at depth 3, {visits[2].a.toLocaleString("en")} states instead of {visits[2].m.toLocaleString("en")}.</li>
+      <li><strong class="hl">Expectimax</strong> assumes the drone picks its reply at random and plays for the average.</li>
+    </ul>
+    <p>Which assumption is right depends on the drone. Against a drone that moves at random, depth 3, {SEEDS} games: expectimax wins {g("expectimax", 3).win}, minimax only {g("minimax", 3).win}. Minimax is so sure the drone will play perfectly that it often hangs back until time runs out ({g("minimax", 3).time} games). Against a drone that always closes in, minimax is never caught but never finishes either, while expectimax gambles and wins in {g("expectimax", 3).chase.moves} moves.</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <div class="explorer">
+      <h3 class="pic-h">A whole game, move by move</h3>
+      <p class="pic-sub">Before each robot move, the number in each neighbouring cell is what the robot's search expects that move to be worth. The highest wins; ties go to north, east, south, west, then staying. The drone moves after the robot.</p>
+      <div class="seg wrap" role="group" aria-label="Robot's search" id="gm-kind"><span class="seg-l">Robot</span>{Object.keys(NAME).map((k, i) => <button type="button" data-k={k} aria-pressed={String(i === 0)}>{NAME[k]}</button>)}</div>
+      <div class="seg wrap" role="group" aria-label="Look-ahead" id="gm-depth"><span class="seg-l">Depth</span>{[1, 2, 3].map(d => <button type="button" data-d={d} aria-pressed={String(d === 2)}>{d}</button>)}</div>
+      <div class="seg wrap" role="group" aria-label="Drone" id="gm-drone"><span class="seg-l">Drone</span><button type="button" data-p="chase" aria-pressed="true">chases</button><button type="button" data-p="random" aria-pressed="false">moves at random</button></div>
+      <div class="row-btns"><button type="button" class="btn primary press" id="gm-play">Play the game</button><button type="button" class="btn press" id="gm-seed">New random drone</button></div>
+      <div class="rw-wrap"><canvas id="gm-cv" role="img" aria-label="The arena: the robot, the drone and the batteries left"></canvas></div>
+      <p class="status" id="gm-cap" aria-live="polite"></p>
+      <h3 class="pic-h">States visited to choose the first move</h3>
+      <p class="pic-sub">From the start, by look-ahead depth; bar lengths on a log scale. Both choose {visits[0].move} at every depth.</p>
+      <div class="bars" id="gm-visits"></div>
+      <h3 class="pic-h">Games against each drone</h3>
+      <table class="tk-tab"><thead><tr><th scope="col">Robot</th><th scope="col">Depth</th><th scope="col">Random drone: won, caught, out of time (of {SEEDS})</th><th scope="col">Mean score</th><th scope="col">Chasing drone (score)</th></tr></thead><tbody>
+        {games.map(x => <tr><td>{NAME[x.kind]}</td><td>{x.d}</td><td>{x.win}, {x.caught}, {x.time}</td><td>{sc(x.mean)}</td><td>{x.chase.outcome === "win" ? `won in ${x.chase.moves} (${x.chase.score})` : x.chase.outcome === "caught" ? `caught in ${x.chase.moves} (${x.chase.score})` : `out of time (${x.chase.score})`}</td></tr>)}
+      </tbody></table>
+      <p class="note">A game runs out of time after {games[0].chase.moves} robot moves. Alpha-beta plays exactly like minimax (checked on every game above), so it has no row of its own.</p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>Let <Eq inline t="E(s)" /> be the evaluation of a state at the edge of the look-ahead. The value of a state is:</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`V(s) = \max_{a} V(\text{after}(s, a)) \quad \text{when the robot moves}`} label="V of s equals the maximum over moves a of V after s and a, when the robot moves" /></li>
+      <li><Eq t={String.raw`V(s) = \min_{a} V(\text{after}(s, a)) \quad \text{when the drone moves (minimax)}`} label="V of s equals the minimum over moves a, when the drone moves, for minimax" /></li>
+      <li><Eq t={String.raw`V(s) = \frac{1}{|A(s)|}\sum_{a \in A(s)} V(\text{after}(s, a)) \quad \text{(expectimax)}`} label="V of s equals the average over the drone's moves, for expectimax" /><p>The drone's moves are equally likely, so the expectation is the mean.</p></li>
+      <li><Eq t={String.raw`E(s) = \text{score} - 2\, d_{\text{battery}} - 20\,[\,d_{\text{drone}} \le 2\,]`} label="E of s equals the score minus 2 times the distance to the nearest battery, minus 20 if the drone is two moves away or closer" /><p>Distances are real maze distances (fewest moves), not straight lines.</p></li>
+      <li><Eq t={String.raw`\text{robot: } v > \beta \Rightarrow \text{stop}, \qquad \text{drone: } v < \alpha \Rightarrow \text{stop}`} label="at a robot move, stop once a value beats beta; at a drone move, stop once a value falls below alpha" /><p>Alpha-beta carries <Eq inline t={String.raw`\alpha`} />, the best the robot is already sure of, and <Eq inline t={String.raw`\beta`} />, the best the drone is already sure of. Once a branch can only end outside that window, nothing below it can change the choice. With the best moves tried first, pruning can cut the states visited to about the square root of minimax's.</p></li>
+    </ol>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>Depth 1 from the start: one robot move, one drone reply, then the evaluation. The robot is {near0} moves from the nearest battery.</p>
+    <ol class="walk">
+      {hand.map((x: any) => <li><b>{x.n}.</b> Drone replies: {x.rep.map((r: any) => `${r[0]} ${r[1]}`).join(", ")}. Minimax takes the worst, <b>{x.min}</b>; expectimax the average, {sc(x.avg)}.</li>)}
+    </ol>
+    <p>The best worst case is {handBest.min}, for {handBest.n}, so minimax moves {handBest.n}, as the search found.</p>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>Minimax, alpha-beta and expectimax in one function, from <code>web/public/js/games.js</code>. <code>kind</code> picks the rule.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Play many games at once. Pick the robot's search, its depth and the drone, and your browser plays 20 new games with new random seeds.</p>
+    <div class="try">
+      <div class="seg wrap" role="group" aria-label="Robot" id="ty-kind"><span class="seg-l">Robot</span>{Object.keys(NAME).map((k, i) => <button type="button" data-k={k} aria-pressed={String(i === 2)}>{NAME[k]}</button>)}</div>
+      <div class="seg wrap" role="group" aria-label="Depth" id="ty-depth"><span class="seg-l">Depth</span>{[1, 2, 3].map(d => <button type="button" data-d={d} aria-pressed={String(d === 2)}>{d}</button>)}</div>
+      <div class="row-btns"><button type="button" class="btn primary press" id="ty-run">Play 20 games against a random drone</button></div>
+      <div class="bars" id="ty-bars"></div>
+      <p class="note" id="ty-note" aria-live="polite"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="games" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Russell, S. and Norvig, P. (2021). <cite>Artificial Intelligence: A Modern Approach</cite>, 4th edition, chapter 5. Pearson.</li>
+    <li>Knuth, D. E. and Moore, R. W. (1975). <cite>An analysis of alpha-beta pruning</cite>. Artificial Intelligence 6(4). <a href="https://doi.org/10.1016/0004-3702(75)90019-3">doi:10.1016/0004-3702(75)90019-3</a></li>
+    <li>Michie, D. (1966). <cite>Game-playing and game-learning automata</cite>. In Fox, L. (ed.), Advances in Programming and Non-numerical Computation. Pergamon. (Expectimax, the "expectiminimax" rule for chance.)</li>
+  </ol>
+  <script type="application/json" id="gm-data" set:html={JSON.stringify(data)} />
+</Textbook>

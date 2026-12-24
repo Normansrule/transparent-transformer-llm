@@ -1,0 +1,136 @@
+---
+// Track E: test-time compute. transparent_transformer/test_time.py gives the lamp model before reward training (grpo.py)
+// 31 tries at every held-out list and records them; docs/test_time.js carries every try and Python's scores. The build
+// recomputes every score with reason.js (the browser's own vote and checker) and stops if one differs.
+import fs from "node:fs";
+import path from "node:path";
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Quiz from "../components/Quiz.astro";
+import { ROOT, pySource } from "../lib/data.js";
+
+const load = (f: string) => fs.readFileSync(path.join(ROOT, f), "utf-8");
+const w: any = {};
+new Function("window", load("docs/test_time.js"))(w);
+new Function("window", load("web/public/js/reason.js"))(w);
+const D = w.TESTTIME, R = w.REASON, NS: number[] = D.ns, [K0, K1] = D.test_k, TR = D.train_k[1];
+const ans = (p: string, wr: string) => R.answerOf(R.prompt(p, "working") + wr);
+let checked = 0;
+for (const [k, lists] of Object.entries(D.tests) as [string, string[]][]) {
+  const s = D.scores[k], tr = lists.map(p => String(R.solve(p).answer));
+  const one = lists.reduce((a, p, i) => a + D.record[k][i].filter((x: string) => ans(p, x) === tr[i]).length, 0) / (lists.length * D.tries);
+  if (Math.abs(one - s.one) > 1e-12) throw new Error(`testtime: one try at ${k}: ${one} vs ${s.one}`);
+  for (const n of NS) for (const [how, f] of [["vote", R.vote], ["best", R.bestOf]] as [string, any][]) {
+    const got = lists.filter((p, i) => f(p, D.record[k][i].slice(0, n)) === tr[i]).length / lists.length;
+    if (Math.abs(got - s[how][n]) > 1e-12) throw new Error(`testtime: ${how} of ${n} at ${k}: ${got} vs ${s[how][n]}`);
+    checked++;
+  }
+}
+const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => String(a + i));
+const IN = range(K0, TR), OUT = range(TR + 1, K1);
+const avg = (ks: string[], f: (s: any) => number) => ks.reduce((a, k) => a + f(D.scores[k]), 0) / ks.length;
+const pct = (v: number) => Math.round(100 * v) + "%";
+const one = avg(IN, s => s.one), v7 = avg(IN, s => s.vote["7"]), v31 = avg(IN, s => s.vote["31"]), b7 = avg(IN, s => s.best["7"]), b31 = avg(IN, s => s.best["31"]);
+const oneO = avg(OUT, s => s.one), v31O = avg(OUT, s => s.vote["31"]), b31O = avg(OUT, s => s.best["31"]), chkIn = avg(IN, s => s.checked), chkO = avg(OUT, s => s.checked);
+const tok = avg(IN, s => s.tokens);
+// majority vote if every try were independent with the same chance p of being right
+const binom = (n: number, j: number) => { let c = 1; for (let i = 1; i <= j; i++) c = c * (n - j + i) / i; return c; };
+const indep = (p: number, n: number) => { let s = 0; for (let j = Math.floor(n / 2) + 1; j <= n; j++) s += binom(n, j) * p ** j * (1 - p) ** (n - j); return s; };
+const iv7 = indep(one, 7), ib7 = 1 - (1 - chkIn) ** 7;
+// by hand: the first recorded list of 7 presses whose first try is wrong, but the vote and the checker of 7 are right
+const HK = "7", HN = 7;
+const hi = D.tests[HK].findIndex((p: string, i: number) => { const t = String(R.solve(p).answer), ws = D.record[HK][i].slice(0, HN); return ans(p, ws[0]) !== t && R.vote(p, ws) === t && R.bestOf(p, ws) === t; });
+if (hi < 0) throw new Error("testtime: no hand example");
+const HP: string = D.tests[HK][hi], HW: string[] = D.record[HK][hi].slice(0, HN), HT = String(R.solve(HP).answer);
+const hOn = HW.filter(x => ans(HP, x) === "1").length, hOff = HW.filter(x => ans(HP, x) === "0").length, hPick = HW.findIndex(x => R.checks(HP, x));
+const lw = (a: string | null) => (a === "1" ? "on" : a === "0" ? "off" : "?");
+const code = pySource("transparent_transformer/test_time.py", "checks") + "\n\n\n" + pySource("transparent_transformer/test_time.py", "best_of");
+const quiz = [
+  { q: `One try is right ${pct(one)} of the time. Why does a vote of 31 tries do so much better?`, options: ["Wrong tries split or stay rare, while the right answer keeps coming back, so it wins most votes", "The model learns during the vote", "Later tries are written at a lower temperature", "The vote throws away the shortest answers"], answer: 0,
+    why: "Nothing about the model changes. If a try is right more often than not, the right answer is the most common one in a big enough sample." },
+  { q: `On ${OUT.join(" and ")} presses, longer than training, even 31 tries reach only ${pct(Math.max(v31O, b31O))}. Why?`, options: ["The model never writes the right working there, so no try passes the checker and the vote stays a coin toss", "31 is too few", "The checker is broken for long lists", "The vote needs an even number of tries"], answer: 0,
+    why: `${chkO === 0 ? "Not one try" : `Only ${pct(chkO)} of tries`} at those lengths has working that checks. More tries can only find answers the model sometimes writes.` },
+  { q: "What does the checker in this lesson look at?", options: ["Each written lamp state: is it the one before, flipped if that press is a 1, and is the answer the last state?", "Only the final answer", "Which answer is most common", "How long the answer is"], answer: 0,
+    why: "It checks every step of the working, one press at a time. That is easy even when writing the whole answer is not, which is why checkers help." },
+  { q: "What does test-time compute cost?", options: ["More passes at answer time: N tries cost about N times the tokens of one", "More training data", "A bigger model", "Nothing"], answer: 0,
+    why: `One try here averages ${tok.toFixed(1)} tokens, so 31 tries cost about ${Math.round(31 * tok)}. Frontier reasoning models make the same trade: more computation per question for better answers.` },
+];
+---
+<Textbook id="testtime" hl="Test-time compute:" rest="more tries, better answers" model={false} description="Track E: spend more passes at answer time and get better answers. A small model tries each question many times, and a majority vote or a step checker picks the answer, live in your browser." minutes={15} needs="lessons Reasoning models and Learning to think" syms={[]} foot={`The model runs in your browser on <code>trainer.js</code>, the same GPT as <code>transformer.py</code>. Curves are recomputed from ${(D.lists * D.tries * (K1 - K0 + 1)).toLocaleString("en")} recorded tries (<code>test_time.py</code>, one model); the build checks all ${checked} vote and checker scores against Python's, and so does your browser.`} scripts={["../trainer.js", "../think_models.js", "../test_time.js", "js/reason.js", "js/play.js", "js/e-testtime.js"]}>
+  <TbAngle k="intuition">
+    <p>Training makes a model better once, for every question. <strong class="hl">Test-time compute</strong> makes an answer better by spending more work on that one question, when it is asked. Reasoning models do it by thinking longer. They can also try a question several times and pick among the tries.</p>
+    <p>The course tests two ways to pick, on the lamp model from the last lesson before its reward training. One try is right {pct(one)} of the time on lists of {K0} to {TR} presses: it sometimes answers at once and guesses.</p>
+    <ul>
+      <li><strong class="hl">Majority vote</strong> (also called self-consistency): take the answer most tries agree on. With 7 tries it is right {pct(v7)} of the time, with 31 tries {pct(v31)}.</li>
+      <li><strong class="hl">Best of N with a checker</strong>: take the first try whose working checks, step by step. With 7 tries it is right {pct(b7)} of the time, with 31 tries {pct(b31)}.</li>
+    </ul>
+    <p>More tries cannot conjure a skill the model lacks. On {OUT.join(" and ")} presses, longer than any list in training, one try is right {pct(oneO)} of the time and 31 tries still reach only {pct(v31O)} by vote: {chkO === 0 ? <>not one of its tries there writes working that checks.</> : <>almost no try writes the right working ({pct(chkO)} pass the checker).</>}</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <div class="explorer">
+      <h3 class="pic-h">Many tries, one answer</h3>
+      <p class="pic-sub">Press Play: the model tries the list again and again, live at temperature {D.temperature}. Pink edge: that try's answer is right; blue: wrong. The bars count the votes.</p>
+      <div class="seg wrap" role="group" aria-label="Example lists" id="tt-pick"><span class="seg-l">Lists</span>{["1101101", "1011010110", "110", "011010011101"].map(v => <button type="button" data-v={v}>{v}</button>)}</div>
+      <p class="rs-own"><label for="tt-in">Presses (0 or 1, up to {K1})</label> <input id="tt-in" value="1101101" maxlength={K1} inputmode="numeric" spellcheck="false" /> <span class="note" id="tt-in-note" aria-live="polite"></span></p>
+      <div class="seg wrap" role="group" aria-label="Tries" id="tt-nn"><span class="seg-l">Tries</span>{[3, 7, 15].map(n => <button type="button" data-n={n} aria-pressed={String(n === 7)}>{n}</button>)}</div>
+      <div class="row-btns"><button type="button" class="btn primary press" id="tt-play">Play the tries</button> <button type="button" class="btn" id="tt-again">Try again</button></div>
+      <ol class="tk-group tt-tries" id="tt-tries"></ol>
+      <div class="bars" id="tt-tally"></div>
+      <p class="status" id="tt-cap" aria-live="polite"></p>
+      <h3 class="pic-h">Share right against tries (recorded)</h3>
+      <p class="pic-sub">{D.lists} held-out lists per length, {D.tries} tries each; the first N tries of each list. Dark: one try; blue: majority vote; pink: the checker. Solid: {K0} to {TR} presses, as in training; dashed: {OUT.join(" and ")}{chkO === 0 && ", where no try ever checks, so the checker falls back to the vote and hides its line"}. The tries axis is logarithmic.</p>
+      <canvas id="tt-acc" width="720" height="260" role="img" aria-label={`On ${K0} to ${TR} presses: one try ${pct(one)}, vote of 31 ${pct(v31)}, checker of 31 ${pct(b31)}. On ${OUT.join(" and ")}: one try ${pct(oneO)}, vote of 31 ${pct(v31O)}, checker of 31 ${pct(b31O)}.`}></canvas>
+      <p class="ok-line" id="tt-chart-ok">The build recomputed these curves from every recorded try. Your browser is recomputing them…</p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>If each try were right with the same chance <Eq inline t="p" />, independently, a vote of <Eq inline t="N" /> tries (N odd) would be right when more than half are:</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`P(\text{vote right}) = \sum_{j > N/2} \binom{N}{j} p^{\,j} (1 - p)^{N - j}`} label="the chance the vote is right is the sum over j greater than N over 2 of N choose j times p to the j times 1 minus p to the N minus j" /><p>With <Eq inline t={`p = ${one.toFixed(2)}`} /> and <Eq inline t="N = 7" />, that is {pct(iv7)}. The recorded vote of 7 scored {pct(v7)}. If <Eq inline t="p" /> is below one half, the same sum falls towards 0: a vote only amplifies what the model gets right more often than not.</p></li>
+      <li><Eq t={String.raw`P(\text{some try checks}) = 1 - (1 - c)^N`} label="the chance some try checks is 1 minus 1 minus c to the N" /><p>Here <Eq inline t="c" /> is the chance one try passes the checker: {pct(chkIn)} on trained lengths, so with 7 tries {pct(ib7)} of lists get a checked answer. Recorded best of 7: {pct(b7)}. On {OUT.join(" and ")} presses <Eq inline t="c" /> is {chkO === 0 ? <>0: no number of tries finds a checked answer.</> : <>{pct(chkO)}, and no number of tries helps much.</>}</p></li>
+    </ol>
+    <p>The cost grows with <Eq inline t="N" />: one try writes {tok.toFixed(1)} tokens on average, so <Eq inline t="N" /> tries take about <Eq inline t={`${tok.toFixed(1)}\\,N`} /> passes.</p>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>A recorded list of {HK} presses, {HP}, where the lamp ends {lw(HT)}. The model's first {HN} tries:</p>
+    <table class="tk-tab"><thead><tr><th scope="col">Try</th><th scope="col">Written</th><th scope="col">Says</th><th scope="col">Working checks</th></tr></thead><tbody>
+      {HW.map((x, i) => <tr><td>{i + 1}</td><td>{HP}:{x.replace(".", "■")}</td><td>{lw(ans(HP, x))}</td><td>{R.checks(HP, x) ? "yes" : "no"}</td></tr>)}
+    </tbody></table>
+    <ol class="walk">
+      <li><b>One try.</b> Taking try 1 alone gives {lw(ans(HP, HW[0]))}: wrong.</li>
+      <li><b>Vote.</b> {hOn} tries say on and {hOff} say off. The vote says {lw(R.vote(HP, HW))}: right.</li>
+      <li><b>Checker.</b> Try {hPick + 1} is the first whose every lamp state follows from the state before it and its press. It says {lw(R.bestOf(HP, HW))}: right.</li>
+    </ol>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>The checker and best of N, from <code>transparent_transformer/test_time.py</code>. The vote is the most common answer.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Pick a list length and a number of tries. The model tries 20 random lists, in your browser, now.</p>
+    <div class="try">
+      <div class="seg wrap" role="group" aria-label="Presses per list" id="ty-k"><span class="seg-l">Presses</span></div>
+      <div class="seg wrap" role="group" aria-label="Tries per list" id="ty-n"><span class="seg-l">Tries</span>{[3, 7, 15].map(n => <button type="button" data-n={n} aria-pressed={String(n === 7)}>{n}</button>)}</div>
+      <div class="bars" id="ty-bars"></div>
+      <p class="note" id="ty-note" aria-live="polite"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="testtime" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Wang, X. et al. (2023). <cite>Self-Consistency Improves Chain of Thought Reasoning in Language Models</cite>. ICLR. <a href="https://arxiv.org/abs/2203.11171">arXiv:2203.11171</a></li>
+    <li>Cobbe, K. et al. (2021). <cite>Training Verifiers to Solve Math Word Problems</cite>. <a href="https://arxiv.org/abs/2110.14168">arXiv:2110.14168</a></li>
+    <li>Lightman, H. et al. (2023). <cite>Let's Verify Step by Step</cite>. <a href="https://arxiv.org/abs/2305.20050">arXiv:2305.20050</a></li>
+    <li>Snell, C. et al. (2024). <cite>Scaling LLM Test-Time Compute Optimally can be More Effective than Scaling Model Parameters</cite>. <a href="https://arxiv.org/abs/2408.03314">arXiv:2408.03314</a></li>
+    <li>OpenAI (2024). <cite>Learning to Reason with LLMs</cite> (o1). <a href="https://openai.com/index/learning-to-reason-with-llms/">openai.com</a></li>
+  </ol>
+</Textbook>

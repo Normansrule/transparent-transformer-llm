@@ -1,12 +1,12 @@
 # 🔭 One idea, many angles
 
-<a href="https://Normansrule.github.io/transparent-transformer-llm/angles.html"><img src="../assets/angles_prism.svg" width="100%" alt="A prism splits the softmax equation into seven coloured rays: physics (the Boltzmann distribution), probability (maximum entropy), economics (Luce's choice axiom), geometry (gradient of log-sum-exp), information (temperature dials entropy), brain (divisive normalisation) and the critics (a probability of text, not of truth)"></a>
+<a href="https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/angles.html"><img src="../assets/angles_prism.svg" width="100%" alt="A prism splits the softmax equation into seven coloured rays: physics (the Boltzmann distribution), probability (maximum entropy), economics (Luce's choice axiom), geometry (gradient of log-sum-exp), information (temperature dials entropy), brain (divisive normalisation) and the critics (a probability of text, not of truth)"></a>
 
 The [lessons](../stages/) show **what** each part of a language model does, and the [math track](../math/) derives **exactly how**. This track asks **what else it is**. Every idea inside the model was discovered, or rediscovered, in other fields: softmax is a 19th-century law of physics, attention is a 1964 statistics estimator, the perceptron's update rule is a 1972 theory of how animals learn, backpropagation is how weather forecasters fit their models. Seeing one idea from several angles is how you know you understand it, and where the angles disagree is where the open questions are.
 
 Each of the twelve pages takes one idea through up to sixteen lenses, from plain words to the critics, with equations, **numbers measured on this repository's own model**, misconceptions, a short quiz and references you can follow (papers, books, articles and videos, all in English).
 
-**Explore it live:** the [angles explorer](https://Normansrule.github.io/transparent-transformer-llm/angles.html) lets you read by idea *or* follow one lens across all twelve ideas, with two interactive experiments (softmax as a physical system, attention as kernel regression).
+**Explore it live:** the [angles explorer](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/angles.html) lets you read by idea *or* follow one lens across all twelve ideas, with two interactive experiments (softmax as a physical system, attention as kernel regression).
 
 ## The map
 

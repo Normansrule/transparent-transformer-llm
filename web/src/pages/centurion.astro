@@ -1,0 +1,516 @@
+---
+// Centurion-100: the course's highlight model. The design (Alek's Centurion-100 spec: 100 layers, sparse mixture of
+// experts, hybrid attention, taps, draft-and-correct, a loop block, a verifier, multi-token prediction) is counted
+// exactly by public/js/centspec.js, and built for real at a size one core can train by public/js/centurion.js on
+// grad.js. tools/centurion_train.js trains the 100-layer twin and the research arena, tools/centurion_distill.js the
+// distilled students, tools/centurion_merge.js measures the shipped FP8 models into docs/centurion_record.js.
+// This build reruns the shipped models and stops if any number differs from the record, or if the design's own
+// figures no longer match the count.
+import fs from "node:fs";
+import path from "node:path";
+import { createRequire } from "node:module";
+import { ROOT, byteMark, tex } from "../lib/data.js";
+
+const load = (f: string) => fs.readFileSync(path.join(ROOT, f), "utf-8");
+const w: any = { Grad: createRequire(import.meta.url)(path.join(ROOT, "docs/concepts/grad.js")) };
+new Function("window", "globalThis", load("web/public/js/centurion.js"))(w, w);
+new Function("window", "globalThis", load("web/public/js/centspec.js"))(w, w);
+const C = w.CENT, S = w.CSPEC;
+const recSrc = load("docs/centurion_record.js"), REC = JSON.parse(recSrc.slice(recSrc.indexOf("{"), recSrc.lastIndexOf("}") + 1));
+
+// 1. the design's own figures, recounted
+const GI = S.GIANT, gc = S.count(GI), gk = S.cache(GI), gf = S.flops(GI), gt = S.training(GI);
+const near = (a: number, b: number, tol: number, what: string) => { if (Math.abs(a - b) > tol) throw new Error(`centurion: ${what} counts ${a}, the design says ${b}`); };
+near(gc.total / 1e9, 567, 0.5, "total parameters (B)"); near(gc.active / 1e9, 53, 0.5, "active parameters (B)"); near(gc.loopExtra / 1e9, 5, 0.3, "loop extra (B)");
+near(gc.attention / 1e9, 11.8, 0.1, "attention (B)"); near(gc.experts / 1e9, 551, 0.5, "experts (B)"); near(gc.dense / 1e9, 1.2, 0.05, "dense FFN (B)"); near(gc.embeddings / 1e9, 2.9, 0.05, "embeddings (B)");
+near(gc.mtp / 1e9, 1.2, 0.05, "MTP (B)"); near(gk.perTokenGlobal / 1024, 40, 0, "KV per token (KB)"); near(gk.globalBytes / 1e9, 10.7, 0.05, "global KV at 262k (GB)");
+near(gk.slidingBytes / 1e9, 0.5, 0.01, "sliding KV (GB)"); near(gk.linearBytes / 1e6, 21, 0.1, "linear state (MB)"); near(gc.perLayerAtt / 1e6, 118, 1, "attention per layer (M)"); near(gc.perExpert / 1e6, 44, 0.1, "expert (M)");
+const withElemGate = S.count(Object.assign({}, GI, { gate: "elem" }), { withGates: true }).total, withHeadGate = S.count(GI, { withGates: true }).total;
+
+// 2. the shipped models, rerun
+const D = C.data(load("data/pretrain.txt"));
+if (D.chars.join("") !== REC.chars.join("")) throw new Error("centurion: the character set changed since training");
+const twin = C.unpack(REC.weights.c100_0), run = (k: string) => REC.runs.find((r: any) => `${r.kind}_${r.seed}` === k);
+const evTwin = twin.evaluate(D, { n: 64 });
+if (evTwin.loss !== run("c100_0").evalFP8.loss || evTwin.loss !== REC.c100.eval.loss) throw new Error(`centurion: the twin's held-out loss is ${evTwin.loss}, recorded ${run("c100_0").evalFP8.loss}`);
+const mini = C.unpack(REC.weights.full_0), evMini = mini.evaluate(D, { n: 64 });
+if (evMini.loss !== run("full_0").evalFP8.loss) throw new Error("centurion: Centurion-20's loss differs from the record");
+const trq = twin.trace(Array.from(D.enc(REC.question)), {}), last = trq.rec.filter((x: any) => x.hout).pop();
+const lens100 = REC.c100.lens[REC.c100.lens.length - 1];
+{ const lg = trq.logits.data, V = twin.cfg.V; lens100.top.forEach((k: number, t: number) => { if (C.argmax(lg, t * V, V) !== k) throw new Error(`centurion: the logit lens at layer 100 disagrees at position ${t}`); }); }
+const sp0 = REC.c100.spec[0];
+{ const ids = Array.from(D.enc(sp0.prompt)), out = ids.slice(); for (let i = 0; i < 12; i++) { const x = Int32Array.from(out.slice(-twin.cfg.T)); const lg = twin.forward(x, 1, x.length, {}).logits.data; out.push(C.argmax(lg, (x.length - 1) * twin.cfg.V, twin.cfg.V)); }
+  if (D.dec(out.slice(ids.length)) !== sp0.text.slice(0, 12)) throw new Error("centurion: greedy writing differs from the record"); }
+C.G.record(() => null);
+
+// 3. numbers for the page
+const KINDS = REC.kinds, kinds = Object.keys(KINDS).filter(k => k !== "c100" && REC.runs.some((r: any) => r.kind === k));
+const seedsOf = (k: string) => REC.runs.filter((r: any) => r.kind === k);
+const arena = kinds.map(k => { const rs = seedsOf(k), m = (f: (r: any) => number) => rs.reduce((a: number, r: any) => a + f(r), 0) / rs.length;
+  return { kind: k, name: KINDS[k].name, seeds: rs.length, loss: m(r => r.eval.loss), lossLo: Math.min(...rs.map((r: any) => r.eval.loss)), lossHi: Math.max(...rs.map((r: any) => r.eval.loss)), acc: m(r => r.eval.acc), fp8: m(r => r.evalFP8.loss), params: rs[0].params, sec: m(r => r.seconds),
+    curve: rs[0].curve.map((c: any, i: number) => ({ s: c.s, val: m(r => r.curve[i].val) })), taps: rs[0].eval.taps.length ? rs[0].eval.taps.map((_: any, i: number) => m(r => r.eval.taps[i].loss)) : [] }; }).sort((a, b) => a.loss - b.loss);
+const full = arena.find(a => a.kind === "full")!, plain = arena.find(a => a.kind === "plain")!;
+const dist = Object.keys(REC.distillRun.modes).filter(mode => REC.distill.some((r: any) => r.mode === mode)).map(mode => { const rs = REC.distill.filter((r: any) => r.mode === mode), m = (f: (r: any) => number) => rs.reduce((a: number, r: any) => a + f(r), 0) / rs.length;
+  return { mode, alpha: REC.distillRun.modes[mode], loss: m(r => r.eval.loss), acc: m(r => r.eval.acc), agree: m(r => r.agree.agree), kl: m(r => r.agree.kl), fp8: m(r => r.evalFP8.loss), params: rs[0].params, teacherParams: rs[0].teacherParams, seeds: rs.length,
+    curve: rs[0].curve.map((c: any, i: number) => ({ s: c.s, val: m(r => r.curve[i].val), agree: m(r => r.curve[i].agree) })) }; });
+
+// 4. looking ahead (minimax and alpha-beta over the model's own next characters) and pruning the weights, rerun here
+new Function("window", "globalThis", load("web/public/js/centsearch.js"))(w, w);
+const CS = w.CSEARCH;
+const nextOf = (m: any) => (ids: number[]) => { const x = Int32Array.from(ids.slice(-m.cfg.T)), V = m.cfg.V, lg = m.forward(x, 1, x.length, {}).logits.data, o = (x.length - 1) * V;
+  let mx = -Infinity; for (let v = 0; v < V; v++) mx = Math.max(mx, lg[o + v]); const p = new Float64Array(V); let z = 0; for (let v = 0; v < V; v++) { p[v] = Math.exp(lg[o + v] - mx); z += p[v]; } for (let v = 0; v < V; v++) p[v] /= z; return p; };
+const LOOK = { prompt: "The weather in Rome is", b: 3, d: 4, deep: 5, model: "full_0" };
+const lookTree = CS.build(nextOf(mini), Array.from(D.enc(LOOK.prompt)), LOOK.b, LOOK.deep);
+const lookDepth = [1, 2, 3, 4, 5].map(d => { const mm = CS.search(lookTree, "minimax", { depth: d }), row: any = { d, minimax: mm.leaves, calls: mm.calls, best: CS.bestCase(LOOK.b, d) };
+  for (const o of CS.ORDERS) { const r = CS.search(lookTree, "alphabeta", { depth: d, order: o });
+    if (r.value !== mm.value) throw new Error(`centurion: alpha-beta (${o}) found ${r.value} at depth ${d}, minimax ${mm.value}`);
+    row[o] = r.leaves; row[o + "Calls"] = r.calls; }
+  if (row.perfect !== row.best) throw new Error(`centurion: perfect order scored ${row.perfect} leaves at depth ${d}, Knuth and Moore say ${row.best}`);
+  return row; });
+const lk = lookDepth[LOOK.d - 1], lkMM = CS.search(lookTree, "minimax", { depth: LOOK.d }), lkAB = CS.search(lookTree, "alphabeta", { depth: LOOK.d, order: "guess" });
+const lkLine = D.dec(lkAB.pv.map((i: number) => lookTree.nodes[i].ch));
+const PRUNE = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9];
+const pruneRows = ["global", "matrix", "random"].map(how => ({ how, pts: PRUNE.map(fr => { const m = C.clone(twin), r = CS.prune(m, fr, how), ev = m.evaluate(D, { n: 16 }); return { fr, loss: ev.loss, acc: ev.acc, zeroed: r.zeroed, total: r.total }; }) }));
+const pr = (how: string, fr: number) => pruneRows.find(r => r.how === how)!.pts.find(p => p.fr === fr)!;
+C.G.record(() => null);
+const A = REC.c100.adaptive, ex = REC.c100.exits, spec = REC.c100.spec;
+const n = (v: number) => v.toLocaleString("en"), f3 = (v: number) => v.toFixed(3), pc = (v: number) => (100 * v).toFixed(1) + "%";
+const twinParams = twin.nParams, twinRun = run("c100_0");
+const specRows = [
+  ["Total parameters", "~567B", S.fmt(gc.total), true], ["Active per token", "~53B", S.fmt(gc.active), true], ["Extra when the loop runs", "~5B", S.fmt(gc.loopExtra), true],
+  ["Attention, per layer", "~118M", S.fmt(gc.perLayerAtt), true], ["Attention, 100 layers", "~11.8B", S.fmt(gc.attention), true], ["One expert (SwiGLU, 3 matrices)", "44.0M", S.fmt(gc.perExpert), true],
+  ["Experts, 129 × 97 layers", "~551B", S.fmt(gc.experts), true], ["Dense FFN, 3 layers", "~1.2B", S.fmt(gc.dense), true], ["Embeddings, input + output", "~2.9B", S.fmt(gc.embeddings), true],
+  ["Routers + correction", "~0.25B", S.fmt(gc.routers + gc.correction), true], ["Multi-token prediction", "~1.2B", S.fmt(gc.mtp), true],
+  ["Active experts, 9 × 97", "38.4B", S.fmt(gc.activeExperts), true], ["KV per token, 20 global layers", "40 KB", (gk.perTokenGlobal / 1024) + " KiB", true],
+  ["Global KV at 262,144 tokens", "~10.7 GB", (gk.globalBytes / 1e9).toFixed(2) + " GB", true], ["Sliding KV (fixed)", "~0.5 GB", (gk.slidingBytes / 1e9).toFixed(3) + " GB", true], ["Linear state (fixed)", "~21 MB", (gk.linearBytes / 1e6).toFixed(1) + " MB", true],
+  ["Layer pattern per 5", "S S L S G → 60 / 20 / 20", `${gk.sliding} / ${gk.linear} / ${gk.global}`, true], ["Pipeline: 100 layers / 20 stages", "5 per stage", "5 per stage", true],
+  ["Query heads / KV heads", "56 / 8 (7 per group)", "7 per group; 8 tensor-parallel ranks hold 1 KV head each", true],
+];
+const T = REC.question.length;
+const data = { look: { prompt: LOOK.prompt, b: LOOK.b, d: LOOK.d, model: LOOK.model, tree: CS.plain(lookTree), depth: lookDepth, prune: pruneRows }, question: REC.question, chars: REC.chars, giant: GI, twinCfg: twin.cfg, twinParams, arena, dist, kinds: KINDS, run: REC.run, distillRun: REC.distillRun,
+  c100: Object.assign({}, REC.c100, { curve: twinRun.curve, log: twinRun.log, steps: twinRun.steps, seconds: twinRun.seconds, eval32: twinRun.eval, events: twinRun.events, load: twinRun.load }),
+  counts: { total: gc.total, active: gc.active, loopExtra: gc.loopExtra, kvTok: gk.perTokenGlobal, kvGlobal: gk.globalBytes, kvSliding: gk.slidingBytes, kvLinear: gk.linearBytes, allGlobal: gk.allGlobalBytes, flopsW: gf.weights, flopsA: gf.attention, trainFlops: gt.flops, days: gt.days } };
+const eqBlock = String.raw`\begin{aligned} h_{\text{mid}} &= h + \mathrm{Gate}\big(\mathrm{Attn}(\mathrm{RMSNorm}(h))\big) \\ h_{\text{out}} &= h_{\text{mid}} + \mathrm{FFN}\big(\mathrm{RMSNorm}(h_{\text{mid}})\big) \end{aligned}`;
+const eqAtt = String.raw`a_{ij} = \mathrm{softmax}_j\!\left(\frac{\hat q_i \cdot \hat k_j}{\sqrt{d_h}}\right),\quad \hat q = \mathrm{RoPE}(\mathrm{RMSNorm}(q)),\ \ j \in \{0..R{-}1\} \cup \{i{-}w{+}1..i\}`;
+const eqMoE = String.raw`s_e = \sigma(x \cdot r_e),\quad \mathcal{K} = \mathrm{top}_k(s_e + b_e),\quad y = \sum_{e \in \mathcal{K}} \frac{s_e}{\sum_{j\in\mathcal{K}} s_j}\,\mathrm{SwiGLU}_e(x) + \mathrm{SwiGLU}_{\text{shared}}(x)`;
+const eqDraft = String.raw`e_{\text{draft}} = \sum_{i \in \mathrm{top16}} \tilde p_i\, E[i],\qquad h \leftarrow h + \sigma(\gamma)\,[\,e_{\text{draft}} ; c_k\,]\, W_c`;
+const eqLoss = String.raw`\mathcal{L} = \mathrm{CE}_{100} + 0.1\,\mathrm{CE}_{25} + 0.2\,\mathrm{CE}_{50} + 0.3\,\mathrm{CE}_{75} + 0.1\,\mathrm{CE}_{t+2} + 0.1\,\mathrm{CE}_{t+3} + 0.05\,\mathrm{BCE}_{\text{verifier}} + 10^{-3} z_{\text{router}} + 10^{-4} z_{\text{out}}`;
+const eqKD = String.raw`\mathcal{L}_{\text{student}} = (1-\alpha)\,\mathrm{CE}(y, q_1) + \alpha\,\tau^2 \sum_v p_\tau(v) \log\frac{1}{q_\tau(v)},\qquad p_\tau = \mathrm{softmax}(z^{\text{teacher}}/\tau),\ q_\tau = \mathrm{softmax}(z^{\text{student}}/\tau)`;
+const eqDelta = String.raw`S_t = a_t S_{t-1}\,(I - b_t k_t k_t^{\top}) + b_t v_t k_t^{\top},\qquad o_t = S_t\, q_t`;
+const best = arena[0];
+const eqLoop = String.raw`\underbrace{\hat p = f_\theta(x)}_{\text{forward}} \;\to\; \underbrace{\mathcal{L} = -\log \hat p_{y}}_{\text{loss}} \;\to\; \underbrace{g = \nabla_\theta \mathcal{L}}_{\text{backward}} \;\to\; \underbrace{\theta \leftarrow \theta - \eta\,u(g)}_{\text{update}}`;
+
+const eqMinimax = String.raw`V(n) = \begin{cases} \ln P(c_1 \dots c_d \mid x) = \sum_{t=1}^{d} \ln p(c_t \mid x, c_{<t}) & n \text{ a finished line} \\ \max_{k} V(k) & \text{the writer moves (MAX)} \\ \min_{k} V(k) & \text{the saboteur moves (MIN)} \end{cases}`;
+const eqAB = String.raw`\text{writer: stop when } v \ge \beta, \qquad \text{saboteur: stop when } v \le \alpha, \qquad \text{best case: } b^{\lceil d/2 \rceil} + b^{\lfloor d/2 \rfloor} - 1 \text{ lines scored instead of } b^{d}`;
+const eqPrune = String.raw`w_{ij} \leftarrow \begin{cases} 0 & |w_{ij}| < \theta_q \\ w_{ij} & \text{otherwise} \end{cases} \qquad \theta_q = \text{the } q\text{-quantile of } |w| \text{ (over all layer matrices, or per matrix)}`;
+const twinCfg = twin.cfg, probeN = 84;
+---
+<!doctype html>
+<html lang="en" data-page="centurion">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Centurion-100 · a 100-layer model you can see through</title>
+<meta name="description" content="Centurion-100: a 567-billion-parameter design with 100 layers, sparse experts, hybrid attention, taps, draft-and-correct, a loop block and a verifier, counted exactly and built for real as a 100-layer twin you can drag around, talk to, test and distil.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="manifest" href="../manifest.webmanifest">
+<script is:inline>
+  (function () { var t = null; try { t = localStorage.getItem("tt.theme") || localStorage.getItem("tt-theme"); } catch (e) {}
+    if (t !== "light" && t !== "dark") t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    document.documentElement.dataset.theme = t; })();
+</script>
+<link rel="preload" href="../vendor/fonts/source-serif-4-opsz.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<style is:inline>:root[data-theme="dark"]{background:#0b1020;color-scheme:dark}:root[data-theme="light"]{background:#eef1f5;color-scheme:light}@media (prefers-color-scheme: dark){:root:not([data-theme]){background:#0b1020;color-scheme:dark}}</style>
+<link rel="stylesheet" href="centurion.css">
+</head>
+<body class="cx">
+<a class="skip" href="#cx-main">Skip to the model</a>
+<header class="cx-bar">
+  <a class="mark" href="index.html" aria-label="Transparent Transformer: course map">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 11h12M16 11v11" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+    <span>Transparent Transformer</span>
+    <Fragment set:html={byteMark()} />
+  </a>
+  <nav aria-label="Sections of this page" id="cx-nav">
+    <a href="#overview">Two sizes</a><a href="#map">The map</a><a href="#block">Block &amp; attention</a><a href="#small">Talk to it</a><a href="#correct">Error correction</a>
+    <a href="#arena">Which is best?</a><a href="#distill">Distillation</a><a href="#look">Look ahead</a><a href="#inside">Look inside</a><a href="#learn">Machine learning</a><a href="#scale">Full size</a><a href="#check">Spec check</a>
+  </nav>
+  <button class="theme" id="sh-theme" type="button" aria-label="Switch colour theme">
+    <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+    <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+  </button>
+</header>
+
+<main id="cx-main" class="cx-main" tabindex="-1">
+  <section class="cx-hero" aria-labelledby="cx-h1">
+    <div>
+      <h1 id="cx-h1"><span class="hl">Centurion-100:</span> a hundred layers you can see through</h1>
+      <p class="lede">A decoder-only transformer with a sparse mixture of experts (MoE), three kinds of attention, early outputs that check their own work, a block that can think twice and a verifier that knows when it is probably wrong. At full size it would hold {S.fmt(gc.total)} weights. Here it is built for real with the same 100-layer map at a size your browser can run: {n(twinParams)} trained weights, every one of them on this page.</p>
+      <div class="stats" role="list">
+        <div class="stat" role="listitem"><b>{S.fmt(gc.total)}</b><span>weights at full size</span></div>
+        <div class="stat" role="listitem"><b>{S.fmt(gc.active)}</b><span>used per token</span></div>
+        <div class="stat" role="listitem"><b>100 + 10</b><span>layers, + loop pass</span></div>
+        <div class="stat" role="listitem"><b>{n(GI.ctx)}</b><span>tokens of context</span></div>
+        <div class="stat" role="listitem"><b>{GI.E} + 1</b><span>experts, {GI.topk} chosen</span></div>
+        <div class="stat" role="listitem"><b>{n(twinParams)}</b><span>weights in the twin</span></div>
+      </div>
+      <div class="row"><a class="btn primary" href="#map">Explore the full model</a><a class="btn" href="#small">Talk to the small one</a><a class="btn" href="#arena">Which design is best?</a></div>
+    </div>
+    <figure class="cx-orbit">
+      <canvas id="cx-hero" role="img" aria-label="The hundred layers of Centurion as a ring of columns coloured by kind, with a pulse of light carrying one token through them."></canvas>
+      <figcaption class="cap" id="cx-hero-cap" aria-live="polite"></figcaption>
+    </figure>
+  </section>
+
+  <section class="cx-sec" id="overview" style="--sec: var(--accent)" aria-labelledby="ov-h">
+    <h2 id="ov-h">The design, and the twin that really runs</h2>
+    <p>Nobody can train {S.fmt(gc.total)} weights in a browser, so this page uses the design twice. The <b>full-size design</b> is counted exactly: every matrix, every cache, every multiply. The <b>twin</b> keeps everything that makes the design what it is, at a size one processor core can train: the same 100 layers in the same pattern, the same taps, corrections, loop, verifier and experts, only narrower. Every number the map shows comes from the twin's real weights. When a number is about the full size, the page says so.</p>
+    <div class="tbl-wrap"><table class="tbl">
+      <caption class="note" style="caption-side:bottom;text-align:left;padding:.5rem .7rem">The twin keeps the ratios that matter: 4 query heads share 2 key/value heads (the design shares 7 to 1), a few memory registers, a sliding window that is a quarter of its context, top-{twin.cfg.topk} of {twin.cfg.E} routed experts plus one shared.</caption>
+      <thead><tr><th scope="col">Dimension</th><th scope="col">Full-size design</th><th scope="col">Twin (trained here)</th></tr></thead>
+      <tbody>
+        <tr><td>Layers (passes with the loop)</td><td>100 (110)</td><td>{twin.cfg.L} (110)</td></tr>
+        <tr><td>Width of the residual stream, d</td><td>{n(GI.d)}</td><td>{twin.cfg.d}</td></tr>
+        <tr><td>Query heads / key-value heads × head size</td><td>{GI.Hq} / {GI.Hkv} × {GI.dh}</td><td>{twin.cfg.Hq} / {twin.cfg.Hkv} × {twin.cfg.dh}</td></tr>
+        <tr><td>Routed experts (chosen) + shared, expert width</td><td>{GI.E} ({GI.topk}) + 1, {n(GI.eh)}</td><td>{twin.cfg.E} ({twin.cfg.topk}) + 1, {twin.cfg.eh}</td></tr>
+        <tr><td>Vocabulary</td><td>{n(GI.V)} byte-level BPE pieces</td><td>{twin.cfg.V} characters</td></tr>
+        <tr><td>Context, sliding window, memory registers</td><td>{n(GI.ctx)}, {n(GI.win)}, {GI.R}</td><td>{twin.cfg.T}, {twin.cfg.win}, {twin.cfg.R}</td></tr>
+        <tr><td>Weights</td><td>{S.fmt(gc.total)}</td><td>{n(twinParams)}</td></tr>
+        <tr><td>Stored as</td><td>BF16 master weights, FP8 multiplies</td><td>FP8 E4M3, one scale per row (trained in float32)</td></tr>
+        <tr><td>Training text</td><td>20 trillion tokens</td><td>the course's {n(D.train.length)}-character weather text, {n(twinRun.steps)} steps of 8 × {twin.cfg.T} characters</td></tr>
+      </tbody></table></div>
+    <div class="cards">
+      <div class="card"><h3>Centurion-100 twin</h3><div class="big">{f3(evTwin.loss)}</div><p>nats per character on held-out lines, {pc(evTwin.acc)} of next characters right. {Math.round(twinRun.seconds / 60)} minutes of training on one core.</p></div>
+      <div class="card"><h3>Centurion-20</h3><div class="big">{f3(evMini.loss)}</div><p>The same design with 20 layers ({n(mini.nParams)} weights). The research arena trains it {arena.length} ways.</p></div>
+      <div class="card"><h3>Plain transformer, 20 layers</h3><div class="big">{f3(plain.loss)}</div><p>Global attention and a dense feed-forward layer everywhere, nothing else. Same data, same steps.</p></div>
+      <div class="card"><h3>Distilled student, 4 layers</h3><div class="big">{f3(dist.find(x => x.mode === "mix")!.loss)}</div><p>{n(dist[0].params)} weights, taught by the 100-layer twin. It picks the teacher's next character {pc(dist.find(x => x.mode === "mix")!.agree)} of the time.</p></div>
+    </div>
+  </section>
+
+  <section class="cx-sec" id="map" style="--sec: var(--k-sliding)" aria-labelledby="map-h">
+    <h2 id="map-h">Drag through all 100 layers</h2>
+    <p>Every box is one step of the computation, in the order the numbers flow: the input, the {GI.R} memory registers, then each layer's norm, its attention (sliding, global or linear), the output gate, the residual addition, the second norm, the router and its experts, and the second addition. Taps read the stream at layers 25, 50 and 75, and their drafts jump ahead to the correction layers. The loop arc carries layers 56 to 65 back for a second pass. Drag to move, scroll or pinch to zoom, and click any node to see its function, its size in the full design, and the twin's real numbers for the character you pick: what goes in, the pre-activation z, and what comes out.</p>
+    <div class="row" style="margin:.6rem 0">
+      <label for="cx-text">Text through the twin</label>
+      <input type="text" id="cx-text" value={REC.question} maxlength={twin.cfg.T} style="flex:1;min-width:240px" spellcheck="false">
+      <button class="btn" id="cx-run" type="button">Run it</button>
+    </div>
+    <div class="tokpick" id="cx-tok" role="group" aria-label="Pick the character whose numbers the map shows"></div>
+    <div class="map-shell">
+      <div class="map-stage" id="cx-stage">
+        <div class="map-tools">
+          <button class="btn" type="button" id="mp-fly">Fly through</button>
+          <button class="btn" type="button" id="mp-fit">Whole model</button>
+          <button class="btn" type="button" id="mp-in" aria-label="Zoom in">+</button>
+          <button class="btn" type="button" id="mp-out" aria-label="Zoom out">−</button>
+          <button class="btn" type="button" id="mp-vals" aria-pressed="true">Values</button>
+          <button class="btn" type="button" id="mp-pass" aria-pressed="false">Second loop pass</button>
+        </div>
+        <canvas id="cx-map" tabindex="0" role="application" aria-roledescription="model map" aria-label="Map of the model. Arrow keys move between nodes, plus and minus zoom, Enter shows the node."></canvas>
+        <canvas class="map-mini" id="cx-mini" aria-hidden="true"></canvas>
+        <p class="map-help" id="mp-help">Drag · scroll to zoom · arrow keys step through nodes</p>
+      </div>
+      <aside class="node-panel" id="cx-node" tabindex="0" aria-live="polite" aria-label="The selected node"></aside>
+    </div>
+    <div class="legend" id="cx-legend"></div>
+    <details class="map-list"><summary>Every node as a list (for keyboard and screen readers)</summary><ol id="cx-list"></ol></details>
+  </section>
+
+  <section class="cx-sec" id="block" style="--sec: var(--k-linear)" aria-labelledby="blk-h">
+    <h2 id="blk-h">What happens inside each of the hundred</h2>
+    <div class="split">
+      <div>
+        <p>Every layer is the same two-step block, with a normalisation before each step (pre-norm with root mean square normalisation, RMSNorm) and an addition after it, so the residual stream only ever has things added to it:</p>
+        <div class="eqbox" tabindex="0" role="group" aria-label="Equation" set:html={tex(eqBlock, true)} />
+        <p>The output projections start with a standard deviation divided by √(2 × 100), so a hundred additions don't blow up the stream before training begins. The feed-forward step is a dense SwiGLU (Swish-gated linear unit) in layers 1 to 3 and a mixture of experts everywhere after:</p>
+        <div class="eqbox" tabindex="0" role="group" aria-label="Equation" set:html={tex(eqMoE, true)} />
+        <p class="note">The bias b_e only chooses experts, it never weights them. After every training step it moves by 0.001 toward the experts that got less work (DeepSeek-V3's balancing without an auxiliary loss).</p>
+      </div>
+      <svg class="anat" id="cx-anat" viewBox="0 0 520 430" role="img" aria-label="One block: the residual stream runs down the left; RMSNorm, attention and the gate branch off and add back; then RMSNorm, the router and experts branch off and add back."></svg>
+    </div>
+    <h3>The attention layer, with the twin's real numbers</h3>
+    <p>Three kinds of attention share the 100 layers in a fixed pattern, sliding, sliding, linear, sliding, global, so 60 layers look at the last few tokens, 20 at everything, and 20 keep a fixed-size memory instead. In the softmax kinds every query first goes through its own RMSNorm (QK-Norm), then gets rotated by its position (rotary position embedding, RoPE), and each pair of query heads shares one key-value head (grouped-query attention, GQA):</p>
+    <div class="eqbox" tabindex="0" role="group" aria-label="Equation" set:html={tex(eqAtt, true)} />
+    <p>The linear layers are Gated DeltaNet: no attention map at all, just a small matrix per head that fades, forgets the old value under each key and writes the new one:</p>
+    <div class="eqbox" tabindex="0" role="group" aria-label="Equation" set:html={tex(eqDelta, true)} />
+    <div class="att-box">
+      <div class="row">
+        <label for="at-layer">Layer</label><select id="at-layer"></select>
+        <label for="at-head">Query head</label><select id="at-head"></select>
+        <span class="note" id="at-kind"></span>
+      </div>
+      <div class="att-maps" id="at-maps"></div>
+      <div class="eqbox" id="at-eq"></div>
+      <p class="note" id="at-note"></p>
+    </div>
+  </section>
+
+  <section class="cx-sec" id="small" style="--sec: var(--k-tap)" aria-labelledby="sm-h">
+    <h2 id="sm-h">Talk to it, and watch every module work</h2>
+    <p>Type the start of a sentence. The model writes one character at a time, and for each one you can see what each tap would have said, how sure it was, whether the loop ran twice, what the verifier thought, and which experts did the work. Underlines show where an early exit would have stopped: <span class="chip"><i style="background:var(--k-tap)"></i>tap 1</span> <span class="chip"><i style="background:var(--k-sliding)"></i>tap 2</span> <span class="chip"><i style="background:var(--k-linear)"></i>tap 3</span> <span class="chip"><i style="background:var(--k-global)"></i>all layers</span>.</p>
+    <div class="live">
+      <div>
+        <div class="row" style="margin-bottom:.5rem">
+          <label for="lv-model">Model</label>
+          <select id="lv-model"><option value="c100_0">Centurion-100 twin</option><option value="full_0">Centurion-20</option><option value="plain_0">Plain transformer, 20 layers</option><option value="distill_mix_0">Distilled student, 4 layers</option></select>
+          <label for="lv-temp">Temperature</label><input type="range" id="lv-temp" min="0" max="1.2" step="0.1" value="0"><output id="lv-temp-o" for="lv-temp">0 (greedy)</output>
+        </div>
+        <div class="row" style="margin-bottom:.5rem">
+          <label for="lv-exit">Exit when a tap is this sure</label><input type="range" id="lv-exit" min="0.5" max="1" step="0.01" value="0.95"><output id="lv-exit-o" for="lv-exit">0.95</output>
+          <label><input type="checkbox" id="lv-adapt" checked> Adaptive loop (halting head and verifier)</label>
+        </div>
+        <div class="row"><input type="text" id="lv-prompt" value="The weather in Rome is" maxlength="60" style="flex:1;min-width:200px" spellcheck="false" aria-label="Start of the text"><button class="btn primary" id="lv-go" type="button">Write</button><button class="btn" id="lv-stop" type="button">Stop</button></div>
+        <p class="status" id="lv-status" aria-live="polite"></p>
+        <div class="out-text" id="lv-out" role="group" aria-label="The text so far; pick a character to see its record"></div>
+        <p class="note" id="lv-sum"></p>
+      </div>
+      <div class="dash" id="lv-dash" aria-live="polite"><p class="note">Pick a written character to see its record.</p></div>
+    </div>
+    <h3>Train one in your browser, and break it on purpose</h3>
+    <p>Start a fresh Centurion-20 from the recorded seed and train it here, with the same code as the record. Then press a fault button: a loss spike makes the guard roll back to the last snapshot and skip the batch; a NaN makes it skip the step and reload the last good state. That is the design's fault tolerance, working.</p>
+    <div class="row" style="margin:.5rem 0">
+      <button class="btn primary" id="tr-go" type="button">Train 100 steps</button><button class="btn" id="tr-stop" type="button">Stop</button>
+      <button class="btn" id="tr-spike" type="button">Inject a loss spike</button><button class="btn" id="tr-nan" type="button">Inject a NaN</button>
+    </div>
+    <p class="status" id="tr-status" aria-live="polite"></p>
+    <div class="grid2"><figure class="chart-box"><figcaption>Training loss in your browser (gold) and the recorded run at the same steps (dashed)</figcaption><canvas class="chart" id="tr-chart"></canvas></figure>
+      <div class="dash" id="tr-log"><p class="note">The guard's log appears here.</p></div></div>
+  </section>
+
+  <section class="cx-sec" id="correct" style="--sec: var(--k-correct)" aria-labelledby="ec-h">
+    <h2 id="ec-h">Drafts, corrections, a second pass and a verifier</h2>
+    <p>Three taps read the stream at the end of each stage and make a full next-token guess with the shared output head. Training scores those guesses too (deep supervision), which gives the early layers a short path for their learning signal across 100 layers. The next stage then gets each draft as a soft embedding, the probability-weighted sum of the top 16 guesses, through a gate that starts nearly shut:</p>
+    <div class="eqbox" tabindex="0" role="group" aria-label="Equation" set:html={tex(eqDraft, true)} />
+    <div class="cards">
+      {REC.c100.gates.map((g: any) => <div class="card"><h3>Correction at layer {g.l}</h3><div class="big">σ(γ) = {g.gate.toFixed(3)}</div><p>Draft from TAP-{g.tap}. It started at 0.018.</p></div>)}
+      <div class="card"><h3>Verifier at layer 90</h3><div class="big">{REC.c100.verifierAUC.toFixed(3)}</div><p>Area under the curve: the chance a wrong final guess gets a higher risk than a right one (0.5 is guessing).</p></div>
+    </div>
+    <div class="grid2">
+      <figure class="chart-box"><figcaption>Held-out loss of each tap and the final head while the twin trained</figcaption><canvas class="chart" id="ec-taps"></canvas></figure>
+      <div>
+        <h3 style="margin-top:0">Adaptive depth on {n(A.tokens)} held-out characters</h3>
+        <div class="tbl-wrap"><table class="tbl"><thead><tr><th scope="col">Loop</th><th scope="col">Loss</th><th scope="col">Right</th><th scope="col">Passes</th></tr></thead><tbody>
+          <tr><td>Always 1 pass</td><td>{f3(A.one.loss)}</td><td>{pc(A.one.acc)}</td><td>1.00</td></tr>
+          <tr><td>Always 2 passes</td><td>{f3(A.two.loss)}</td><td>{pc(A.two.acc)}</td><td>2.00</td></tr>
+          <tr><td>Halting head: rerun if p_halt &lt; 0.5</td><td>{f3(A.halt.loss)}</td><td>{pc(A.halt.acc)}</td><td>{A.halt.passes.toFixed(2)}</td></tr>
+          <tr><td>… or the verifier's risk &gt; 0.5</td><td>{f3(A.verifier.loss)}</td><td>{pc(A.verifier.acc)}</td><td>{A.verifier.passes.toFixed(2)}</td></tr>
+        </tbody></table></div>
+        <p class="note">The halting head learned "would stopping now be right?" and is right about that {pc(A.haltRight)} of the time.</p>
+      </div>
+    </div>
+    <h3>Early exit: stop at a tap when it is sure enough</h3>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th scope="col">Thresholds (tap 1, 2, 3)</th><th scope="col">Exit at 25</th><th scope="col">at 50</th><th scope="col">at 75</th><th scope="col">Run all 100</th><th scope="col">Layers per character</th><th scope="col">Right</th></tr></thead><tbody>
+      {ex.map((e: any, i: number) => <tr class={i === 0 ? "sel" : ""}><td>{e.th.map((t: any) => t == null ? "never" : t).join(", ")}{i === 0 ? " (the design)" : ""}</td>{e.exits.map((v: number) => <td>{pc(v)}</td>)}<td>{e.layers.toFixed(1)}</td><td>{pc(e.acc)}</td></tr>)}
+    </tbody></table></div>
+    <p class="note">Running all 100 layers gets {pc(A.one.acc)} right. Self-speculative writing, where TAP-2 drafts 4 characters and one full pass checks them, writes exactly the same text as plain greedy writing: on the four test prompts it kept {spec.reduce((a: number, s: any) => a + s.kept, 0)} of {spec.reduce((a: number, s: any) => a + s.drafted, 0)} drafted characters and needed {spec.reduce((a: number, s: any) => a + s.full, 0)} full passes for {spec.length * 40} characters ({(spec.length * 40 / spec.reduce((a: number, s: any) => a + s.full, 0)).toFixed(2)} per pass).</p>
+    <h3>The whole training objective</h3>
+    <div class="eqbox" tabindex="0" role="group" aria-label="Equation" set:html={tex(eqLoss, true)} />
+    <p class="note">Two changes from the written spec, both stated here. The confidence heads and the halting head get their own small binary cross-entropy terms (weight 0.05), because nothing else in the spec's loss trains them. The ponder cost is left out: with 1 or 2 passes drawn at random, a cost of 0.01 × passes is a constant and has no gradient.</p>
+  </section>
+
+  <section class="cx-sec" id="arena" style="--sec: var(--k-global)" aria-labelledby="ar-h">
+    <h2 id="ar-h">Which design is best?</h2>
+    <p>Each row is Centurion-20 with one thing changed, trained from {REC.run.seeds.length} seeds for {n(REC.run.steps)} steps on the same text with the same schedule. Lower held-out loss is better. Click a row to plot its curve, or sort by any column.</p>
+    <div class="tbl-wrap"><table class="tbl" id="ar-table"></table></div>
+    <div class="grid2">
+      <figure class="chart-box"><figcaption>Held-out loss, mean of the seeds (bars span the seeds)</figcaption><canvas class="chart" id="ar-bars"></canvas></figure>
+      <figure class="chart-box"><figcaption>Learning curves of the rows you picked</figcaption><canvas class="chart" id="ar-curves"></canvas></figure>
+    </div>
+    <p id="ar-verdict"></p>
+  </section>
+
+  <section class="cx-sec" id="distill" style="--sec: var(--k-moe)" aria-labelledby="ds-h">
+    <h2 id="ds-h">Teach a 4-layer student with the 100-layer teacher</h2>
+    <p>A trained model knows more than the right answer: it knows which wrong answers are nearly right. Distillation (Hinton, Vinyals and Dean, 2015) trains a small student to match the teacher's whole probability spread, softened by a temperature τ, instead of only the one correct character:</p>
+    <div class="eqbox" tabindex="0" role="group" aria-label="Equation" set:html={tex(eqKD, true)} />
+    <p>The τ² keeps the soft term's gradient the same size as τ changes. The teacher is the 100-layer twin; the student is a plain {REC.distillRun.student.L}-layer transformer with {n(dist[0].params)} weights, {(dist[0].teacherParams / dist[0].params).toFixed(0)} times fewer.</p>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th scope="col">Student trained on</th><th scope="col">α</th><th scope="col">Held-out loss</th><th scope="col">Right</th><th scope="col">Agrees with teacher</th><th scope="col">KL(teacher ‖ student)</th></tr></thead><tbody>
+      {dist.map(x => <tr><td>{x.mode === "hard" ? "The text only" : x.mode === "soft" ? "The teacher only" : "Half and half"}</td><td>{x.alpha}</td><td>{f3(x.loss)}</td><td>{pc(x.acc)}</td><td>{pc(x.agree)}</td><td>{f3(x.kl)}</td></tr>)}
+      <tr><td>The teacher itself</td><td>·</td><td>{f3(evTwin.loss)}</td><td>{pc(evTwin.acc)}</td><td>100%</td><td>0</td></tr>
+    </tbody></table></div>
+    <h3>Distil one yourself</h3>
+    <div class="sliders">
+      <div class="ctl"><label for="ds-tau">Temperature τ</label><input type="range" id="ds-tau" min="1" max="5" step="0.5" value="2"><output id="ds-tau-o">2</output></div>
+      <div class="ctl"><label for="ds-alpha">α (share from the teacher)</label><input type="range" id="ds-alpha" min="0" max="1" step="0.1" value="0.5"><output id="ds-alpha-o">0.5</output></div>
+      <div class="ctl"><label for="ds-layers">Student layers</label><input type="range" id="ds-layers" min="1" max="8" step="1" value="4"><output id="ds-layers-o">4</output></div>
+      <div class="ctl"><label for="ds-steps">Steps</label><input type="range" id="ds-steps" min="20" max="300" step="20" value="60"><output id="ds-steps-o">60</output></div>
+    </div>
+    <div class="row" style="margin:.6rem 0"><button class="btn primary" id="ds-go" type="button">Distil</button><button class="btn" id="ds-stop" type="button">Stop</button></div>
+    <p class="status" id="ds-status" aria-live="polite">Each step runs the 100-layer teacher once, so expect about half a second a step.</p>
+    <div class="grid2">
+      <figure class="chart-box"><figcaption>Your student: loss on the text (gold) and on the teacher's soft targets (violet)</figcaption><canvas class="chart" id="ds-chart"></canvas></figure>
+      <figure class="chart-box"><figcaption>What the teacher spreads over the next character, softened by τ, for one position</figcaption><canvas class="chart" id="ds-soft"></canvas></figure>
+    </div>
+    <div id="ds-compare" class="dash"><p class="note">When it finishes, the student and the teacher continue the same text side by side.</p></div>
+  </section>
+
+  <section class="cx-sec look" id="look" aria-labelledby="lk-h" style="--sec: var(--k-verifier)">
+    <h2 id="lk-h">Look ahead: minimax, alpha-beta and pruning</h2>
+    <p>A model that writes one character at a time can also plan. Turn the writing into a game: from “{LOOK.prompt}”, the <b class="lk-max">writer</b> and the <b class="lk-min">saboteur</b> take turns adding a character, each choosing among the model's {LOOK.b} most likely next characters. When the line is {LOOK.d} characters longer, it scores its log-probability under the model. The writer wants a line the model believes; the saboteur wants one it doubts. Minimax (von Neumann, 1928) finds what the game is worth when both play their best.</p>
+    <div class="eqbox" tabindex="0" role="group" aria-label="Equation" set:html={tex(eqMinimax, true)} />
+    <p>Minimax scores every one of the {n(lk.minimax)} finished lines. Alpha-beta pruning gets exactly the same answer with fewer. While it searches, it keeps α, the score the writer is already sure of, and β, the score the saboteur is already sure of. As soon as one branch proves that the other player would never let the game go there, the rest of that branch is skipped. Knuth and Moore (1975) proved that with the best move first it scores only {n(lk.best)} lines here. Trying each player's own quick guess first (the writer the likeliest character, the saboteur the least likely) scores {n(lk.guess)}. Trying the worst first scores {n(lk.worst)}.</p>
+    <div class="eqbox" tabindex="0" role="group" aria-label="Equation" set:html={tex(eqAB, true)} />
+    <div class="lk-ctl" role="group" aria-label="Search settings">
+      <div class="ctl"><label for="lk-model">Model</label><select id="lk-model"><option value="full_0">Centurion-20 (fast)</option><option value="c100_0">Centurion-100 twin</option></select></div>
+      <div class="ctl grow"><label for="lk-prompt">Start of the line</label><input id="lk-prompt" type="text" value={LOOK.prompt} maxlength="60" spellcheck="false"></div>
+      <div class="ctl"><label for="lk-b">Choices per move b</label><select id="lk-b"><option>2</option><option selected>3</option><option>4</option></select></div>
+      <div class="ctl"><label for="lk-d">Moves ahead d</label><select id="lk-d"><option>2</option><option>3</option><option selected>4</option><option>5</option></select></div>
+      <div class="ctl"><label for="lk-order">Move order</label><select id="lk-order"><option value="guess">Each player's guess first</option><option value="model">Likeliest first (both)</option><option value="alpha">A to Z</option><option value="worst">Worst first</option><option value="perfect">Perfect (oracle)</option></select></div>
+      <div class="ctl"><label for="lk-speed">Replay speed</label><input type="range" id="lk-speed" min="1" max="10" value="5"></div>
+    </div>
+    <div class="row lk-btns">
+      <div class="seg" role="radiogroup" aria-label="Algorithm"><button type="button" class="btn" role="radio" aria-checked="false" data-alg="minimax">Minimax</button><button type="button" class="btn" role="radio" aria-checked="true" data-alg="alphabeta">Alpha-beta</button></div>
+      <button class="btn primary" id="lk-play" type="button">Play the search</button><button class="btn" id="lk-step" type="button">Step</button><button class="btn" id="lk-end" type="button">Jump to the end</button>
+    </div>
+    <p class="status" id="lk-status" aria-live="polite">Built at build time with Centurion-20. Change a setting to grow a new tree with the model in your browser.</p>
+    <div class="lk-stage">
+      <figure class="lk-tree-box"><figcaption>The game tree: <span class="lk-key"><svg viewBox="0 0 14 12" aria-hidden="true"><path d="M7 1 13 11H1z" class="lk-k-max"/></svg>writer (MAX)</span> <span class="lk-key"><svg viewBox="0 0 14 12" aria-hidden="true"><path d="M1 1h12L7 11z" class="lk-k-min"/></svg>saboteur (MIN)</span> <span class="lk-key"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="1" y="1" width="10" height="10" rx="2" class="lk-k-leaf"/></svg>finished line</span> <span class="lk-key"><svg viewBox="0 0 16 12" aria-hidden="true"><path d="M1 6h14" class="lk-k-cut"/></svg>skipped</span></figcaption>
+        <div class="lk-scroll" tabindex="0" role="group" aria-label="Game tree, scrolls sideways"><svg id="lk-tree" role="img" aria-label="Game tree of the search"></svg></div>
+      </figure>
+      <div class="lk-side">
+        <div class="lk-counts" id="lk-counts"></div>
+        <figure class="lk-window"><figcaption>The α–β window at the node being searched</figcaption><svg id="lk-win" viewBox="0 0 320 64" role="img" aria-label="Alpha and beta on a number line"></svg></figure>
+        <div class="dash lk-line" id="lk-line" aria-live="polite"></div>
+      </div>
+    </div>
+    <div class="grid2">
+      <figure class="chart-box"><figcaption>Lines scored by each search on this tree (dashed: Knuth and Moore's best case)</figcaption><canvas class="chart" id="lk-race"></canvas></figure>
+      <figure class="chart-box"><figcaption>Lines scored as you look further ahead (log scale)</figcaption><canvas class="chart" id="lk-depth"></canvas></figure>
+    </div>
+    <p>Each skipped node also skips a run of the model: alpha-beta with guesses first asked the model for {n(lk.guessCalls)} next-character spreads where minimax asked for {n(lk.calls)}. Every search on this page is checked: the build stops if any order gives a different value from minimax, or if the perfect order misses Knuth and Moore's count.</p>
+
+    <h3>Pruning the network itself</h3>
+    <p>“Pruning” also means cutting weights out of the network. Magnitude pruning (Han, Pool, Tran and Dally, 2015; earlier, LeCun, Denker and Solla's Optimal Brain Damage, 1990) sets the smallest weights to zero, with no retraining. Here it cuts the 100-layer twin's layer matrices: attention, DeltaNet, experts and dense feed-forward networks. Embeddings, norms, routers and heads stay. Random pruning of the same number of weights is the control.</p>
+    <div class="eqbox" tabindex="0" role="group" aria-label="Equation" set:html={tex(eqPrune, true)} />
+    <p>Measured on 16 held-out windows: with 20% of the weights gone the held-out loss goes from {f3(pr("global", 0).loss)} to {f3(pr("global", 0.2).loss)}. With 50% gone it is {f3(pr("global", 0.5).loss)}. Cutting 20% at random instead gives {f3(pr("random", 0.2).loss)}, and only {pc(pr("random", 0.2).acc)} of characters right. The small weights really were doing little.</p>
+    <div class="grid2">
+      <figure class="chart-box"><figcaption>Held-out loss as weights are cut: smallest overall, smallest per matrix, at random</figcaption><canvas class="chart" id="lk-prune"></canvas></figure>
+      <div class="dash">
+        <h4>Prune it yourself</h4>
+        <div class="sliders one">
+          <div class="ctl"><label for="lk-frac">Share of weights cut</label><input type="range" id="lk-frac" min="0" max="0.9" step="0.05" value="0.3"><output id="lk-frac-o">30%</output></div>
+          <div class="ctl"><label for="lk-how">Which weights</label><select id="lk-how"><option value="global">Smallest overall</option><option value="matrix">Smallest in each matrix</option><option value="random">At random (control)</option></select></div>
+        </div>
+        <div class="row" style="margin:.5rem 0"><button class="btn primary" id="lk-cut" type="button">Cut and measure</button></div>
+        <p class="status" id="lk-cut-s" aria-live="polite"></p>
+        <figure class="lk-mat"><figcaption id="lk-mat-cap">Layer 1's attention input matrix: every weight a cell, cut ones go dark</figcaption><canvas id="lk-mat" role="img" aria-label="Weights of one matrix, cut weights shown dark"></canvas></figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="cx-sec" id="inside" style="--sec: var(--k-loop)" aria-labelledby="in-h">
+    <h2 id="in-h">Every layer's opinion, every expert's work</h2>
+    <h3>Logit lens: what each layer would say</h3>
+    <p>Put the final norm and output head on the stream after any layer and you can read its current guess. Each column is a character of “{REC.question}”, each row one layer; brightness is the chance given to the real next character.</p>
+    <figure class="chart-box"><canvas class="heat" id="in-lens" role="img" aria-label="Logit lens heat map: rows are layers, columns are characters of the question."></canvas><figcaption id="in-lens-cap" aria-live="polite"></figcaption></figure>
+    <div class="grid2">
+      <figure class="chart-box"><figcaption>Layer ablation: held-out loss change when one layer is switched off</figcaption><canvas class="chart" id="in-ablate"></canvas></figure>
+      <figure class="chart-box"><figcaption>Expert work during training: share of tokens per expert, each MoE layer a row</figcaption><canvas class="heat" id="in-usage" role="img" aria-label="Expert usage heat map"></canvas></figure>
+      <figure class="chart-box"><figcaption>Attention entropy per head (nats): low means the head looks at a few characters</figcaption><canvas class="heat" id="in-ent" role="img" aria-label="Attention entropy heat map"></canvas></figure>
+      <div class="dash">
+        <h4>Precision lab</h4>
+        <p class="note">The twin ships in 8-bit floating point (FP8 E4M3, one scale per row), like the design's multiplies. Squeeze it further and measure the damage on the same held-out text.</p>
+        <div class="row"><button class="btn" data-q="fp8" type="button">FP8 (shipped)</button><button class="btn" data-q="fp4" type="button">FP4 E2M1</button><button class="btn" data-q="tern" type="button">Ternary −1, 0, +1</button></div>
+        <p class="status" id="in-q" aria-live="polite"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="cx-sec" id="learn" style="--sec: var(--k-dense)" aria-labelledby="ml-h">
+    <h2 id="ml-h">How it learns, what it learned, and what you can do with it</h2>
+    <p>Machine learning here means one loop, repeated: run the model forward on real text, measure how wrong its guesses were (the loss), send that error backward through every layer to get a slope for every weight (backpropagation), and nudge the weights downhill. Everything below runs on the shipped twin in your browser.</p>
+    <div class="eqbox" tabindex="0" role="group" aria-label="Equation" set:html={tex(eqLoop, true)} />
+    <h3>One training step, layer by layer</h3>
+    <p>Run one step on a batch of held-out text and see how big the slope is in each of the 100 layers. Then switch the taps' deep supervision off and run the same batch again: without the extra losses at layers 25, 50 and 75, the early layers get a much weaker signal.</p>
+    <div class="row" style="margin:.5rem 0"><button class="btn primary" id="ml-step" type="button">Run one step</button><label><input type="checkbox" id="ml-taps" checked> Deep supervision from the taps</label></div>
+    <p class="status" id="ml-status" aria-live="polite"></p>
+    <div class="grid2">
+      <figure class="chart-box"><figcaption>Gradient size per layer (√ of the sum of squared slopes of the layer's weights)</figcaption><canvas class="chart" id="ml-grad"></canvas></figure>
+      <div class="dash" id="ml-parts"><p class="note">The loss, term by term, appears here.</p></div>
+    </div>
+    <h3>Two optimizers: Muon for matrices, AdamW for the rest</h3>
+    <p>AdamW scales each weight's step by its own history. Muon (Jordan et al., 2024) treats a weight matrix as a whole: it replaces the update with the nearest matrix whose singular values are all about 1, using five Newton-Schulz steps, so no single direction dominates the step. Here is the real gradient of layer 1's attention projection from the step above, before and after:</p>
+    <figure class="chart-box"><figcaption>Singular values of the update: the raw gradient (grey) and after Muon's Newton-Schulz steps (gold)</figcaption><canvas class="chart" id="ml-sv"></canvas></figure>
+    <h3>The learning-rate schedule</h3>
+    <figure class="chart-box"><figcaption>Warmup-stable-decay: learning rate (gold) and the taps' loss weight scale (green) over the twin's {n(twinRun.steps)} steps, from the training code itself</figcaption><canvas class="chart" id="ml-wsd"></canvas></figure>
+    <h3>What it learned: the character map</h3>
+    <p>Each of the {REC.chars.length} characters has a learned vector of {twinCfg.d} numbers. Flattened to two dimensions with principal component analysis (PCA), characters the model treats alike end up close together. Nobody told it what a vowel or a digit is.</p>
+    <figure class="chart-box"><canvas class="chart" id="ml-emb" role="img" aria-label="Character embeddings projected to two dimensions"></canvas><figcaption id="ml-emb-cap"></figcaption></figure>
+    <h3>Applications: use the model's insides for other jobs</h3>
+    <p>A trained language model is also a feature extractor. Read the residual stream after any layer, average it over a stretch of text, and you get a vector that describes that text. Two classic uses:</p>
+    <div class="grid2">
+      <div class="dash">
+        <h4>Text classification with a linear probe</h4>
+        <p class="note">The text has seven kinds of sentence (weather reports, city profiles, travel tips, science facts and more). Characters 16 to 40 of each sentence go through the twin; a logistic regression on each layer's averaged vector learns the kind from {n(probeN)} sentences and is tested on the held-out ones. The first 16 characters are cut, so the sentence's opening words can't give it away.</p>
+        <div class="row"><button class="btn primary" id="ml-probe" type="button">Train the probes</button></div>
+        <p class="status" id="ml-probe-s" aria-live="polite"></p>
+        <canvas class="chart" id="ml-probe-c" role="img" aria-label="Held-out accuracy of the probe at each layer"></canvas>
+      </div>
+      <div class="dash">
+        <h4>Semantic search</h4>
+        <p class="note">The same vectors from layer 100 find sentences that the model reads as similar (cosine similarity). Type anything.</p>
+        <div class="row"><input type="text" id="ml-q" value="cold and snowy in winter" maxlength="64" style="flex:1;min-width:180px" aria-label="Search text"><button class="btn" id="ml-search" type="button">Search</button></div>
+        <ol class="hits" id="ml-hits"></ol>
+      </div>
+    </div>
+    <p class="note">Other applications the same parts serve: the taps give calibrated confidence for free (see error correction), distillation turns the big model into a small one (see distillation), and self-speculative writing makes generation faster with no change to the text.</p>
+  </section>
+
+  <section class="cx-sec" id="scale" style="--sec: var(--k-sliding)" aria-labelledby="sc-h">
+    <h2 id="sc-h">Design your own Centurion</h2>
+    <p>Every number below is computed from the dimensions you set, with the same arithmetic that checks the spec. Start from the design, or from the twin, and see what each choice costs.</p>
+    <div class="row" style="margin:.5rem 0"><button class="btn" data-preset="giant" type="button">Centurion-100</button><button class="btn" data-preset="twin" type="button">The twin</button><button class="btn" data-preset="mini" type="button">Centurion-20</button></div>
+    <div class="sliders" id="sc-sliders"></div>
+    <div class="cards" id="sc-cards"></div>
+    <div class="grid2">
+      <figure class="chart-box"><figcaption>Memory kept while writing, by context length (log scale)</figcaption><canvas class="chart" id="sc-kv"></canvas></figure>
+      <figure class="chart-box"><figcaption>Compute per new token, by context length: weights (gold) and attention (cyan)</figcaption><canvas class="chart" id="sc-flops"></canvas></figure>
+    </div>
+    <p class="note">Training compute uses the usual estimate of 6 × active weights × tokens (Kaplan et al., 2020). Days assume H100 graphics processors at 989 trillion BF16 operations per second each (NVIDIA's dense figure) and 40% of that achieved.</p>
+  </section>
+
+  <section class="cx-sec" id="check" style="--sec: var(--k-tap)" aria-labelledby="ck-h">
+    <h2 id="ck-h">Every figure in the design, recounted</h2>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th scope="col">Figure</th><th scope="col">The spec says</th><th scope="col">Counted</th><th scope="col">Holds</th></tr></thead><tbody>
+      {specRows.map(r => <tr><td>{r[0]}</td><td>{r[1]}</td><td>{r[2]}</td><td class={r[3] ? "ok" : "bad"}>{r[3] ? "yes" : "no"}</td></tr>)}
+    </tbody></table></div>
+    <h3>Three things the count turned up</h3>
+    <ul>
+      <li>The block picture has a gate after attention, but the budget leaves it out. One gate per head adds {S.fmt(withHeadGate - gc.total)} in total. One gate per number, as in Qwen3-Next, adds {S.fmt(withElemGate - gc.total)}, which brings the total to {S.fmt(withElemGate)}. The twin uses the per-number gate.</li>
+      <li>The budget counts the 20 linear layers as attention layers (about 118M each). A Gated DeltaNet layer has its own projections: a fade and a write strength per head, plus an output gate, so its real count differs. The twin counts its layers exactly: {n(twinParams)} weights.</li>
+      <li>At the full 262,144-token context, attention costs more per new token than all the weights put together: {S.fmt(gf.attention)} operations against {S.fmt(gf.weights)}. The sliding and linear layers are what keep that affordable: with every layer global, the key/value cache alone would be {S.bytes(gk.allGlobalBytes)} instead of {S.bytes(gk.globalBytes + gk.slidingBytes + gk.linearBytes)}.</li>
+    </ul>
+    <h3>Sources</h3>
+    <ol class="src">
+      <li>Vaswani et al. (2017), Attention is all you need. Zhang and Sennrich (2019), Root mean square layer normalization. Shazeer (2020), GLU variants improve transformer.</li>
+      <li>Su et al. (2021), RoFormer: rotary position embedding. Peng et al. (2023), YaRN. Ainslie et al. (2023), GQA. Dehghani et al. (2023) and Wortsman et al. (2023) on QK-Norm.</li>
+      <li>Darcet et al. (2023), Vision transformers need registers. Qiu et al. (2025), Gated attention for large language models. Yang, Kautz and Hatamizadeh (2024), Gated Delta Networks.</li>
+      <li>DeepSeek-AI (2024), DeepSeek-V3 technical report: sigmoid router, bias balancing without an auxiliary loss, multi-token prediction. Zoph et al. (2022), ST-MoE: router z-loss. Gloeckle et al. (2024), multi-token prediction.</li>
+      <li>Lee et al. (2015), Deeply-supervised nets. Schuster et al. (2022), Confident adaptive language modeling (early exit). Graves (2016), Adaptive computation time. Dehghani et al. (2018), Universal transformers. Elhoushi et al. (2024), LayerSkip (self-speculative decoding).</li>
+      <li>Jordan et al. (2024), Muon. Liu et al. (2025), Muon is scalable (the 0.2 √max(m, n) scale). Loshchilov and Hutter (2019), AdamW. Hu et al. (2024), MiniCPM (warmup-stable-decay).</li>
+      <li>Micikevicius et al. (2022), FP8 formats for deep learning. Hinton, Vinyals and Dean (2015), Distilling the knowledge in a neural network. nostalgebraist (2020), the logit lens. Kaplan et al. (2020), Scaling laws.</li>
+    </ol>
+  </section>
+  <p class="foot">Train it yourself: <code>node tools/centurion_train.js c100 0</code> (about {Math.round(twinRun.seconds / 60)} minutes on one core), the arena with any kind from <code>tools/centurion_train.js</code>, then <code>node tools/centurion_train.js --merge</code>. Checks: <code>node tests/js/check_centurion.js</code> compares every new operation with finite differences.</p>
+</main>
+<script type="application/json" id="cx-data" set:html={JSON.stringify(data).replace(/</g, "\\u003c")}></script>
+<script is:inline defer src="../vendor/katex/katex.min.js"></script>
+<script is:inline defer src="../concepts/grad.js"></script>
+<script is:inline defer src="js/centurion.js"></script>
+<script is:inline defer src="js/centspec.js"></script>
+<script is:inline defer src="../centurion_record.js"></script>
+<script is:inline defer src="../vendor/anime/anime.umd.min.js"></script>
+<script is:inline defer src="js/motion.js"></script>
+<script is:inline defer src="js/mathui.js"></script>
+<script is:inline defer src="../corpus.js"></script>
+<script is:inline defer src="js/cent-core.js"></script>
+<script is:inline defer src="js/cent-map.js"></script>
+<script is:inline defer src="js/cent-live.js"></script>
+<script is:inline defer src="js/cent-lab.js"></script>
+<script is:inline defer src="js/cent-ml.js"></script>
+<script is:inline defer src="js/centsearch.js"></script>
+<script is:inline defer src="js/cent-look.js"></script>
+</body>
+</html>

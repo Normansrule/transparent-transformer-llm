@@ -1,4 +1,4 @@
-<sub>[🔭 All angles](README.md) · lessons: [9 Sampling](../stages/09_sampling/), [10 Output](../stages/10_output/) · math: [§3.7](../math/03-softmax-and-cross-entropy.md) · try it: [softmax lab](https://Normansrule.github.io/transparent-transformer-llm/math.html#softmax), [angles explorer](https://Normansrule.github.io/transparent-transformer-llm/angles.html#sampling) · [← 10 Alignment](10-alignment.md) · [next: 12 Scale →](12-scale.md)</sub>
+<sub>[🔭 All angles](README.md) · lessons: [9 Sampling](../stages/09_sampling/), [10 Output](../stages/10_output/) · math: [§3.7](../math/03-softmax-and-cross-entropy.md) · try it: [softmax lab](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/math.html#softmax), [angles explorer](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/angles.html#sampling) · [← 10 Alignment](10-alignment.md) · [next: 12 Scale →](12-scale.md)</sub>
 
 # 🔭 11 · Sampling: turning probabilities into text
 

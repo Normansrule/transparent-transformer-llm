@@ -1,4 +1,4 @@
-<sub>[🔭 All angles](README.md) · lessons: [6 Pretraining](../stages/06_pretraining/), [7 Backpropagation](../stages/07_backpropagation/) · math: [chapter 2](../math/02-gradient-descent.md) · try it: [optimizer race](https://Normansrule.github.io/transparent-transformer-llm/math.html#descent), [angles explorer](https://Normansrule.github.io/transparent-transformer-llm/angles.html#descent) · [← 7 Residual stream](07-residual-stream.md) · [next: 9 Backpropagation →](09-backpropagation.md)</sub>
+<sub>[🔭 All angles](README.md) · lessons: [6 Pretraining](../stages/06_pretraining/), [7 Backpropagation](../stages/07_backpropagation/) · math: [chapter 2](../math/02-gradient-descent.md) · try it: [optimizer race](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/math.html#descent), [angles explorer](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/angles.html#descent) · [← 7 Residual stream](07-residual-stream.md) · [next: 9 Backpropagation →](09-backpropagation.md)</sub>
 
 # 🔭 8 · Learning: gradient descent and Adam
 
@@ -19,12 +19,12 @@
 | 🧠 brain and mind | the delta rule of the perceptron is the Rescorla–Wagner rule of animal learning |
 | 🎛️ control | the learning rate is a gain; too high and the loop oscillates |
 | ⚖️ the critics | Adam is not always best; "flat minima generalise" is contested |
-| 🧊 in 3D | [walk around the surface](https://Normansrule.github.io/transparent-transformer-llm/3d.html#descent) and [this model's real landscape](https://Normansrule.github.io/transparent-transformer-llm/3d.html#landscape) |
+| 🧊 in 3D | [walk around the surface](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/3d.html#descent) and [this model's real landscape](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/3d.html#landscape) |
 | 🔬 measured | mini-batch noise falls as $`1/B^{0.91}`$; noise scale ≈ 386 windows ≫ batch 16 |
 
 ## 🗣️ Plain words
 
-<a href="https://Normansrule.github.io/transparent-transformer-llm/3d.html#descent"><img src="../assets/descent3d.gif" width="100%" alt="Plain gradient descent zig-zags across a 3D valley while momentum swings and Adam runs along the floor"></a>
+<a href="https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/3d.html#descent"><img src="../assets/descent3d.gif" width="100%" alt="Plain gradient descent zig-zags across a 3D valley while momentum swings and Adam runs along the floor"></a>
 
 Stand on a hillside in fog. You cannot see the valley, but you can feel which way the ground slopes under your feet. Step that way, feel again, step again. The **gradient** is the slope in 153,344 directions at once; the **learning rate** $`\eta`$ is the step length. Using a random handful of examples (a mini-batch) to feel the slope is cheaper than using all of them, at the cost of a wobbly sense of direction.
 

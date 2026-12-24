@@ -1,6 +1,6 @@
 # 📐 The math, line by line
 
-<a href="https://Normansrule.github.io/transparent-transformer-llm/math.html"><img src="../assets/math_descent.svg" width="100%" alt="Three optimizers on the same long, thin valley: tuned momentum swings wide then converges fastest, plain gradient descent zig-zags, Adam is slowest on this clean quadratic"></a>
+<a href="https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/math.html"><img src="../assets/math_descent.svg" width="100%" alt="Three optimizers on the same long, thin valley: tuned momentum swings wide then converges fastest, plain gradient descent zig-zags, Adam is slowest on this clean quadratic"></a>
 
 The [lessons](../stages/) explain **what** each part of the model does. This track derives **exactly how**: every equation the code computes, from the perceptron's update rule to the gradient of DPO, with worked numbers. Nothing is hand-waved, and nothing is taken on trust: [`verify.py`](verify.py) re-checks **every claim on these pages** against this repository's own code or an independent finite difference, and runs in the test suite.
 
@@ -15,7 +15,7 @@ The [lessons](../stages/) explain **what** each part of the model does. This tra
 
 <img src="../assets/math_perceptron.svg" width="100%" alt="The OR perceptron's decision boundary after each of its five mistakes, ending at x1 + x2 = 1">
 
-**Try the equations, live:** the [math lab](https://Normansrule.github.io/transparent-transformer-llm/math.html) trains a perceptron one update at a time, races six optimizers across a loss surface you choose, turns softmax and cross-entropy into sliders, and steps through backpropagation by hand on a network with 6 weights.
+**Try the equations, live:** the [math lab](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/math.html) trains a perceptron one update at a time, races six optimizers across a loss surface you choose, turns softmax and cross-entropy into sliders, and steps through backpropagation by hand on a network with 6 weights.
 
 ## Notation used throughout
 

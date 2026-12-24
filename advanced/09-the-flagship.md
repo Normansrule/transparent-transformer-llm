@@ -50,7 +50,7 @@ Where its 4,724,480 parameters go:
 | 6 SwiGLU MLPs (256 → 683 → 256) | 3,147,264 | 67% |
 | norms | 3,328 | 0.1% |
 
-You can rebuild this count in the [parameters explorer](https://Normansrule.github.io/transparent-transformer-llm/parameters.html) (preset "our flagship"). It is 1.7 times the largest model of [advanced 1](01-more-parameters.md).
+You can rebuild this count in the [parameters explorer](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/parameters.html) (preset "our flagship"). It is 1.7 times the largest model of [advanced 1](01-more-parameters.md).
 
 To know whether the hybrid design helps, it needs a fair rival. The rival has the same size, the same data and the same 3,000 training steps, but attention in all six blocks. Both also face a prediction. In advanced 1, six GPT-2-style models from 39 thousand to 2.8 million parameters trained with this same budget. A curve through them fits all six within 0.005:
 
@@ -154,7 +154,7 @@ Average held-out loss over each band of positions; lower is better.
 
 ## Run it in your browser
 
-The [advanced lab](https://Normansrule.github.io/transparent-transformer-llm/advanced.html#flagship) runs the flagship on your own device. Nothing is sent anywhere. Four tricks make it fit and run fast:
+The [advanced lab](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/advanced.html#flagship) runs the flagship on your own device. Nothing is sent anywhere. Four tricks make it fit and run fast:
 
 - **Fewer bits per weight.** Each weight is stored as a small whole number plus a shared scale: weight ≈ whole number × scale. With 8 bits the whole numbers run from −127 to 127; with 4 bits only from −7 to 7. The lab offers both downloads (see the table below).
 - **One token at a time, with a cache** ([advanced 3](03-kv-cache.md)). The attention blocks keep the keys and values of the last 64 tokens. The recurrence blocks keep one state of 256 numbers each.
@@ -352,7 +352,7 @@ Full fine-tuning changes all 4.7 million weights. A browser that already has the
 - **It ships as a 1.8 MB add-on.** [`tools/export_chat.py`](../tools/export_chat.py) writes A and B as 16-bit floats. The lab downloads them with the 8-bit flagship, adds A·B to each matrix and rounds to 8 bits again. The lab runs the 4,800-step add-on: after the rounding it still gets 100% of real names, 98% of swapped and 86% of made-up ones. A test checks that the browser gives the same answers as Python.
 - **The gradient needs no new code.** The model already computes the gradient of each full matrix. By the chain rule, A's gradient is that times Bᵀ, and B's is Aᵀ times it. Real LoRA libraries skip the full gradient to save memory; the numbers are the same.
 
-Try it in the [advanced lab](https://Normansrule.github.io/transparent-transformer-llm/advanced.html#flagship), or: `python -m transparent_transformer.flagship_chat --ask '"Yes," said Elinor, smiling.'` (no training needed: it uses the add-on in `docs/`).
+Try it in the [advanced lab](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/advanced.html#flagship), or: `python -m transparent_transformer.flagship_chat --ask '"Yes," said Elinor, smiling.'` (no training needed: it uses the add-on in `docs/`).
 
 ## What it writes
 

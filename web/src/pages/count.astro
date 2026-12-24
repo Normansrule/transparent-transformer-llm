@@ -1,0 +1,112 @@
+---
+// Track E: count any transformer. Every parameter count on this page comes from web/public/js/count.js, the same file
+// the browser runs. tests/test_count_lesson.py checks its two counters against the Python package's; here the build
+// checks every preset with a published total, to the digit, and stops if one differs.
+import fs from "node:fs";
+import path from "node:path";
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Quiz from "../components/Quiz.astro";
+import { ROOT, pySource } from "../lib/data.js";
+
+const w: any = {};
+new Function("window", fs.readFileSync(path.join(ROOT, "web/public/js/count.js"), "utf-8"))(w);
+const C = w.COUNT, P = C.PRESETS as any[];
+for (const p of P) if (p.published !== null && C.count(p).total !== p.published) throw new Error(`count: ${p.name} counts ${C.count(p).total}, published ${p.published}`);
+const by = (k: string) => { const p = P.find(x => x.key === k); if (!p) throw new Error(`count: no preset ${k}`); return p; };
+const n = (v: number) => v.toLocaleString("en"), bn = (v: number) => (v / 1e9).toFixed(1) + " billion";
+const g2 = by("gpt2"), c2 = C.count(g2), l3 = by("llama-3-8b"), c3 = C.count(l3), mx = by("mixtral-8x7b"), cm = C.count(mx), g3 = C.count(by("gpt3")), les = C.count(by("lesson"));
+const share = (c: any, k: string) => Math.round(100 * c[k] / c.total) + "%";
+const { d, L, dff, vocab: V, ctx } = g2;
+const code = ["# transparent_transformer/open_model.py, class OpenConfig", "    " + pySource("transparent_transformer/open_model.py", "n_params")].join("\n");
+const kv3 = C.kvPerToken(l3), kv2 = C.kvPerToken(by("llama-2-7b"));
+const quiz = [
+  { q: `GPT-2 small has ${n(c2.total)} parameters. Doubling its width d from ${d} to ${2 * d} roughly does what to its blocks?`, options: ["Multiplies them by about 4", "Doubles them", "Adds a few thousand", "Nothing; only the vocabulary matters"], answer: 0,
+    why: `Every matrix in a block is d × d or d × 4d, so its size grows with d². Doubling the number of blocks only doubles them.` },
+  { q: `Mixtral 8x7B has ${bn(cm.total)} parameters but uses ${bn(cm.active)} for each token. Why?`, options: ["Each token goes through 2 of the 8 expert MLPs, so 6 of them do no work for it", "Most weights are zero", "Attention is skipped for most tokens", "It is quantised to 4 bits"], answer: 0,
+    why: `A router picks 2 experts per token. All 8 must sit in memory, but the compute per token is that of a ${bn(cm.active)} model.` },
+  { q: `Llama 2 7B keeps ${n(kv2)} bytes of keys and values per token; Llama 3 8B keeps ${n(kv3)}. What changed?`, options: ["Grouped-query attention: 8 key/value heads shared by 32 query heads", "A smaller vocabulary", "Fewer blocks", "Rotary positions"], answer: 0,
+    why: `Both have 32 blocks of width 4,096. Llama 3 stores keys and values for 8 heads instead of 32, a quarter of the cache.` },
+  { q: `In the lesson model, the token table is ${share(les, "embedding")} of all parameters; in Llama 3 70B it is ${share(C.count(by("llama-3-70b")), "embedding")}. Why the difference?`, options: ["The blocks grow with width squared and depth; the table only with width", "Big models have smaller vocabularies", "Big models share the table", "The lesson model has no blocks"], answer: 0,
+    why: "Vocabulary × width grows slowly next to blocks × width². Small models are mostly table, big ones mostly MLP." },
+];
+---
+<Textbook id="count" hl="Count any transformer:" rest="every parameter, to the digit" description="Track E: the parameters of any transformer, counted from its shape alone, part by part. GPT-2, Llama 2 and 3, Mistral, Qwen2.5 and Mixtral reproduced to the digit, stacked block by block, and checked against your memory." minutes={12} needs="lesson Scale" syms={[]} model={false} foot={"Every count comes from <code>count.js</code>. The build checks each preset's published total to the digit; a test checks both counters against the Python package's."} scripts={["js/count.js", "js/play.js", "js/e-count.js"]}>
+  <TbAngle k="intuition">
+    <p>A transformer is a stack of the same block, a table of token vectors at the bottom and a layer that turns vectors back into scores at the top. Every <strong class="hl">parameter</strong> is one number in one of those matrices. So you can count them all from the shape alone: the vocabulary, the width, the number of blocks and the size of the MLP.</p>
+    <p>That is how the lesson model has exactly {n(les.total)} parameters and GPT-2 small {n(c2.total)}. The same count, with three LLaMA-style changes, gives Llama 3 8B's {n(c3.total)}. A <strong class="hl">mixture of experts</strong> (MoE) such as Mixtral keeps several MLPs per block and sends each token through only some of them: {bn(cm.total)} stored, {bn(cm.active)} used per token.</p>
+    <p>The count tells you what a model needs: memory for the weights (2 bytes each at 16 bits), and memory for the <strong class="hl">key/value cache</strong> that grows with every token it reads.</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <div class="explorer">
+      <h3 class="pic-h">Stack the blocks</h3>
+      <p class="pic-sub">Press Play: the bar fills part by part, from the token table through every block to the output layer, and the counter adds up. Each block is attention, then the MLP, then its norms, in the colours of the key.</p>
+      <div class="seg wrap" role="group" aria-label="Which model" id="ct-pick"><span class="seg-l">Model</span>{["lesson", "gpt2", "llama-3-8b", "mixtral-8x7b", "llama-3-70b"].map((k, i) => <button type="button" data-k={k} aria-pressed={String(i === 1)}>{by(k).name}</button>)}</div>
+      <div class="row-btns"><button type="button" class="btn primary press" id="ct-play">Play the count</button></div>
+      <p class="ct-total" id="ct-total" aria-hidden="true"></p>
+      <canvas id="ct-bar" width="720" height="120" role="img" aria-labelledby="ct-cap"></canvas>
+      <ul class="sc-key" id="ct-key"></ul>
+      <p class="status" id="ct-cap" aria-live="polite"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>GPT-2 style (the lesson model's design), with width <Eq inline t="d" />, MLP width <Eq inline t="f" />, <Eq inline t="L" /> blocks, vocabulary <Eq inline t="V" /> and context <Eq inline t="C" />:</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`N = \underbrace{Vd + Cd}_{\text{tables}} + L\,\big(\underbrace{4d^2 + 4d}_{\text{attention}} + \underbrace{2df + f + d}_{\text{MLP}} + \underbrace{4d}_{\text{2 LayerNorms}}\big) + 2d`} label="N equals V d plus C d, plus L times attention, MLP and norms, plus 2 d for the final norm" /><p>The output layer reuses the token table (weight tying), so it adds nothing.</p></li>
+    </ol>
+    <p>LLaMA style, with <Eq inline t="H" /> query heads and <Eq inline t={String.raw`H_{kv}`} /> key/value heads of width <Eq inline t={String.raw`d_h`} />, and <Eq inline t="E" /> experts of which <Eq inline t="k" /> are used:</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`N = Vd\,(1 + [\text{untied}]) + L\,\big(\underbrace{2 H d_h d + 2 H_{kv} d_h d}_{\text{attention}} + \underbrace{E \cdot 3df + [E>1]\,dE}_{\text{MLP and router}} + 2d\big) + d`} label="N equals V d, twice if untied, plus L times attention, experts and router, and two RMSNorm gains, plus d" /><p>No position table (RoPE rotates instead), no biases, RMSNorm has a gain only, and SwiGLU has three matrices.</p></li>
+      <li><Eq t={String.raw`N_{\text{active}} = N - L\,(E - k)\cdot 3df`} label="N active equals N minus L times E minus k times 3 d f" /><p>The experts a token skips do no work for it.</p></li>
+      <li><Eq t={String.raw`\text{cache per token} = 2 \cdot L \cdot H_{kv}\, d_h \cdot \text{bytes}`} label="cache per token equals 2 times L times H kv d h times bytes" /><p>A key and a value for every block. Grouped-query attention shrinks it by <Eq inline t={String.raw`H / H_{kv}`} />.</p></li>
+    </ol>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>GPT-2 small: <Eq inline t={`V = ${n(V)}`} />, <Eq inline t={`C = ${n(ctx)}`} />, <Eq inline t={`d = ${d}`} />, <Eq inline t={`f = ${n(dff)}`} />, <Eq inline t={`L = ${L}`} />.</p>
+    <ol class="walk">
+      <li><b>Token table.</b> <Eq inline t={`${n(V)} \\times ${d} = ${n(c2.embedding)}`} />.</li>
+      <li><b>Position table.</b> <Eq inline t={`${n(ctx)} \\times ${d} = ${n(c2.positions)}`} />.</li>
+      <li><b>Attention, one block.</b> Query, key and value <Eq inline t={`3 \\times ${d}^2 + 3 \\times ${d}`} />, output <Eq inline t={`${d}^2 + ${d}`} />: <Eq inline t={`${n(c2.block.attention)}`} />.</li>
+      <li><b>MLP, one block.</b> <Eq inline t={`${d} \\times ${n(dff)} + ${n(dff)} + ${n(dff)} \\times ${d} + ${d} = ${n(c2.block.mlp)}`} />.</li>
+      <li><b>Two LayerNorms.</b> A gain and a bias each: <Eq inline t={`4 \\times ${d} = ${n(c2.block.norms)}`} />.</li>
+      <li><b>All blocks.</b> <Eq inline t={`${L} \\times ${n(c2.block.attention + c2.block.mlp + c2.block.norms)} = ${n(c2.attention + c2.mlp + c2.norms - 2 * d)}`} />, plus the final LayerNorm, <Eq inline t={`${2 * d}`} />.</li>
+      <li><b>Total.</b> <Eq inline t={`${n(c2.embedding)} + ${n(c2.positions)} + ${n(c2.attention + c2.mlp + c2.norms - 2 * d)} + ${2 * d} = ${n(c2.total)}`} />, the published size of GPT-2 small.</li>
+    </ol>
+    <p>The same recipe on GPT-3's shape gives {n(g3.total)}, which its paper rounds to 175 billion.</p>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>The Python package counts open models from their configuration the same way. The browser's <code>count.js</code> must agree with it for every open model in the course.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Does it fit? Pick the memory you have, how many bits each weight is stored in, and how long a text the model must hold. Each bar is the weights plus the key/value cache (kept at 16 bits).</p>
+    <div class="try">
+      <div class="seg wrap" role="group" aria-label="Memory" id="ft-mem"><span class="seg-l">Memory</span>{[8, 16, 24, 80].map((g, i) => <button type="button" data-g={g} aria-pressed={String(i === 1)}>{g} GB</button>)}</div>
+      <div class="seg wrap" role="group" aria-label="Bits per weight" id="ft-bits"><span class="seg-l">Weights</span>{[16, 8, 4].map((b, i) => <button type="button" data-b={b} aria-pressed={String(i === 0)}>{b}-bit</button>)}</div>
+      <label class="lbl" for="ft-ctx"><span>Text held: <b id="ft-ctx-v"></b> tokens</span><input type="range" id="ft-ctx" min="0" max="1000" step="1" value="500"></label>
+      <div class="ct-fit" id="ft-rows" aria-live="polite"></div>
+      <p class="note" id="ft-note"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="count" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Radford, A. et al. (2019). <cite>Language Models are Unsupervised Multitask Learners</cite>. OpenAI. GPT-2's shapes. <a href="https://huggingface.co/openai-community/gpt2">huggingface.co/openai-community/gpt2</a></li>
+    <li>Brown, T. et al. (2020). <cite>Language Models are Few-Shot Learners</cite>. Table 2.1, GPT-3's shapes. <a href="https://arxiv.org/abs/2005.14165">arXiv:2005.14165</a></li>
+    <li>Touvron, H. et al. (2023). <cite>Llama 2: Open Foundation and Fine-Tuned Chat Models</cite>. <a href="https://arxiv.org/abs/2307.09288">arXiv:2307.09288</a></li>
+    <li>Grattafiori, A. et al. (2024). <cite>The Llama 3 Herd of Models</cite>. Table 3, the 8B and 70B shapes. <a href="https://arxiv.org/abs/2407.21783">arXiv:2407.21783</a></li>
+    <li>Jiang, A. Q. et al. (2023). <cite>Mistral 7B</cite>. <a href="https://arxiv.org/abs/2310.06825">arXiv:2310.06825</a>; and (2024) <cite>Mixtral of Experts</cite>. <a href="https://arxiv.org/abs/2401.04088">arXiv:2401.04088</a></li>
+    <li>Qwen Team (2024). <cite>Qwen2.5 Technical Report</cite>. <a href="https://arxiv.org/abs/2412.15115">arXiv:2412.15115</a></li>
+    <li>Ainslie, J. et al. (2023). <cite>GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints</cite>. <a href="https://arxiv.org/abs/2305.13245">arXiv:2305.13245</a></li>
+    <li>Published totals: the parameter count each model's Hugging Face page reports from its weight files.</li>
+  </ol>
+</Textbook>

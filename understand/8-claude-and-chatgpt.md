@@ -62,4 +62,4 @@ It costs a few cents per run. Model names change often, so check each provider's
 
 
 > [!TIP]
-> **Test yourself:** the [claude and chatgpt flashcards](https://Normansrule.github.io/transparent-transformer-llm/flashcards.html#claude-and-chatgpt) take about five minutes. They are also readable [right here on GitHub](../flashcards/README.md#claude-and-chatgpt).
+> **Test yourself:** the [claude and chatgpt flashcards](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/flashcards.html#claude-and-chatgpt) take about five minutes. They are also readable [right here on GitHub](../flashcards/README.md#claude-and-chatgpt).

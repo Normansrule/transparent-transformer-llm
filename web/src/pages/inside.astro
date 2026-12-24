@@ -1,0 +1,141 @@
+---
+// Track E: look inside. Two interpretability methods on the lesson model, from transparent_transformer/interpret.py:
+// causal tracing (activation patching) and a sparse autoencoder on block 1's MLP neurons. The recorded results are
+// docs/inside.js. At build time every recorded patch (12 city pairs × 105 places) is rerun with TB.forward's patch
+// option and must match the Python record; tests/test_inside_lesson.py checks the shipped autoencoder in Python.
+import fs from "node:fs";
+import path from "node:path";
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Quiz from "../components/Quiz.astro";
+import { ROOT, model, pySource } from "../lib/data.js";
+
+const src = fs.readFileSync(path.join(ROOT, "docs/inside.js"), "utf-8");
+const I = JSON.parse(src.slice(src.indexOf("{"), src.lastIndexOf("}") + 1));
+const M = model(), E = M.Engine, TB = M.TB, D = E.config.d_model, L = E.config.n_layers;
+const text = (c: string) => E.encode(E.formatPrompt(`What is ${c} like in summer?`) + ` In summer ${c} is usually`);
+let worst = 0;
+const runs = I.trace.pairs.map((p: any) => {
+  const ia = text(p.clean), ib = text(p.corrupt), ta = E.encode(p.clean_word)[0], tb = E.encode(p.corrupt_word)[0];
+  if (ib.length !== p.pieces.length) throw new Error(`inside: ${p.corrupt} tokenizes differently from the record`);
+  const C: any = {}, la = TB.forward(ia, { cache: C }).logits, lb = TB.forward(ib).logits;
+  const dc = la[ta] - la[tb], dd = lb[ta] - lb[tb], rec = (lg: Float64Array) => (lg[ta] - lg[tb] - dd) / (dc - dd + 1e-9);
+  for (const k of ["resid", "attn", "mlp"]) p[k].forEach((row: number[], l: number) => row.forEach((v: number, t: number) => {
+    const g = TB.forward(ib, { patch: { kind: k, layer: l, pos: t, vec: C[k][l].slice(t * D, t * D + D) } }).logits;
+    worst = Math.max(worst, Math.abs(rec(g) - v));
+  }));
+  return { p, ia, ib, ta, tb, la, lb, C };
+});
+if (!(worst < 1e-5)) throw new Error(`inside: the browser's patching differs from the Python record by ${worst}`);
+
+// By hand: pair 0, the stream entering block 1 at the last position
+const h0 = runs[0], T = h0.ib.length, last = T - 1;
+const hp = TB.forward(h0.ib, { patch: { kind: "resid", layer: 1, pos: last, vec: h0.C.resid[1].slice(last * D, last * D + D) } }).logits;
+const f2 = (v: number) => v.toFixed(2), pc = (v: number) => Math.round(100 * v) + "%";
+const dC = h0.la[h0.ta] - h0.la[h0.tb], dX = h0.lb[h0.ta] - h0.lb[h0.tb], dP = hp[h0.ta] - hp[h0.tb], r0 = (dP - dX) / (dC - dX);
+const w = (s: string) => s.trim();
+const A = I.trace.average, city = [4, 12];
+const pieces = I.trace.pieces as string[];
+const n = I.trace.pairs.length;
+const live = I.features.filter((f: any) => f.freq > 0).length;
+const sweep = I.sweep as any[];
+const code = ["# transparent_transformer/interpret.py", pySource("transparent_transformer/interpret.py", "run"), "", "", pySource("transparent_transformer/interpret.py", "trace")].join("\n");
+
+const quiz = [
+  { q: `Pasting the stream entering block 0 at the city token brings back ${pc(A.resid[0][12])} of the answer. Pasting it at the last position brings back ${pc(A.resid[0][last])}. Why?`,
+    options: ["Before block 0 runs, each position holds only its own token, and the last token is the same word in both sentences", "The last position is masked", "Patching only works on cities", "The city token is copied to the end before the model starts"], answer: 0,
+    why: `Entering block 0, the stream is just the token and its position. The last token ("${w(pieces[last])}") is the same in both sentences, so its vector is identical and pasting it changes nothing.` },
+  { q: `Entering block 1, pasting the last position alone brings back ${pc(A.resid[1][last])}. Patching block 0's attention output there brings back ${pc(A.attn[0][last])}. What moved the fact?`,
+    options: ["Block 0's attention, which copied information from the city tokens to the last position", "Block 1's MLP", "The embedding", "Layer norm"], answer: 0,
+    why: "Attention is the only part that moves information between positions. The patched attention output at the last position already carries most of what the stream there holds." },
+  { q: `The sparse autoencoder explains ${pc(I.explained_variance)} of the neurons' activity with about ${I.l0.toFixed(1)} of 512 features per token. What does the sparsity penalty trade?`,
+    options: ["Fewer active features are easier to read but explain less", "More features always explain less", "The penalty only changes training speed", "Sparsity makes the model itself smaller"], answer: 0,
+    why: `The recorded sweep: penalty ${sweep[0].lambda} explains ${pc(sweep[0].explained)} with ${sweep[0].l0.toFixed(0)} active; penalty ${sweep[sweep.length - 1].lambda} explains ${pc(sweep[sweep.length - 1].explained)} with ${sweep[sweep.length - 1].l0.toFixed(0)}.` },
+  { q: `Raw neurons are "single-minded" ${pc(I.purity_neurons)} of the time, features ${pc(I.purity_features)}. What does that mean?`,
+    options: ["A feature's strongest activations land on one word more often than a neuron's do", "Features are faster to compute", "Neurons are broken", "The model was retrained with features"], answer: 0,
+    why: "Single-minded is the share of a unit's 20 strongest activations on its most common word. The model is unchanged; the autoencoder only re-describes block 1's neurons." },
+];
+---
+<Textbook id="inside" hl="Look inside:" rest="where facts live" description="Track E: causal tracing finds where the lesson model carries a fact about a city, and a sparse autoencoder turns its tangled MLP neurons into readable features. Rerun in your browser and checked against the Python record." minutes={14} needs="stages 5 to 8" syms={[]} foot={"Your browser reruns the tracing; the build reruns all 1,260 recorded patches. The autoencoder is recorded by <code>interpret.py</code>."} scripts={["../inside.js", "js/play.js", "js/e-inside.js"]}>
+  <TbAngle k="intuition">
+    <p>Ask the lesson model "What is {I.trace.pairs[0].clean} like in summer?" and it answers that it is usually <code>{w(I.trace.pairs[0].clean_word)}</code>. Ask about {I.trace.pairs[0].corrupt} and it says <code>{w(I.trace.pairs[0].corrupt_word)}</code>. Somewhere inside, the city has to turn into the weather. Where?</p>
+    <p><strong class="hl">Causal tracing</strong> answers it by surgery. Run both sentences. Then run the {I.trace.pairs[0].corrupt} sentence again, but paste in <em>one</em> vector from the {I.trace.pairs[0].clean} run. If the answer swings back to <code>{w(I.trace.pairs[0].clean_word)}</code>, that vector carried the fact. Averaged over {n} city pairs, the fact starts on the city's tokens, and by the stream entering block 1 most of it ({pc(A.resid[1][last])}) has moved to the last position. Block 0's attention moved it there.</p>
+    <p>The second method reads the neurons. Each of block 1's 256 neurons fires for a mix of things, which makes them hard to name. A <strong class="hl">sparse autoencoder</strong> rewrites each token's 256 values as a few of 512 learned <strong class="hl">features</strong>, about {I.l0.toFixed(1)} at a time. {I.concepts["city names"].length} of them fire for city names, {I.concepts.numbers.length} for numbers and {I.concepts["sky words"].length} for weather words.</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <div class="explorer">
+      <h3 class="pic-h">Causal tracing, one patch at a time</h3>
+      <p class="pic-sub">Press Play: your browser pastes one vector at a time from the first city's run into the second's, and colours the cell by how much of the first city's answer comes back. 100 means all of it. Pink is the first city's answer, blue a push the other way.</p>
+      <div class="ins-ctl">
+        <label class="lbl" for="tr-pair"><span>City pair</span><select id="tr-pair">{I.trace.pairs.map((p: any, i: number) => <option value={i}>{p.clean} ({w(p.clean_word)}) into {p.corrupt} ({w(p.corrupt_word)})</option>)}</select></label>
+        <div class="seg wrap" role="group" aria-label="What to patch" id="tr-view"><span class="seg-l">Patch</span><button type="button" data-v="resid" aria-pressed="true">the stream</button><button type="button" data-v="attn" aria-pressed="false">attention outputs</button><button type="button" data-v="mlp" aria-pressed="false">MLP outputs</button></div>
+      </div>
+      <div class="row-btns"><button type="button" class="btn primary press" id="tr-play">Play the trace</button></div>
+      <canvas id="tr" width="720" height="200" role="img" aria-labelledby="tr-cap"></canvas>
+      <p class="status" id="tr-cap" aria-live="polite"></p>
+      <h3 class="pic-h">Neurons and features</h3>
+      <p class="pic-sub">One token's 256 neurons in block 1's MLP (top), and the same values rewritten as the autoencoder's 512 features (bottom). Most features are zero; the few that fire are named after the word they fire on most.</p>
+      <div class="follow" id="sae-toks" role="group" aria-label="Which token"></div>
+      <canvas id="sae" width="720" height="240" role="img" aria-labelledby="sae-cap"></canvas>
+      <p class="status" id="sae-cap"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>Causal tracing (also called activation patching). Let <Eq inline t="z_a" /> and <Eq inline t="z_b" /> be the scores of the two answer words, and <Eq inline t={String.raw`\Delta = z_a - z_b`} />:</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`\text{recovered} = \frac{\Delta_{\text{patched}} - \Delta_{\text{corrupt}}}{\Delta_{\text{clean}} - \Delta_{\text{corrupt}}}`} label="recovered equals delta patched minus delta corrupt, over delta clean minus delta corrupt" /><p>0 means the patch changed nothing; 1 means it brought back the clean run's answer in full.</p></li>
+    </ol>
+    <p>The sparse autoencoder, on a token's neuron outputs <Eq inline t={String.raw`h \in \mathbb{R}^{256}`} /> (scaled by a fixed number first):</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`f = \operatorname{ReLU}\big((h - b_{\text{dec}})\,W_{\text{enc}} + b_{\text{enc}}\big) \in \mathbb{R}^{512}`} label="f equals ReLU of h minus b dec, times W enc, plus b enc" /><p>The features. The ReLU (rectified linear unit) keeps only the positive ones.</p></li>
+      <li><Eq t={String.raw`\hat h = f\,W_{\text{dec}} + b_{\text{dec}}, \qquad \mathcal{L} = \lVert h - \hat h \rVert^2 + \lambda \textstyle\sum_k f_k`} label="h hat equals f W dec plus b dec; the loss is the squared error plus lambda times the sum of f" /><p>Rebuild <Eq inline t="h" /> from the features, and pay <Eq inline t={String.raw`\lambda`} /> for every unit of feature activity. Rows of <Eq inline t={String.raw`W_{\text{dec}}`} /> are kept at length 1, so a feature cannot cheat by shrinking.</p></li>
+    </ol>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>Pair 1, {I.trace.pairs[0].clean} into {I.trace.pairs[0].corrupt}: paste the stream entering block 1 at the last position (<code>{w(pieces[last])}</code>). The scores are for <code>{w(I.trace.pairs[0].clean_word)}</code> (<Eq inline t="z_a" />) and <code>{w(I.trace.pairs[0].corrupt_word)}</code> (<Eq inline t="z_b" />):</p>
+    <ol class="walk">
+      <li><b>Clean run.</b> <Eq inline t={`\\Delta_{\\text{clean}} = ${f2(h0.la[h0.ta])} - (${f2(h0.la[h0.tb])}) = ${f2(dC)}`} />.</li>
+      <li><b>Corrupt run.</b> <Eq inline t={`\\Delta_{\\text{corrupt}} = ${f2(h0.lb[h0.ta])} - (${f2(h0.lb[h0.tb])}) = ${f2(dX)}`} />.</li>
+      <li><b>Patched run.</b> <Eq inline t={`\\Delta_{\\text{patched}} = ${f2(hp[h0.ta])} - (${f2(hp[h0.tb])}) = ${f2(dP)}`} />.</li>
+      <li><b>Recovered.</b> <Eq inline t={`\\frac{${f2(dP)} - (${f2(dX)})}{${f2(dC)} - (${f2(dX)})} = ${r0.toFixed(3)}`} />, so {pc(r0)} of the clean answer comes back from this one vector of {D} numbers.</li>
+    </ol>
+    <p class="ok-line" id="hand-ok">Rechecking this patch in your browser…</p>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>The forward pass with a patch, and the tracing loop, from the Python package. Your browser runs the same patch through <code>TB.forward(ids, &#123; patch &#125;)</code>.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Do your own surgery: pick a city pair, a place and a token, and see how the two answer words move. Grey bars are the {I.trace.pairs[0].corrupt} run without a patch.</p>
+    <div class="try">
+      <div class="ins-ctl">
+        <label class="lbl" for="pt-pair"><span>City pair</span><select id="pt-pair">{I.trace.pairs.map((p: any, i: number) => <option value={i}>{p.clean} into {p.corrupt}</option>)}</select></label>
+        <label class="lbl" for="pt-kind"><span>Place</span><select id="pt-kind"><option value="resid.0">stream entering block 0</option><option value="attn.0">block 0 attention output</option><option value="mlp.0">block 0 MLP output</option><option value="resid.1" selected>stream entering block 1</option><option value="attn.1">block 1 attention output</option><option value="mlp.1">block 1 MLP output</option><option value="resid.2">stream entering the output</option></select></label>
+        <label class="lbl" for="pt-pos"><span>Token</span><select id="pt-pos"></select></label>
+      </div>
+      <div class="bars" id="pt-bars" aria-live="polite"></div>
+      <p class="note" id="pt-note"></p>
+      <h3 class="pic-h">Features on your own text</h3>
+      <form class="own" id="ft-form" autocomplete="off"><label for="ft-in" class="sr-only">Your own text</label><input id="ft-in" value="Live weather for Boston: 61 degrees, rainy. What is the weather in Boston?" maxlength="160" spellcheck="false"><button type="submit">Show features</button></form>
+      <p class="note">Each token's three strongest features, from block 1's MLP. Concept features (city names, numbers, weather words) are marked.</p>
+      <div class="ins-toks" id="ft-toks"></div>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="inside" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Meng, K. et al. (2022). <cite>Locating and Editing Factual Associations in GPT</cite>. NeurIPS. Causal tracing. <a href="https://arxiv.org/abs/2202.05262">arXiv:2202.05262</a></li>
+    <li>Heimersheim, S. and Nanda, N. (2024). <cite>How to use and interpret activation patching</cite>. <a href="https://arxiv.org/abs/2404.15255">arXiv:2404.15255</a></li>
+    <li>Bricken, T. et al. (2023). <cite>Towards Monosemanticity: Decomposing Language Models With Dictionary Learning</cite>. Anthropic. <a href="https://transformer-circuits.pub/2023/monosemantic-features">transformer-circuits.pub</a></li>
+    <li>Gao, L. et al. (2024). <cite>Scaling and evaluating sparse autoencoders</cite>. OpenAI. <a href="https://arxiv.org/abs/2406.04093">arXiv:2406.04093</a></li>
+  </ol>
+</Textbook>

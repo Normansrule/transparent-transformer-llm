@@ -1,0 +1,109 @@
+---
+// Track A, stage 3: slopes and the chain rule. GELU and its exact slope, checked by nudging; then the chain rule
+// through one real MLP neuron of the lesson model, checked by nudging one of its weights. tools/make_foundations.py
+// computes the numbers with the Python package; this page recomputes them from docs/model.js and stops if any differ.
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Sym from "../components/Sym.astro";
+import Quiz from "../components/Quiz.astro";
+import { pySource, pyMethod } from "../lib/data.js";
+import { F, M, W, D, check, f, gelu, geluSlope, layerNorm, promptIds } from "../lib/found.js";
+
+const G = F.gelu, CH = F.chain, h = 1e-4, FF = M.Engine.config.d_ff;
+const nudge = (fn: (v: number) => number, x: number) => (fn(x + h) - fn(x - h)) / (2 * h);
+G.forEach((r: any) => { check(gelu(r.x), r.g, 1e-9, `gelu(${r.x})`); check(geluSlope(r.x), r.slope, 1e-9, `slope(${r.x})`); check(nudge(gelu, r.x), r.nudge, 1e-7, `nudge(${r.x})`); });
+// the stream entering block 1's MLP at the last token, from the browser's own forward pass
+const ids = promptIds(), fw = M.TB.forward(ids), xa = Array.from(fw.streams[1].x.subarray(CH.pos * D, CH.pos * D + D) as Float64Array);
+const xh = layerNorm(xa, W["block0.ln2.g"], W["block0.ln2.b"]), j = CH.neuron, i = CH.input, Up = W["block0.mlp.up.W"], bu = W["block0.mlp.up.b"];
+const pre = (wij: number) => xh.reduce((s, v, k) => s + v * (k === i ? wij : Up[k * FF + j]), 0) + bu[j];
+const w0 = Up[i * FF + j], u = check(pre(w0), CH.u, 2e-5, "u"), xi = check(xh[i], CH.x_i, 2e-5, "x_i");
+const sg = check(geluSlope(u), CH.slope_gelu, 2e-5, "slope"), an = check(sg * xi, CH.analytic, 2e-5, "analytic");
+const nd = check(nudge(wij => gelu(pre(wij)), w0), CH.nudged, 2e-5, "nudged"), a = check(gelu(u), CH.h, 2e-5, "gelu(u)");
+const nParams = Object.values(W).reduce((s: number, v: any) => s + v.length, 0);
+if (nParams !== 153344) throw new Error(`lesson model has ${nParams} parameters`);
+const r1 = G.find((r: any) => r.x === 1);
+const code = ["# transparent_transformer/layers.py, class GELU", pyMethod("transparent_transformer/layers.py", "GELU", "forward"), "", pyMethod("transparent_transformer/layers.py", "GELU", "backward"),
+  "", "", "# tools/make_foundations.py", pySource("tools/make_foundations.py", "slope_by_nudging")].join("\n");
+const quiz = [
+  { q: `GELU(1) = ${f(r1.g)} and its slope there is ${f(r1.slope)}. About how much is GELU(1.01)?`, options: [f(r1.g + 0.01 * r1.slope), f(r1.g + r1.slope), f(r1.g + 0.01), f(r1.g * 1.01)], answer: 0,
+    why: `Nudge x by 0.01 and the output moves by about 0.01 × ${f(r1.slope)}. The true value is ${f(gelu(1.01))}.` },
+  { q: "Why nudge both ways, (f(x + h) − f(x − h)) / 2h, instead of one way?", options: ["The errors of the two sides cancel, so it is far more accurate for the same h", "It is faster", "One way gives the wrong sign", "It is the only definition"], answer: 0,
+    why: "The one-sided error shrinks like h; the two-sided error shrinks like h², because the curvature terms cancel." },
+  { q: `The chain rule says the slope of GELU(u) with respect to a weight is GELU′(u) × x_i = ${f(sg)} × ${f(xi)}. What is it?`, options: [f(an), f(sg + xi), f(sg), f(xi)], answer: 0,
+    why: "When one thing feeds another, their slopes multiply. Nudging the real weight gives the same number to seven digits." },
+  { q: "Why does training need slopes at all?", options: ["The slope of the loss for each weight says which way to move it, and how hard", "To draw the curves", "To make the model faster", "Only to check the code"], answer: 0,
+    why: `Gradient descent (stage B3) steps every weight against its slope. Backpropagation (stage D10) is the chain rule run backwards, giving all ${nParams.toLocaleString("en-GB")} slopes in one pass.` },
+];
+---
+<Textbook id="slopes" hl="Slopes and the chain rule:" rest="nudge it and see" description="Track A, stage 3: a slope says how much an output moves when you nudge an input; checked by nudging, then multiplied through one real neuron of the lesson model." minutes={11} needs="lesson A2" syms={["gelu", "fprime", "nudge", "mlp", "theta"]} foot={"Every number on this page is computed from the lesson model's weights (<code>docs/model.js</code>), at build time and again in your browser, and checked against the Python package by <code>tools/make_foundations.py</code>."} scripts={["js/plot2d.js", "js/play.js", "js/a-slopes.js"]}>
+  <TbAngle k="intuition">
+    <p>A <strong class="hl">slope</strong> answers one question: if I nudge the input a little, how much does the output move? Inside every neuron of the lesson model's multi-layer perceptron (MLP) sits <Sym k="gelu" t={String.raw`\mathrm{GELU}`} />, a smooth switch. At 1 its value is {f(r1.g)} and its slope is {f(r1.slope)}: nudge 1 up by 0.0001 and GELU rises by about 0.000108.</p>
+    <p>You never have to trust a formula for a slope. <strong class="hl">Nudge</strong> the input a tiny step each way and divide the change by the distance. For GELU at seven points the formula and the nudge agree to eight decimal places.</p>
+    <p>When one thing feeds another, their slopes <strong class="hl">multiply</strong>: that is the <strong class="hl">chain rule</strong>. In block 1 of the lesson model, neuron {j + 1} of {FF} adds up {D} inputs times {D} weights and passes the sum through GELU. How much does its output move per nudge of the weight from input {i + 1}? GELU's slope, {f(sg)}, times that input, {f(xi)}: {f(an)}. Nudging the real weight gives {f(nd)}. Training needs this number for every one of the model's weights, and backpropagation is the chain rule run backwards to get them all at once.</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <p>GELU (dark curve), the tangent with the exact slope (pink), and the line through the two nudged points (blue, dashed). Shrink the nudge and the two lines become one.</p>
+    <div class="explorer">
+      <div class="sliders">
+        <label class="lbl" for="s-x"><span>point <Eq inline t="x" /> = <b id="v-x"></b></span><input type="range" id="s-x" min="-3" max="3" step="0.05" value="-0.5"></label>
+        <label class="lbl" for="s-h"><span>nudge <Eq inline t="h" /> = <b id="v-h"></b></span><input type="range" id="s-h" min="0.01" max="1.5" step="0.01" value="1"></label>
+      </div>
+      <div class="row-btns"><button type="button" class="btn primary press" id="gl-play">Shrink the nudge</button></div>
+      <canvas id="gl" width="720" height="420" role="img" aria-labelledby="gl-cap"></canvas>
+      <p class="status" id="gl-cap" aria-live="polite"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <ol class="eqs">
+      <li><Eq t={String.raw`f'(x) = \lim_{h \to 0} \frac{f(x + h) - f(x - h)}{2h}`} label="f prime of x is the limit as h goes to zero of f of x plus h minus f of x minus h, over 2 h" /><p>The <Sym k="fprime" t="f'(x)" />, checked with a small <Sym k="nudge" t="h" /> instead of the limit.</p></li>
+      <li><Eq t={String.raw`\frac{d}{dw}\, g(u(w)) = g'(u) \cdot u'(w)`} label="the slope of g of u of w is g prime of u times u prime of w" /><p>The chain rule: slopes along a chain multiply.</p></li>
+      <li><Eq t={String.raw`u = \sum_{k} \hat{x}_k W_{kj} + b_j \;\Rightarrow\; \frac{\partial u}{\partial W_{ij}} = \hat{x}_i`} label="u is the sum over k of x hat k times W k j plus b j, so the slope of u with respect to W i j is x hat i" /><p>A weight multiplies one input, so the slope of the sum for that weight is the input.</p></li>
+      <li><Eq t={String.raw`\mathrm{GELU}(u) = \tfrac{1}{2}u\left(1 + \tanh\!\big(a(u + 0.044715\,u^3)\big)\right), \quad a = 0.79788`} label="GELU of u is one half u times one plus tanh of a times u plus 0.044715 u cubed, with a about 0.79788" /><p>The tanh form the model uses; <Eq inline t="a" /> is the square root of 2 over pi. Its slope is the formula in the code below.</p></li>
+    </ol>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>GELU and its slope at seven points, by the formula and by nudging with <Eq inline t={String.raw`h = 10^{-4}`} />:</p>
+    <table class="tbl hand-t"><thead><tr><th scope="col"><Eq inline t="x" /></th><th scope="col">GELU(x)</th><th scope="col">slope, formula</th><th scope="col">slope, nudged</th></tr></thead>
+      <tbody>{G.map((r: any) => <tr><td>{r.x}</td><td>{f(r.g)}</td><td>{f(r.slope, 6)}</td><td>{f(r.nudge, 6)}</td></tr>)}</tbody></table>
+    <p>The chain rule through one neuron of block 1, at the last token of <em>{F.question}</em>:</p>
+    <ol class="walk">
+      <li><b>The sum.</b> Neuron {j + 1}'s {D} inputs times its {D} weights, plus its bias: <Eq inline t={String.raw`u = ${f(u)}`} />. It is the neuron that fires hardest here.</li>
+      <li><b>The switch.</b> <Eq inline t={String.raw`\mathrm{GELU}(${f(u)}) = ${f(a)}`} />, and its slope there is <Eq inline t={String.raw`${f(sg)}`} />.</li>
+      <li><b>One weight.</b> The weight from input {i + 1} (the largest input, <Eq inline t={String.raw`\hat{x}_{${i + 1}} = ${f(xi)}`} />) is {f(w0)}. Nudging it moves <Eq inline t="u" /> by <Eq inline t={String.raw`${f(xi)}`} /> per unit.</li>
+      <li><b>Multiply.</b> <Eq inline t={String.raw`${f(sg)} \times ${f(xi)} = ${f(an)}`} />.</li>
+      <li><b>Check.</b> Nudging that real weight by <Eq inline t={String.raw`\pm 10^{-4}`} /> and running the neuron again gives {f(nd)}.</li>
+    </ol>
+    <p class="ok-line" id="hand-ok"></p>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>The model's own GELU, forward and backward (backward is the slope times whatever slope arrives from above: the chain rule), and the nudge check.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>How small should the nudge be? Too big and the curve bends inside it; too small and the computer's rounding takes over. Up the side, the error of the nudged slope against the formula; along the bottom, nudges from 0.1 down to <Eq inline t={String.raw`10^{-12}`} />, one way (blue) and both ways (pink):</p>
+    <div class="try">
+      <div class="sliders">
+        <label class="lbl" for="e-x"><span>point <Eq inline t="x" /> = <b id="v-ex"></b></span><input type="range" id="e-x" min="-3" max="3" step="0.05" value="1"></label>
+        <label class="lbl" for="e-h"><span>nudge <Eq inline t="h" /> = <b id="v-eh"></b></span><input type="range" id="e-h" min="-12" max="-1" step="0.25" value="-4"></label>
+      </div>
+      <canvas id="err" width="720" height="380" role="img" aria-labelledby="err-cap"></canvas>
+      <p class="status" id="err-cap" aria-live="polite"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="slopes" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Hendrycks, D. and Gimpel, K. (2016). <cite>Gaussian Error Linear Units (GELUs)</cite>. <a href="https://arxiv.org/abs/1606.08415">arXiv:1606.08415</a></li>
+    <li>Strang, G. (1991). <cite>Calculus</cite>, chapters 2 and 4. Wellesley-Cambridge Press.</li>
+    <li>Nocedal, J. and Wright, S. (2006). <cite>Numerical Optimization</cite>, 2nd ed., section 8.1, finite-difference derivative approximations. Springer.</li>
+  </ol>
+</Textbook>

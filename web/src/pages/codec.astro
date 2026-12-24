@@ -1,0 +1,195 @@
+---
+// Track C: encode and decode, every decision measured. The raw question exactly as stored (code points, UTF-8 bytes),
+// the choice of unit (bytes, BPE after k merges, characters), the special tokens of the chat template, and every way
+// out (greedy, beam, temperature, top-k, top-p) back to bytes and text. Numbers come from the lesson model run with
+// docs/engine.js and from web/public/js/codec.js, the twin of transparent_transformer/codec.py; this build reruns
+// every one and stops if it differs from artifacts/codec.json. tests/test_codec.py checks Python against Node.
+import fs from "node:fs";
+import path from "node:path";
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Sym from "../components/Sym.astro";
+import Quiz from "../components/Quiz.astro";
+import { ROOT, read, pySource, model } from "../lib/data.js";
+
+const w: any = {};
+for (const f of ["web/public/js/codec.js", "web/public/data/slm_models.js", "web/public/js/slm.js"]) new Function("window", fs.readFileSync(path.join(ROOT, f), "utf-8"))(w);
+const CODEC = w.CODEC, SLM = w.SLM, REC = JSON.parse(read("artifacts/codec.json"));
+const E = model().Engine, cfg = E.config, Q = REC.question, END = E.encode("<|end|>")[0];
+const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
+const fail = (m: string) => { throw new Error("codec: " + m); };
+
+// 1. the raw input
+const raw = CODEC.raw(Q);
+if (!same(raw, REC.raw)) fail("the raw table differs from codec.py");
+const qBytes = raw.reduce((s: number, r: any) => s + r.bytes.length, 0);
+
+// 2. the unit: the lesson tokenizer after k merges (the browser's encodeUpTo against Python's prefix tokenizer)
+const text = read("data/pretrain.txt");
+const sweep = CODEC.sweep(E, text, REC.levels, cfg.d_model, cfg.context_length, Q);
+sweep.forEach((r: any, i: number) => { const p = REC.sweep[i]; for (const k of ["vocab", "q_tokens", "corpus_tokens", "q_ids", "embed_numbers", "q_scores"]) if (!same(r[k], p[k])) fail(`sweep ${r.merges} merges: ${k}`); });
+const corpusBytes = new TextEncoder().encode(text).length;
+sweep.forEach((r: any) => { r.q_pieces = r.q_ids.map((i: number) => E.piece(i)); r.q_bytes = r.q_ids.map((i: number) => CODEC.bytesOf(E, i)); });
+if (sweep[sweep.length - 1].q_bytes.flat().length !== qBytes) fail("the tokens do not cover the question's bytes");
+
+// 3. characters, bytes or BPE: the three tiny models of tiny_lm.py, total surprise on the same eight lines
+const bits: any = {};
+for (const k of ["char", "byte", "bpe"]) {
+  const m = SLM.load(k); let nats = 0, tok = 0, by = 0;
+  for (const line of m.lines) { const ids = m.tok.encode(line); nats += SLM.loss(SLM.forward(m.trained, ids.slice(0, -1), m.cfg), ids.slice(1)) * (ids.length - 1); tok += ids.length - 1; by += new TextEncoder().encode(line).length; }
+  const r = REC.bits[k];
+  if (Math.abs(nats - r.nats) > 1e-6 || tok !== r.tokens || by !== r.bytes) fail(`bits per byte for ${k}: ${nats} vs ${r.nats}`);
+  bits[k] = { vocab: m.tok.size, tokens: tok, bytes: by, nats, perTok: nats / tok, bpb: nats / Math.LN2 / by, params: Object.values(m.trained).reduce((s: number, a: any) => s + (Array.isArray(a[0]) ? a.length * a[0].length : a.length), 0) };
+}
+
+// 4. special tokens: the same question with and without the chat template
+const D = REC.decode, ids = E.encode(E.formatPrompt(Q)), wt = E.weights("aligned");
+if (!same(ids, D.prompt_ids)) fail("prompt ids");
+const gsteps = E.generate("aligned", ids, { temperature: 0, maxNew: 40 });
+const gIds = gsteps.map((s: any) => s.id);           // the browser keeps <|end|>; Python's generate drops it
+if (!same(gIds.filter((i: number) => i !== END), D.greedy_ids) || gIds[gIds.length - 1] !== END) fail("greedy answer");
+const bareIds = E.encode(Q), bare = E.generate("aligned", bareIds, { temperature: 0, maxNew: 40 });
+if (!same(bare.map((s: any) => s.id).filter((i: number) => i !== END), D.bare_new)) fail("the answer without the template");
+const special = Object.entries({ "<|user|>": 0, "<|assistant|>": 0, "<|end|>": 0 }).map(([k]) => ({ s: k, id: E.encode(k)[0] }));
+
+// 5. the way out: beams (checked against Python), then 20 seeded draws per sampling setting (browser engine only)
+const beams: any = {};
+for (const W of [1, 2, 4, 8]) {
+  const r = CODEC.beam(E, wt, ids, W, 40, END);
+  r.beams.forEach((b: any, i: number) => { const p = D.beams[W][i]; if (!same(b.ids, p.ids) || Math.abs(b.score - p.score) > 1e-4) fail(`beam ${W}, beam ${i}`); });
+  beams[W] = r.beams.map((b: any) => ({ score: b.score, n: b.ids.length + (b.done ? 1 : 0), text: E.decode(b.ids).trim(), done: b.done }));
+}
+const SET = [
+  { k: "greedy", label: "Greedy", o: { temperature: 0 } },
+  { k: "t07", label: "Temperature 0.7", o: { temperature: 0.7 } },
+  { k: "t10", label: "Temperature 1", o: { temperature: 1 } },
+  { k: "t13", label: "Temperature 1.3", o: { temperature: 1.3 } },
+  { k: "k5", label: "Top-k 5, τ 1", o: { temperature: 1, topK: 5 } },
+  { k: "p09", label: "Top-p 0.9, τ 1", o: { temperature: 1, topP: 0.9 } },
+];
+const greedyText = E.decode(D.greedy_ids.filter((i: number) => i !== END)).trim();
+const draws = SET.map(s => {
+  const n: Record<string, number> = {}; let lp = 0, kept = 0, len = 0;
+  for (let seed = 1; seed <= 20; seed++) { const r = CODEC.sample(E, wt, ids, s.o, seed, 40, END), t = E.decode(r.ids.filter((i: number) => i !== END)).trim(); n[t] = (n[t] || 0) + 1; lp += r.perToken; kept += r.kept; len += r.ids.length; }
+  const top = Object.entries(n).sort((a, b) => b[1] - a[1]);
+  return { ...s, distinct: top.length, greedy: n[greedyText] || 0, perToken: lp / 20, kept: kept / 20, len: len / 20, top: top.slice(0, 3) };
+});
+if (draws[0].distinct !== 1 || draws[0].greedy !== 20) fail("greedy must give one answer");
+const hot = draws.find(d => d.k === "t13")!, other = hot.top.find(([t]) => t !== greedyText);
+
+// 6. back to text: an emoji is four byte tokens; cut after two and UTF-8 cannot finish the character
+const emo = E.encode("🙂"), half = E.decode(emo.slice(0, 2));
+if (!same(emo, [240, 159, 153, 130]) || half !== "\uFFFD") fail("the emoji split");
+const ans = gIds.map((i: number) => ({ id: i, piece: i === END ? "<|end|>" : E.piece(i), bytes: i === END ? [] : CODEC.bytesOf(E, i) }));
+
+const K = (n: number) => n.toLocaleString("en"), f = (v: number, d = 2) => v.toFixed(d);
+const s0 = sweep[0], sN = sweep[sweep.length - 1];
+const data = { q: Q, raw, sweep, corpusBytes, bits, special, bare: E.decode(bare.filter((s: any) => s.id !== END).map((s: any) => s.id)).trim(), bareStopped: bare.some((s: any) => s.id === END),
+  greedy: greedyText, beams, draws, ans, emo, ctx: cfg.context_length, d: cfg.d_model, end: END, prompt: ids };
+const code = ["# transparent_transformer/codec.py", pySource("transparent_transformer/codec.py", "merge_sweep"), "", "", pySource("transparent_transformer/codec.py", "bits_per_byte"), "", "",
+  "# transparent_transformer/sampling.py", pySource("transparent_transformer/sampling.py", "beam_search")].join("\n");
+const quiz = [
+  { q: `The question is ${raw.length} characters. Why is it exactly ${qBytes} bytes in UTF-8?`, options: ["Every character in it is below U+0080, and UTF-8 stores those in one byte each", "UTF-8 always uses one byte per character", "The tokenizer removes the other bytes", "Spaces take no bytes"], answer: 0,
+    why: "Plain ASCII letters, digits, spaces and punctuation are code points 0 to 127, the one-byte row of UTF-8. “é” would add a second byte, an emoji three more." },
+  { q: `With 0 merges the question is ${s0.q_tokens} tokens; with all ${sN.merges} it is ${sN.q_tokens}. What does that buy?`, options: [`Shorter sequences: ${sN.q_tokens * (sN.q_tokens + 1) / 2} attention scores per head instead of ${s0.q_scores}, and the 64-token window holds about ${Math.round(sN.window_bytes)} bytes instead of 64`, "A more accurate model, for free", "Fewer weights", "Nothing: it is the same number of steps"], answer: 0,
+    why: `The cost is a bigger vocabulary: ${K(sN.embed_numbers)} embedding numbers instead of ${K(s0.embed_numbers)}, and rare words still fall back to bytes.` },
+  { q: "The three tiny models (characters, bytes, BPE) have very different loss per token but almost the same bits per byte. Why compare bits per byte?", options: ["A token is a different amount of text in each encoding; bits per byte measures the surprise per unit of the same text", "Bits per byte is always smaller", "Loss per token is wrong for BPE", "Bytes are what the model sees"], answer: 0,
+    why: `Total surprise on the eight lines is ${f(bits.char.nats)}, ${f(bits.byte.nats)} and ${f(bits.bpe.nats)} nats: the same information. BPE spreads it over ${bits.bpe.tokens} tokens instead of ${bits.char.tokens}, so each token carries more.` },
+  { q: "Beam search with width 8 found the same best answer as greedy. When can beam search beat greedy?", options: ["When a token that looks worse now leads to a much likelier ending, so the total log-probability is higher", "Never: greedy is always best", "Only when the temperature is high", "When the beam width is 1"], answer: 0,
+    why: "Greedy commits to the top token at every step. Beam search keeps several partial answers and compares their totals, so it can recover from a locally second-best choice. Here the model is sure enough that it never needs to." },
+  { q: "Why can decoding stop in the middle of a character?", options: ["A token can be part of a character's UTF-8 bytes; until the rest arrive there is no complete character to show", "Tokens are always whole characters", "Emoji are not in UTF-8", "The model forgets the end"], answer: 0,
+    why: "🙂 is four byte tokens (F0 9F 99 82). After two of them a decoder can only show the replacement character � until the last two arrive." },
+];
+---
+<Textbook id="codec" hl="Encode and decode:" rest="every decision, measured" description="Track C: the question exactly as stored (code points and UTF-8 bytes), the choices on the way in (bytes, characters, byte pair encoding with k merges, special tokens) and on the way out (greedy, beam, temperature, top-k, top-p, back to bytes), each measured on the real lesson model." minutes={16} needs="Every step of a small language model" syms={["b_i", "t_i", "vocab", "p", "tau", "topk", "topp"]} scripts={["js/codec.js", "js/why.js", "js/c-codec.js"]}>
+  <script type="application/json" id="cd-data" set:html={JSON.stringify(data)} />
+  <TbAngle k="intuition">
+    <p>Before a model sees a question, and after it has scored its answer, people made decisions. What is one unit of text? Which markers say who is speaking? Which of 768 possible next tokens is written down? Each choice has a price, and on this page every price is measured on the course's own models, not quoted.</p>
+    <p>It starts with the <strong class="hl">raw input</strong>: <q>{Q}</q> is {raw.length} characters, each a Unicode <strong class="hl">code point</strong> (<code>W</code> is U+0057), stored as {qBytes} <strong class="hl">bytes</strong> by UTF-8 (Unicode Transformation Format, 8-bit). Everything after that is a choice.</p>
+    <p>On the way in, byte pair encoding (BPE) cuts those {qBytes} bytes into {sN.q_tokens} tokens using {sN.merges} learned merges. Fewer merges mean longer sequences; more mean a bigger vocabulary. On the way out, greedy decoding gives <q>{greedyText}</q> every time; at temperature 1.3 the same model gave {hot.distinct} different answers in 20 draws{other ? <>, among them <q>{other[0]}</q></> : ""}.</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <p>Every number below is a button: press it to see the recipe that made it and the numbers it was made from.</p>
+    <div class="explorer cd">
+      <h3 class="pic-h">1 · The raw input, exactly as stored</h3>
+      <div class="seg wrap" role="group" aria-label="Show bytes as"><span class="seg-l">Bytes as</span><button type="button" data-base="hex" aria-pressed="true">hexadecimal</button><button type="button" data-base="dec" aria-pressed="false">decimal</button><button type="button" data-base="bin" aria-pressed="false">binary</button></div>
+      <div class="cd-raw" id="cd-raw"></div>
+      <p class="small" id="cd-raw-cap"></p>
+
+      <h3 class="pic-h">2 · Carried into tokens: choose the number of merges</h3>
+      <label class="lbl" for="cd-k"><span>Merges learned: <b id="cd-k-v"></b></span><input type="range" id="cd-k" min="0" max={REC.levels.length - 1} step="1" value={REC.levels.length - 1} aria-describedby="cd-k-help"></label>
+      <p class="small" id="cd-k-help">0 merges is plain bytes; {sN.merges} is every merge the lesson tokenizer learned (vocabulary {cfg.vocab_size} = 256 bytes + {sN.merges} merges + 3 special tokens).</p>
+      <div class="cd-carry" id="cd-carry" aria-live="polite"></div>
+      <div class="tbl-wrap" tabindex="0" role="group" aria-label="Every merge level, measured; scroll sideways if it is cut off"><table class="tbl cd-t" id="cd-sweep"></table></div>
+      <figure class="cd-fig"><svg id="cd-curve" role="img" aria-label="Tokens in the question and bytes per token against the number of merges"></svg><figcaption class="small">Tokens for the question (line) and the window's reach in bytes (bars), for each number of merges.</figcaption></figure>
+
+      <h3 class="pic-h">3 · Characters, bytes or BPE: the same text, measured</h3>
+      <p class="small">The three tiny models of “Every step of a small language model” (same design, one per encoding), scored on their own eight lines.</p>
+      <div class="tbl-wrap" tabindex="0" role="group" aria-label="The three encodings compared; scroll sideways if it is cut off"><table class="tbl cd-t" id="cd-bits"></table></div>
+
+      <h3 class="pic-h">4 · Special tokens: who is speaking</h3>
+      <div class="cd-two" id="cd-tmpl"></div>
+
+      <h3 class="pic-h">5 · The way out: choose how to pick each token</h3>
+      <div class="tbl-wrap" tabindex="0" role="group" aria-label="Every decoding choice, measured; scroll sideways if it is cut off"><table class="tbl cd-t" id="cd-draws"></table></div>
+      <h3 class="pic-h">Beam search, width 4, step by step</h3>
+      <p class="small">Each column is one step. Every live beam proposes its 4 best next tokens; only the 4 best totals survive (filled). Computed in your browser.</p>
+      <div class="row-btns"><button type="button" class="btn primary press" id="cd-beam-play">Play the beams</button></div>
+      <div class="cd-beam" id="cd-beam" aria-live="polite"></div>
+      <div class="tbl-wrap" tabindex="0" role="group" aria-label="The 8 beams of width 8; scroll sideways if it is cut off"><table class="tbl cd-t" id="cd-beams"></table></div>
+
+      <h3 class="pic-h">6 · Back to bytes, back to text</h3>
+      <div class="cd-back" id="cd-back"></div>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>The raw text is characters <Eq inline t={String.raw`c_1 \dots c_m`} />, each a code point, written by UTF-8 as bytes <Sym k="b_i" t={String.raw`b_1 \dots b_n`} />. Here <Eq inline t={String.raw`m = ${raw.length}`} /> and <Eq inline t={String.raw`n = ${qBytes}`} />, since every code point is below 128:</p>
+    <Eq t={String.raw`\mathrm{UTF8}(\texttt{W}) = \mathrm{UTF8}(\text{U+0057}) = 0\,1010111_2 = 87`} label="UTF-8 of W, code point 57 hexadecimal, is the single byte 87" />
+    <p>BPE learns merges <Eq inline t={String.raw`(a_j, b_j) \to 256 + j`} /> in order of how often the pair occurs, and encoding applies the earliest learned merge first. After <Eq inline t="k" /> merges the vocabulary is <Sym k="vocab" t={String.raw`V = 256 + k + 3`} />. On the {K(corpusBytes)}-byte corpus, the average bytes per token is measured, not assumed:</p>
+    <Eq t={String.raw`\bar{b}(k) = \frac{\text{bytes in corpus}}{\text{tokens in corpus}} = \frac{${K(corpusBytes)}}{${K(sN.corpus_tokens)}} = ${f(sN.bytes_per_token)} \quad (k = ${sN.merges}), \qquad \frac{${K(corpusBytes)}}{${K(s0.corpus_tokens)}} = ${f(s0.bytes_per_token)} \quad (k = 0)`} label="bytes per token is corpus bytes over corpus tokens" />
+    <p>Fewer tokens shrink attention, which compares every token with every earlier one, while the token table grows with <Eq inline t="V" />:</p>
+    <Eq t={String.raw`\text{scores per head} = \tfrac{T(T+1)}{2}: \ \tfrac{${s0.q_tokens} \cdot ${s0.q_tokens + 1}}{2} = ${s0.q_scores} \to \tfrac{${sN.q_tokens} \cdot ${sN.q_tokens + 1}}{2} = ${sN.q_scores}, \qquad \text{embedding} = V d = ${s0.vocab} \cdot ${cfg.d_model} = ${K(s0.embed_numbers)} \to ${sN.vocab} \cdot ${cfg.d_model} = ${K(sN.embed_numbers)}`} label="attention scores per head shrink with T, embedding numbers grow with V" />
+    <p>To compare encodings, divide the total surprise by the bytes of text, not by the tokens:</p>
+    <Eq t={String.raw`\text{bits per byte} = \frac{-\sum_t \log_2 p(\text{token}_{t+1})}{\text{bytes}} : \quad \frac{${f(bits.char.nats / Math.LN2)}}{${bits.char.bytes}} = ${f(bits.char.bpb, 4)} \ (\text{characters}), \quad \frac{${f(bits.bpe.nats / Math.LN2)}}{${bits.bpe.bytes}} = ${f(bits.bpe.bpb, 4)} \ (\text{BPE})`} label="bits per byte is total surprise in bits over bytes" />
+    <p>On the way out, the model gives log-probabilities <Eq inline t={String.raw`\log p(v \mid \text{so far})`} />. Greedy takes the largest; beam search keeps the <Eq inline t="B" /> partial answers with the largest totals; sampling draws from a reshaped distribution (temperature <Sym k="tau" t={String.raw`\tau`} />, top-k <Sym k="topk" t="k" />, top-p <Sym k="topp" t={String.raw`p_{\text{top}}`} />):</p>
+    <Eq t={String.raw`\text{greedy: } v_t = \arg\max_v \log p(v), \qquad \text{beam: } \mathrm{score}(y_{1:t}) = \sum_{i \le t} \log p(y_i \mid y_{<i}), \qquad \text{sample: } p_\tau(v) \propto e^{z_v / \tau}`} label="greedy is the argmax; a beam's score is the sum of log-probabilities; sampling uses softmax of z over tau" />
+    <p>For our question the best beam's score is <Eq inline t={String.raw`${f(beams[8][0].score, 3)}`} /> over {beams[8][0].n} tokens, an average chance per token of <Eq inline t={String.raw`e^{${f(beams[8][0].score, 3)}/${beams[8][0].n}} = ${f(100 * Math.exp(beams[8][0].score / beams[8][0].n), 1)}\%`} />. Decoding ends where it started: ids to bytes, bytes to text by UTF-8.</p>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>One step of beam search, width 4, from the real model. Every number is the model's own log-probability.</p>
+    <div class="tb-steps" id="cd-hand"></div>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>The reference in Python. <code>merge_sweep</code> rebuilds the tokenizer as it was after its first k merges; <code>bits_per_byte</code> scores the three tiny models; <code>beam_search</code> is the course's beam search, which <code>js/codec.js</code> repeats in the browser.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Type your own text: see its bytes and its tokens at every number of merges. Then ask the lesson model, choosing how it decodes.</p>
+    <div class="try">
+      <label class="lbl" for="cd-own">Your text<input id="cd-own" class="try-in cd-own" value="Wie ist das Wetter in München? 🙂" maxlength="120" spellcheck="false"></label>
+      <div id="cd-own-out" aria-live="polite"></div>
+      <div class="seg wrap" role="group" aria-label="Decode with"><span class="seg-l">Decode with</span>{SET.map((s, i) => <button type="button" data-dec={s.k} aria-pressed={i === 0 ? "true" : "false"}>{s.label}</button>)}<button type="button" data-dec="beam4" aria-pressed="false">Beam 4</button></div>
+      <div class="row-btns"><button type="button" class="btn primary press" id="cd-ask">Ask the lesson model</button></div>
+      <div id="cd-ask-out" aria-live="polite"></div>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="codec" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>The Unicode Consortium. <cite>The Unicode Standard</cite>, section 3.9, table 3-6 (UTF-8 bit distribution). <a href="https://www.unicode.org/versions/latest/">unicode.org</a></li>
+    <li>Sennrich, R., Haddow, B. and Birch, A. (2016). <cite>Neural machine translation of rare words with subword units</cite>. ACL. Byte pair encoding for language models. <a href="https://arxiv.org/abs/1508.07909">arXiv:1508.07909</a></li>
+    <li>Radford, A. et al. (2019). <cite>Language models are unsupervised multitask learners</cite> (GPT-2). Byte-level BPE, so every text can be encoded. <a href="https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf">openai.com</a></li>
+    <li>Holtzman, A. et al. (2020). <cite>The curious case of neural text degeneration</cite>. ICLR. Top-p (nucleus) sampling. <a href="https://arxiv.org/abs/1904.09751">arXiv:1904.09751</a></li>
+    <li>Graves, A. (2012). <cite>Sequence transduction with recurrent neural networks</cite>, and Sutskever, I. et al. (2014), <cite>Sequence to sequence learning with neural networks</cite>: beam search decoding. <a href="https://arxiv.org/abs/1409.3215">arXiv:1409.3215</a></li>
+    <li>Gao, L. et al. (2020). <cite>The Pile</cite>: bits per byte as a tokenizer-independent measure. <a href="https://arxiv.org/abs/2101.00027">arXiv:2101.00027</a></li>
+  </ol>
+</Textbook>

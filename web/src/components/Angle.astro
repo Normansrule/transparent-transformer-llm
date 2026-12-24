@@ -1,0 +1,13 @@
+---
+// One of the seven angles every lesson teaches from, in its risograph ink (design/palettes.json "riso-angles").
+import { angles, angleInk } from "../lib/data.js";
+interface Props { k: string; title: string }
+const { k, title } = Astro.props;
+const i = angles.findIndex(a => a[0] === k);
+if (i < 0) throw new Error(`unknown angle ${k}`);
+const ink = angleInk.stations[k], on = (angleInk["on-stations"] || {})[k] || angleInk["on-station"];
+---
+<section class="angle" id={k} data-angle-section={k} aria-labelledby={`${k}-h`} style={`--ink-c:${ink};--on-c:${on}`}>
+  <header><span class="badge"><span aria-hidden="true">{i + 1}</span>{angles[i][1]}</span><h2 id={`${k}-h`}>{title}</h2></header>
+  <slot />
+</section>

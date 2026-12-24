@@ -13,7 +13,8 @@ function createWindow() {
     icon: path.join(__dirname, "build", "icon.png"), autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
-  win.loadFile(path.join(__dirname, "web", "app.html"));
+  // opens on the course map (the studio's "course" tool); every other tool is one click away in the sidebar
+  win.loadFile(path.join(__dirname, "web", "app.html"), { hash: "/course" });
   // Links to GitHub and other websites open in your normal browser, not inside the app.
   win.webContents.setWindowOpenHandler(({ url }) => { openOutside(url); return { action: "deny" }; });
   win.webContents.on("will-navigate", (e, url) => { if (!isLocal(url)) { e.preventDefault(); openOutside(url); } });
@@ -26,7 +27,7 @@ async function smokeTest(win) {
   const fs = require("fs"), dir = process.env.TT_SMOKE, wait = ms => new Promise(r => setTimeout(r, ms));
   await new Promise(r => win.webContents.once("did-finish-load", r));
   const report = [];
-  for (const route of ["home", "train", "3d", "harness", "flashcards"]) {
+  for (const route of ["home", "course", "train", "3d", "harness", "flashcards"]) {
     await win.webContents.executeJavaScript(`location.hash = "#/${route}"`);
     await wait(2500);
     const title = await win.webContents.executeJavaScript(

@@ -1,0 +1,122 @@
+---
+// Track A, stage 2: matrices, with the lesson model's first matrix multiply: the 11 normalised token rows of the
+// lesson question times block 1's query-key-value weights, (11 x 64) @ (64 x 192). tools/make_foundations.py computes
+// it with the Python package; this page recomputes it from docs/model.js at build time and stops if any number differs.
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Sym from "../components/Sym.astro";
+import Quiz from "../components/Quiz.astro";
+import { pySource } from "../lib/data.js";
+import { F, W, D, E, row, dot, check, f, layerNorm, promptIds } from "../lib/found.js";
+
+const MT = F.matrices, ids = promptIds(), T = ids.length, C = 3 * D;
+if (T !== MT.T) throw new Error(`prompt is ${T} tokens, Python says ${MT.T}`);
+const Xh = ids.map((id, t) => layerNorm(row("embed.tok", id).map((v, i) => v + W["embed.pos"][t * D + i]), W["block0.ln1.g"], W["block0.ln1.b"]));
+const Wq = W["block0.attn.qkv.W"], bq = W["block0.attn.qkv.b"], col = (j: number) => Array.from({ length: D }, (_, k) => Wq[k * C + j]);
+const r = MT.row, x = Xh[r], w = col(0), terms = x.map((v, k) => v * w[k]);
+const y = check(dot(x, w) + bq[0], MT.y, 2e-5, "y");
+MT.Y_first.forEach((v: number, j: number) => check(dot(x, col(j)) + bq[j], v, 2e-5, `Y[${r}][${j}]`));
+x.forEach((v, k) => check(v, MT.x_row[k], 2e-5, `x[${k}]`));
+const sum8 = terms.slice(0, 8).reduce((a, v) => a + v, 0), sumAll = terms.reduce((a, v) => a + v, 0);
+const n = (v: number) => v.toLocaleString("en-GB");
+const ff = MT.ff, V = MT.V, L = MT.L, HD = D / E.config.n_heads, H = E.config.n_heads;
+const rows: [string, string, number][] = [
+  ["query, key and value weights", `${T} × ${D} by ${D} × ${C}`, T * D * C],
+  ["attention scores, all heads", `${H} × (${T} × ${HD} by ${HD} × ${T})`, H * T * HD * T],
+  ["weighted sum of values, all heads", `${H} × (${T} × ${T} by ${T} × ${HD})`, H * T * T * HD],
+  ["attention output weights", `${T} × ${D} by ${D} × ${D}`, T * D * D],
+  ["MLP up", `${T} × ${D} by ${D} × ${ff}`, T * D * ff],
+  ["MLP down", `${T} × ${ff} by ${ff} × ${D}`, T * ff * D],
+];
+const perBlock = rows.reduce((a, q) => a + q[2], 0), out = T * D * V, total = L * perBlock + out;
+if (rows[0][2] !== MT.macs_qkv || out !== MT.macs_output) throw new Error("multiply-add counts differ from Python");
+const tok = (s: string) => JSON.stringify(s);
+const code = ["# tools/make_foundations.py", pySource("tools/make_foundations.py", "matmul")].join("\n");
+const quiz = [
+  { q: "A matrix of shape 11 × 64 times one of shape 64 × 192 gives what shape?", options: ["11 × 192", "64 × 64", "11 × 64", "It cannot be multiplied"], answer: 0,
+    why: "The inner sizes (64 and 64) must match and disappear; the outer ones (11 and 192) are the shape of the answer." },
+  { q: `Entry (${r + 1}, 1) of the answer, ${f(y)}, is what?`, options: [`The dot product of row ${r + 1} of X with column 1 of W, plus the bias`, "The sum of row 6", "The product of two numbers", "The average of column 1"], answer: 0,
+    why: `Row ${r + 1} is the token ${tok(MT.tokens[r])}; column 1 is the first query number of head 1. Sixty-four products, added, plus b₁ = ${f(MT.b)}.` },
+  { q: "Why does the data sit on the left, x W, in this course?", options: ["Each row is one token, so every token goes through the same weights and any number of tokens fits", "Because matrix multiplication is commutative", "It makes the numbers smaller", "Only for this model"], answer: 0,
+    why: "With one row per token, adding a token adds a row to X and to the answer; W does not change. W x with tokens as columns is the same maths, transposed." },
+  { q: `How many multiply-adds does the first multiply take?`, options: [n(MT.macs_qkv), n(T * C), n(D * C), n(total)], answer: 0,
+    why: `${T} × ${C} answers, each a dot product of ${D} pairs: ${T} × ${D} × ${C} = ${n(MT.macs_qkv)}. The whole pass takes ${n(total)}.` },
+];
+---
+<Textbook id="matrices" hl="Matrices:" rest="x W, row by row" description="Track A, stage 2: a matrix is a table of numbers, and multiplying two is a grid of dot products; here the lesson model's first multiply, 11 tokens by 192 outputs." minutes={10} needs="lesson A1" syms={["X", "xhat", "W_QKVO", "T", "d"]} foot={"Every number on this page is computed from the lesson model's weights (<code>docs/model.js</code>), at build time and again in your browser, and checked against the Python package by <code>tools/make_foundations.py</code>."} scripts={["js/play.js", "js/a-matrices.js"]}>
+  <TbAngle k="intuition">
+    <p>A <strong class="hl">matrix</strong> is a table of numbers, a stack of vectors. When the lesson model reads <em>{F.question}</em>, it holds the {T} tokens as a matrix <Sym k="X" t="X" /> with {T} rows and {D} columns: one row per token, one column per feature. That is its <strong class="hl">shape</strong>, {T} × {D}.</p>
+    <p>The first thing block 1 does is multiply the normalised rows <Sym k="xhat" t={String.raw`\hat{X}`} /> by a weight matrix of shape {D} × {C}. The answer has shape {T} × {C}: each token gets {C} new numbers, its query, key and value for the four attention heads.</p>
+    <p>Every one of those {n(T * C)} numbers is a <strong class="hl">dot product</strong> (stage A1): one row of the data with one column of the weights, plus a bias. A matrix multiply is a grid of dot products, nothing more. The data sits on the left, so every token goes through the same weights, however many tokens there are.</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <p>The real multiply, every number drawn as a coloured cell: pink is positive, blue negative, paler is nearer zero. Pick a token and an output column; the row and the column that make that one answer are outlined.</p>
+    <div class="explorer">
+      <div class="sliders">
+        <label class="lbl" for="m-row"><span>Token (row of <Eq inline t={String.raw`\hat{X}`} />)</span><select id="m-row">{MT.tokens.map((s: string, i: number) => <option value={i} selected={i === r}>{i + 1}: {tok(s)}</option>)}</select></label>
+        <label class="lbl" for="m-col"><span>Output column <b id="v-col"></b></span><input type="range" id="m-col" min="0" max={C - 1} step="1" value="0"></label>
+      </div>
+      <div class="row-btns"><button type="button" class="btn primary press" id="mm-play">Sweep the columns</button></div>
+      <canvas id="mm" width="720" height="360" role="img" aria-labelledby="mm-cap"></canvas>
+      <p class="status" id="mm-cap" aria-live="polite"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>A matrix <Eq inline t="X" /> of shape <Eq inline t="n \times k" /> times <Eq inline t="W" /> of shape <Eq inline t="k \times m" />:</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`Y = XW + b, \qquad (n \times k)(k \times m) = n \times m`} label="Y equals X W plus b; n by k times k by m gives n by m" /><p>The inner sizes must match. Here <Eq inline t={String.raw`n = T = ${T}`} />, <Eq inline t={String.raw`k = d = ${D}`} />, <Eq inline t={String.raw`m = ${C}`} />.</p></li>
+      <li><Eq t={String.raw`Y_{ij} = \sum_{r=1}^{k} X_{ir}\, W_{rj} + b_j`} label="entry i j of Y is the sum over r of X i r times W r j, plus b j" /><p>Entry <Eq inline t="(i, j)" /> is row <Eq inline t="i" /> of <Eq inline t="X" /> dotted with column <Eq inline t="j" /> of <Eq inline t="W" />. The bias <Eq inline t="b" /> is added to every row.</p></li>
+      <li><Eq t={String.raw`\text{cost} = n \cdot k \cdot m \ \text{multiply-adds}`} label="the cost is n times k times m multiply-adds" /><p>One multiply-add for each term of each dot product.</p></li>
+    </ol>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>Entry ({r + 1}, 1): row {r + 1} of <Eq inline t={String.raw`\hat{X}`} />, the token {tok(MT.tokens[r])}, with column 1 of the weights, the first query number of head 1. The first 8 of its {D} terms:</p>
+    <table class="tbl hand-t"><thead><tr><th scope="col">r</th><th scope="col"><Eq inline t={String.raw`\hat{x}_r`} /></th><th scope="col"><Eq inline t={String.raw`W_{r1}`} /></th><th scope="col">product</th></tr></thead>
+      <tbody>{x.slice(0, 8).map((v, k) => <tr><td>{k + 1}</td><td>{f(v)}</td><td>{f(w[k])}</td><td>{f(terms[k])}</td></tr>)}</tbody></table>
+    <ol class="walk">
+      <li><b>First 8.</b> The eight products add to {f(sum8)}.</li>
+      <li><b>All 64.</b> The {D} products add to {f(sumAll)}.</li>
+      <li><b>Bias.</b> <Eq inline t={String.raw`${f(sumAll)} ${MT.b < 0 ? "-" : "+"} ${f(Math.abs(MT.b))} = ${f(y)}`} />. That is one number of the {T} × {C} answer.</li>
+      <li><b>Count.</b> {T} × {C} answers of {D} terms each: <Eq inline t={String.raw`${T} \times ${D} \times ${C} = ${n(MT.macs_qkv).replace(",", "{,}")}`} /> multiply-adds for this one multiply.</li>
+    </ol>
+    <p>Every multiply in one pass of the lesson model over the {T} tokens, per block (there are {L}):</p>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th scope="col">Multiply</th><th scope="col">Shapes</th><th scope="col">Multiply-adds</th></tr></thead>
+      <tbody>{rows.map(([a, b, c]) => <tr><td>{a}</td><td>{b}</td><td>{n(c)}</td></tr>)}
+      <tr><td>one block</td><td></td><td>{n(perBlock)}</td></tr>
+      <tr><td>scores for all {V} tokens (<Eq inline t="W_E" /> again)</td><td>{T} × {D} by {D} × {V}</td><td>{n(out)}</td></tr>
+      <tr><td><b>the whole pass</b></td><td>{L} blocks and the scores</td><td><b>{n(total)}</b></td></tr></tbody></table></div>
+    <p>The attention multiplies count every pair of tokens; the model masks the future, so nearly half of that work is thrown away. Nearly all the rest is matrix multiplies of the data by weights.</p>
+    <p class="ok-line" id="hand-ok"></p>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>From <code>tools/make_foundations.py</code>, written as plain loops and checked against NumPy's <code>X @ W</code>, which does the same thing much faster.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>One answer, taken apart: the {D} products of a token's row with one column of the weights. Their sum, plus the bias, is the number in the picture.</p>
+    <div class="try">
+      <div class="sliders">
+        <label class="lbl" for="t-row"><span>Token</span><select id="t-row">{MT.tokens.map((s: string, i: number) => <option value={i} selected={i === r}>{i + 1}: {tok(s)}</option>)}</select></label>
+        <label class="lbl" for="t-col"><span>Output column <b id="v-tcol"></b></span><input type="range" id="t-col" min="0" max={C - 1} step="1" value="0"></label>
+      </div>
+      <p class="status" id="t-cap" aria-live="polite"></p>
+      <canvas id="terms" width="720" height="220" role="img" aria-labelledby="t-cap"></canvas>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="matrices" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Strang, G. (2016). <cite>Introduction to Linear Algebra</cite>, 5th ed., chapters 1 and 2. Wellesley-Cambridge Press.</li>
+    <li>Vaswani, A. et al. (2017). <cite>Attention Is All You Need</cite>. <a href="https://arxiv.org/abs/1706.03762">arXiv:1706.03762</a></li>
+    <li>Sanderson, G. (2016). <cite>Matrix multiplication as composition</cite>. 3Blue1Brown, Essence of linear algebra, chapter 4.</li>
+  </ol>
+</Textbook>

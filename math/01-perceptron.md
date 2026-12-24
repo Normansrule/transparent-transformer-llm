@@ -4,7 +4,7 @@
 
 <img src="../assets/math_perceptron.svg" width="100%" alt="The OR perceptron's decision boundary after each of its five mistakes, ending at x1 + x2 = 1">
 
-> **Run it:** the [math lab](https://Normansrule.github.io/transparent-transformer-llm/math.html#perceptron) trains this perceptron one update at a time and shows every number. **Check it:** every result on this page is re-computed by [`math/verify.py`](verify.py).
+> **Run it:** the [math lab](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/math.html#perceptron) trains this perceptron one update at a time and shows every number. **Check it:** every result on this page is re-computed by [`math/verify.py`](verify.py).
 
 ## 1.1 The model
 

@@ -1,0 +1,121 @@
+---
+// Track E: reasoning models. Two small GPTs (transformer.py, trained by transparent_transformer/reasoning.py) learned the
+// lamp task: one answers at once, one writes the lamp after every press first. docs/reasoning_models.js carries their
+// recorded results and the seed-0 weights; the build reruns every recorded test answer with trainer.js and reason.js
+// (the browser's own code) and stops if one differs.
+import fs from "node:fs";
+import path from "node:path";
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Quiz from "../components/Quiz.astro";
+import { ROOT, pySource } from "../lib/data.js";
+
+const load = (f: string) => fs.readFileSync(path.join(ROOT, f), "utf-8");
+const w: any = {}, mod: any = { exports: {} };
+new Function("window", load("docs/reasoning_models.js"))(w);
+new Function("window", load("web/public/js/reason.js"))(w);
+new Function("module", "self", load("docs/trainer.js"))(mod, undefined);
+const D = w.REASONING, R = w.REASON, T = mod.exports;
+const M: any = { direct: T.importJSON(D.models.direct).model, working: T.importJSON(D.models.working).model };
+let checked = 0;
+for (const style of ["direct", "working"]) {
+  const rec = D.runs.find((r: any) => r.style === style && r.seed === 0).wrote;
+  for (const [k, lists] of Object.entries(D.tests) as [string, string[]][]) lists.forEach((p, i) => {
+    const got = R.wrote(R.think(M[style], p, style));
+    if (got !== rec[k][i]) throw new Error(`reasoning: ${style} on ${p} wrote ${got}, recorded ${rec[k][i]}`);
+    checked++;
+  });
+}
+const [K0, K1] = D.test_k, TR = D.train_k[1], pct = (v: number) => Math.round(100 * v) + "%";
+const mean = (style: string, ks: number[]) => { const rs = D.runs.filter((r: any) => r.style === style); return rs.reduce((a: number, r: any) => a + ks.reduce((b, k) => b + r.accuracy[k], 0) / ks.length, 0) / rs.length; };
+const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+const inT = range(K0, TR), outT = range(TR + 1, K1);
+const dIn = mean("direct", inT), wIn = mean("working", inT), dOut = mean("direct", outT), wOut = mean("working", outT);
+const w0 = D.runs.find((r: any) => r.style === "working" && r.seed === 0).wrote, d0 = D.runs.find((r: any) => r.style === "direct" && r.seed === 0).wrote;
+const states = (k: number) => { const c = new Set(w0[k].map((x: string) => x.split("=")[0].split(",").length)); return c.size === 1 ? [...c][0] : null; };
+const dConst = new Set(Object.values(d0).flat()).size === 1 ? (Object.values(d0)[0] as string[])[0].replace(".", "") : null;
+const short = outT.map(k => states(k)), shortText = short.every(v => v !== null) ? short.join(" and ") : "too few";
+const params = D.runs[0].params, seeds = new Set(D.runs.map((r: any) => r.seed)).size;
+const ex = "101101", exRun = R.solve(ex).run, exW = R.wrote(R.think(M.working, ex, "working")), exD = R.wrote(R.think(M.direct, ex, "direct"));
+const code = pySource("transparent_transformer/reasoning.py", "target");
+const quiz = [
+  { q: `The model that answers at once was right on ${pct(dIn)} of lists it was trained on. What does that mean?`, options: ["It does no better than tossing a coin: one pass of 2 blocks never learned to count presses", "It learned the task but makes typing mistakes", "It needs a higher temperature", "Its lists were harder"], answer: 0,
+    why: `The answer is on or off, so guessing gets about half right.${dConst !== null ? ` It writes "${dConst}" for every list.` : ""} Parity needs the whole count at once, and training never found a way to do that in one pass.` },
+  { q: "Both models have the same weights' shape and the same training steps. What does the working model get that the other does not?", options: ["One more forward pass for every token it writes, each building on the last", "More parameters", "A bigger vocabulary", "A longer training run"], answer: 0,
+    why: "Each written lamp state is read back by the next pass, so each pass only has to combine one press with one known state." },
+  { q: `On lists longer than any in training (${outT.join(" and ")} presses), the working model scored ${pct(wOut)}. Why can length still hurt it?`, options: ["It never learned to keep its place past the lengths it trained on, so it stops writing states too early", "It runs out of memory", "The lamp rule changes", "The direct model interferes"], answer: 0,
+    why: `It writes ${shortText} lamp states instead of ${outT.join(" and ")}, then answers. Each step must find the matching press, and positions that far along were never used in training.` },
+  { q: "Reasoning models such as OpenAI o1 and DeepSeek-R1 answer harder questions partly because they…", options: ["write a long chain of thought before the answer, spending more passes on harder questions", "use a bigger vocabulary", "skip the sampling step", "read the question twice"], answer: 0,
+    why: "DeepSeek-R1 was trained with reinforcement learning to write longer reasoning when it helps, so it spends more computation on harder questions at answer time." },
+];
+---
+<Textbook id="reasoning" hl="Reasoning models:" rest="thinking out loud" model={false} description="Track E: why writing the working before the answer helps a transformer. Two small models learn the same task, one answering at once and one thinking out loud, run live in your browser." minutes={15} needs="lessons Finish my sentence and Frontier designs" syms={[]} foot={`Both models run in your browser on <code>trainer.js</code>, the same GPT as <code>transformer.py</code>. Accuracies are recorded training runs (<code>reasoning.py</code>, ${seeds} seeds); the build reruns all ${checked.toLocaleString("en")} recorded test answers of the seed-0 models, and your browser rechecks a sample.`} scripts={["../trainer.js", "../reasoning_models.js", "js/reason.js", "js/play.js", "js/e-reason.js"]}>
+  <TbAngle k="intuition">
+    <p>Every token a transformer writes comes from one forward pass through a fixed number of blocks. A hard question gets no more blocks than an easy one. But each token written is read back by the next pass, so a model that writes its working first gets many passes, each one building on the last.</p>
+    <p>The course tests this on a lamp. It starts off, and each 1 in a list of presses flips it. Is it on at the end? Two copies of the same small GPT ({params.toLocaleString("en")} parameters, 2 blocks) learned it with the same steps on the same lists. <strong class="hl">One answers at once</strong> ("{ex}={R.solve(ex).answer}"). <strong class="hl">One writes the lamp after every press</strong>, then the answer ("{ex}:{exRun.join(",")}={R.solve(ex).answer}").</p>
+    <p>On lists of {K0} to {TR} presses, like those in training, the model that answers at once was right {pct(dIn)} of the time: no better than a coin toss.{dConst !== null && <> Both of its training runs ended up writing "{dConst}" (on) for every list.</>} The model that writes its working was right {pct(wIn)} of the time (averaged over {seeds} training runs each).</p>
+    <p>Thinking out loud has limits too. On {outT.join(" and ")} presses, longer than any list in training, the working model writes only {shortText} lamp states, loses its place, and falls to {pct(wOut)}.</p>
+    <p>This is the idea behind chain of thought and today's <strong class="hl">reasoning models</strong>, such as OpenAI o1 and DeepSeek-R1. They are trained to think out loud before answering, and they can spend more of those passes on harder questions.</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <div class="explorer">
+      <h3 class="pic-h">Both models, one list, pass by pass</h3>
+      <p class="pic-sub">Press Play: each pass adds one token. Lamp states are underlined in pink when on and outlined when off; ■ is the end mark.</p>
+      <div class="seg wrap" role="group" aria-label="Example lists" id="rs-pick"><span class="seg-l">Lists</span>{["1011010110", "110", "1111111", "011010011101"].map(v => <button type="button" data-v={v}>{v}</button>)}</div>
+      <p class="rs-own"><label for="rs-in">Presses (0 or 1, up to {K1})</label> <input id="rs-in" value="1011010110" maxlength={K1} inputmode="numeric" spellcheck="false" /> <span class="note" id="rs-in-note" aria-live="polite"></span></p>
+      <div class="row-btns"><button type="button" class="btn primary press" id="rs-play">Play the passes</button></div>
+      <div class="rs-lanes" id="rs-lanes"></div>
+      <p class="status" id="rs-cap" aria-live="polite"></p>
+      <h3 class="pic-h">Right answers by list length (recorded)</h3>
+      <p class="pic-sub">{D.tests[K0].length} held-out lists per length. Pink: writes the working; blue: answers at once; dashed: the second training run (where it is hidden, both runs scored the same). 50% is a coin toss. Shaded: longer than any list in training.</p>
+      <canvas id="rs-acc" width="720" height="240" role="img" aria-label={`Accuracy against list length. Writes the working: ${pct(wIn)} on trained lengths, ${pct(wOut)} beyond. Answers at once: ${pct(dIn)} and ${pct(dOut)}.`}></canvas>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>The lamp is parity. With presses <Eq inline t="b_1, \dots, b_k \in \{0, 1\}" />:</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`\text{lamp} = (b_1 + b_2 + \dots + b_k) \bmod 2`} label="the lamp is the sum of the presses, mod 2" /><p>Answering at once, one pass must find this from all <Eq inline t="k" /> presses together. Flipping any single press flips the answer, so no shortcut that looks at only part of the list can work.</p></li>
+      <li><Eq t={String.raw`s_0 = 0, \qquad s_j = (s_{j-1} + b_j) \bmod 2, \qquad \text{lamp} = s_k`} label="s zero is 0; s j is s j minus 1 plus b j, mod 2; the lamp is s k" /><p>Writing the working, the pass that writes <Eq inline t="s_j" /> needs only the state it just wrote and press <Eq inline t="j" />.</p></li>
+    </ol>
+    <p>The cost is passes. Answering at once writes 2 tokens (the answer and the end mark). Writing the working writes <Eq inline t="2k + 2" />: <Eq inline t="k" /> states, <Eq inline t="k - 1" /> commas, then "=", the answer and the end mark. Reasoning models trade more computation at answer time for better answers.</p>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>Work the list {ex} by hand, then compare with what the models wrote.</p>
+    <ol class="walk">
+      {ex.split("").map((b, j) => <li><b>Press {j + 1}: {b}.</b> {b === "1" ? "Flip" : "Keep"} the lamp: {j ? `${exRun[j - 1]} → ` : "0 → "}{exRun[j]} ({exRun[j] ? "on" : "off"}).</li>)}
+    </ol>
+    <p>By hand: <code>{exRun.join(",")}</code>, answer {R.solve(ex).answer}. The working model wrote <code>{exW}</code> in {exW.length} passes; the direct model wrote <code>{exD}</code> in {exD.length}.</p>
+    <p class="ok-line" id="hand-ok">The build reran all {checked.toLocaleString("en")} recorded test answers. Rechecking a sample in your browser…</p>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>The only difference between the two models is the text they learn to write, from <code>transparent_transformer/reasoning.py</code>:</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Pick a list length. Both models answer all {D.tests[K0].length} held-out lists of that length, in your browser, now. Longer lists take a few seconds, since every token is a full pass.</p>
+    <div class="try">
+      <div class="seg wrap" role="group" aria-label="Presses per list" id="ts-k"><span class="seg-l">Presses</span></div>
+      <div class="bars" id="ts-bars"></div>
+      <p class="note" id="ts-note" aria-live="polite"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="reasoning" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Nye, M. et al. (2021). <cite>Show Your Work: Scratchpads for Intermediate Computation with Language Models</cite>. <a href="https://arxiv.org/abs/2112.00114">arXiv:2112.00114</a></li>
+    <li>Wei, J. et al. (2022). <cite>Chain-of-Thought Prompting Elicits Reasoning in Large Language Models</cite>. NeurIPS. <a href="https://arxiv.org/abs/2201.11903">arXiv:2201.11903</a></li>
+    <li>Hahn, M. (2020). <cite>Theoretical Limitations of Self-Attention in Neural Sequence Models</cite>. TACL. Parity and one pass of attention. <a href="https://arxiv.org/abs/1906.06755">arXiv:1906.06755</a></li>
+    <li>Li, Z. et al. (2024). <cite>Chain of Thought Empowers Transformers to Solve Inherently Serial Problems</cite>. ICLR. <a href="https://arxiv.org/abs/2402.12875">arXiv:2402.12875</a></li>
+    <li>OpenAI (2024). <cite>Learning to Reason with LLMs</cite> (o1). <a href="https://openai.com/index/learning-to-reason-with-llms/">openai.com</a></li>
+    <li>DeepSeek-AI (2025). <cite>DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning</cite>. <a href="https://arxiv.org/abs/2501.12948">arXiv:2501.12948</a></li>
+  </ol>
+</Textbook>

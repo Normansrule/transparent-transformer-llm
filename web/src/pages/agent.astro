@@ -1,0 +1,202 @@
+---
+// Track C capstone: the whole agent, every equation. The full-model view of the agent (its architecture, walked step
+// by step on its real turn), a network learning XOR through three hidden layers with an activation chosen per layer,
+// the language model's forward and backward pass, the context window, the harness and the agent loop: all the math
+// at once, then section by section, and a lab comparing seven activations on five functions.
+// Every number is computed by the browser twins: web/public/js/agentmath.js (transparent_transformer/agent_math.py,
+// artifacts/agent_math.json), js/slm.js (tiny_lm.py) and js/hsteps.js (harness_steps.py). This build reruns them
+// and stops on any disagreement; tests/test_agent_math.py checks the same, bit for bit.
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Quiz from "../components/Quiz.astro";
+import { ROOT, read, pySource, model } from "../lib/data.js";
+import { QUESTION } from "../lib/journey.js";
+
+const fail = (m: string) => { throw new Error("agent: " + m); };
+// ---- part 1: the XOR network and the activation comparison, against the Python record
+const w: any = {};
+new Function("window", read("web/public/js/agentmath.js"))(w);
+const AM = w.AGENTMATH, REC = JSON.parse(read("artifacts/agent_math.json")), TK = AM.tasks(), XOR = TK.xor;
+for (const k of Object.keys(TK)) if (JSON.stringify(TK[k].y) !== JSON.stringify(REC.tasks[k].y)) fail(`labels of ${k}`);
+const Wk = REC.walk, P0 = AM.init(Wk.seed), F = AM.forward(P0, XOR.x, Wk.acts), B = AM.backward(P0, F, XOR.y, Wk.acts);
+if (JSON.stringify(F.Z) !== JSON.stringify(Wk.Z) || JSON.stringify(B.D) !== JSON.stringify(Wk.D)) fail("the walk's forward or backward pass is not bit for bit the Python record");
+const run = AM.train(XOR, Wk.acts, Wk.seed);
+if (run.first !== Wk.first || Math.abs(run.loss - Wk.loss_trained) > 1e-15) fail("the walk's training run");
+let checked = 0;
+for (const k of Object.keys(REC.compare)) for (const a of AM.ACTS) {
+  const r = AM.train(TK[k], [a, a, a], 1), rec = REC.compare[k][a];
+  if (r.right !== rec.right[0] || r.first !== rec.first[0] || Math.abs(r.loss - rec.loss[0]) > 1e-15) fail(`${k} with ${a}: ${r.loss} vs ${rec.loss[0]}`);
+  checked++;
+}
+for (const key of ["tanh-leaky-gelu", "sigmoid-sigmoid-sigmoid", "relu-relu-relu", "gelu-linear-linear", "linear-tanh-sigmoid"]) {
+  let s = 0; for (let seed = 1; seed <= AM.SEEDS; seed++) { const r = AM.train(XOR, key.split("-"), seed); if (r.right === 4 && r.loss < AM.SOLVED) s++; }
+  if (s !== REC.mix[key].solved) fail(`mix ${key}: ${s} vs ${REC.mix[key].solved}`);
+  checked += AM.SEEDS;
+}
+const fd = AM.finiteDiff(P0, XOR.x, XOR.y, Wk.acts);
+if (fd > 1e-8) fail(`finite differences ${fd}`);
+const solved = (k: string, a: string) => { const r = REC.compare[k][a]; return r.loss.filter((l: number, s: number) => r.right[s] === TK[k].y.length && l < AM.SOLVED).length; };
+const best = AM.ACTS.map((a: string) => [a, Object.keys(REC.compare).reduce((t: number, k: string) => t + solved(k, a), 0)]).sort((a: any, b: any) => b[1] - a[1]).slice(0, 3);
+// ReLU's failed XOR starts: how many neurons per layer output 0 for all four points at the end
+const reluDead = [1, 2, 3, 4, 5, 6, 7, 8].map(seed => { const r = AM.train(XOR, ["relu", "relu", "relu"], seed), Fr = AM.forward(r.P, XOR.x, ["relu", "relu", "relu"]);
+  return { seed, ok: r.right === 4 && r.loss < AM.SOLVED, dead: [1, 2, 3].map(l => Fr.A[l][0].filter((_: number, j: number) => Fr.A[l].every((row: number[]) => row[j] <= 0)).length) }; });
+const reluFail = reluDead.filter(r => !r.ok), reluAll = reluFail.find(r => r.dead.includes(4));
+const mixFull = Object.values(REC.mix).filter((r: any) => r.solved === AM.SEEDS).length;
+const n = AM.nParams();
+
+// ---- part 2: the tiny language model, against tiny_lm.py's record
+const sw: any = {};
+new Function("window", read("web/public/data/slm_models.js"))(sw);
+new Function("window", read("web/public/js/slm.js"))(sw);
+const SLM = sw.SLM, TREC = JSON.parse(read("artifacts/tiny_lm.json")), sm = SLM.load("char"), ex = TREC.enc.char.example_ids;
+const sLoss = SLM.loss(SLM.forward(sm.trained, ex.slice(0, -1), sm.cfg), ex.slice(1));
+if (Math.abs(sLoss - TREC.enc.char.trained.loss) > 1e-9) fail("the tiny language model's loss");
+const sIds = sm.tok.encode(sm.lines[0]), sC = SLM.forward(sm.trained, sIds.slice(0, -1), sm.cfg), sG = SLM.backward(sm.trained, sC, sIds.slice(1), sm.cfg);
+let sfd = 0;
+for (const [k, i, j] of [["block0.mlp.up.W", 0, 0], ["block1.attn.qkv.W", 3, 20], ["embed.tok", sIds[2], 5]] as [string, number, number][]) {
+  const P = JSON.parse(JSON.stringify(sm.trained)), e = 1e-6;
+  P[k][i][j] += e; const a = SLM.loss(SLM.forward(P, sIds.slice(0, -1), sm.cfg), sIds.slice(1)); P[k][i][j] -= 2 * e; const b = SLM.loss(SLM.forward(P, sIds.slice(0, -1), sm.cfg), sIds.slice(1));
+  sfd = Math.max(sfd, Math.abs((a - b) / (2 * e) - sG[k][i][j]));
+}
+if (sfd > 1e-6) fail(`tiny model finite differences ${sfd}`);
+
+// ---- part 3: the agent's real turn, against harness_steps.py's record
+const MC: any = model();
+vm.runInContext(read("web/public/js/hsteps.js"), MC, { filename: "hsteps.js" });
+const E = MC.Engine, HREC = JSON.parse(read("artifacts/harness_steps.json")), T = MC.HSTEPS.turn(E, MC.ToolAgent, QUESTION);
+T.calls.forEach((c: any, i: number) => { if (JSON.stringify(c.steps.map((s: any) => s.id)) !== JSON.stringify(HREC.turn.calls[i].steps.map((s: any) => s.id))) fail(`call ${i} differs from harness_steps.json`); });
+const cfg = E.config, NW = Object.values(E.weights("tools")).reduce((s: number, a: any) => s + a.length, 0);
+if (NW !== 153344) fail(`the tool model has ${NW} weights`);
+const [c1, c2] = T.calls;
+
+const data = { question: QUESTION, rec: { compare: REC.compare, mix: Object.fromEntries(Object.entries(REC.mix).map(([k, v]: any) => [k, { solved: v.solved, loss: v.loss }])) } };
+const f = (v: number, d = 3) => v.toFixed(d).replace("-", "−");
+const code = ["# transparent_transformer/agent_math.py", pySource("transparent_transformer/agent_math.py", "xexp"), "", "", pySource("transparent_transformer/agent_math.py", "forward"), "", "", pySource("transparent_transformer/agent_math.py", "backward"), "", "", pySource("transparent_transformer/agent_math.py", "train")].join("\n");
+const quiz = [
+  { q: "A network with only linear layers (no activation) tries XOR. What happens?", options: [`It never solves it: 0 of ${AM.SEEDS} starts, because stacked linear layers are one matrix and draw one straight border`, "It solves it, just more slowly", "It solves AND and XOR equally well", "It overfits"], answer: 0,
+    why: `Recorded: linear solves AND from ${solved("and", "linear")} of 8 starts and XOR from ${solved("xor", "linear")}. One bend anywhere is enough: GELU in layer 1 with two linear layers after it solves XOR ${REC.mix["gelu-linear-linear"].solved} of 8 times.` },
+  { q: "Three sigmoid layers fail XOR here, while three tanh layers solve it every time. Why?", options: ["The sigmoid's slope is at most 1/4, so the error shrinks by 4 or more at every layer on the way back", "Sigmoid cannot bend", "Sigmoid outputs negative numbers", "The learning rate is too large for tanh"], answer: 0,
+    why: `σ'(z) = σ(z)(1 − σ(z)) ≤ 0.25; tanh' = 1 − tanh² reaches 1. With η = ${AM.LR} and ${AM.EPOCHS} steps: sigmoid ${solved("xor", "sigmoid")}/8, tanh ${solved("xor", "tanh")}/8.` },
+  { q: "The output delta of a sigmoid with binary cross-entropy is ŷ − y. Where do the fractions −y/ŷ + (1 − y)/(1 − ŷ) go?", options: ["They are multiplied by the sigmoid's slope ŷ(1 − ŷ), and everything but ŷ − y cancels", "They are dropped as an approximation", "They become the learning rate", "They only matter for softmax"], answer: 0,
+    why: "(−y/ŷ + (1 − y)/(1 − ŷ)) · ŷ(1 − ŷ) = −y(1 − ŷ) + (1 − y)ŷ = ŷ − y. The language model's softmax with cross-entropy gives the same shape: p − onehot." },
+  { q: `The agent's first prompt is ${c1.tokens.length} tokens and its window holds ${cfg.context_length}. Where does the tool's result live when the model writes the answer?`, options: ["In the context window: the harness pastes the call and the result into a new prompt", "In the model's weights", "In a hidden memory inside the transformer", "Nowhere: the model guesses it"], answer: 0,
+    why: `The second prompt is ${c2.tokens.length} tokens and contains “result: ${c1.result}”. The model has no other memory than its window.` },
+  { q: "Which part of the agent runs the weather tool?", options: ["The harness: ordinary code that parses the model's reply and calls the function", "The attention heads", "The MLP neurons", "The softmax"], answer: 0,
+    why: `The model only writes the text ${c1.reply}. A regular expression turns it into weather("${c1.arg}"), and plain arithmetic gives ${c1.result}.` },
+];
+---
+<Textbook id="agent" hl="The whole agent," rest="every equation" description="Track C capstone: the full-model view of an AI agent. Its architecture step by step, a network learning XOR through three hidden layers with an activation chosen for each, the language model's forward and backward pass, the context window, the harness and the loop: all the math at once, then section by section, with real numbers, and a lab comparing seven activation functions on five functions." minutes={45} needs="Every step of a network, Every step of a small language model, Every step of a harness" syms={["x", "Wb_l", "z", "sigma", "fprime", "yhat", "loss", "delta", "grad", "eta", "Q", "K", "V", "A", "gelu", "ctx", "pi"]} foot={"Every number on this page is computed in your browser by <code>js/agentmath.js</code>, <code>js/slm.js</code> and <code>js/hsteps.js</code> on the course's real models. The build checks them against the Python references <code>agent_math.py</code> (bit for bit), <code>tiny_lm.py</code> and <code>harness_steps.py</code>."} scripts={["../agent.js", "../agent_harness.js", "js/hsteps.js", "data/slm_models.js", "js/slm.js", "js/agentmath.js", "js/mathui.js", "js/c-agent.js", "js/c-agent-math.js", "js/c-agent-lab.js"]}>
+  <script type="application/json" id="ag-data" set:html={JSON.stringify(data)} />
+  <TbAngle k="intuition">
+    <p>An AI agent is not one thing. It is <strong class="hl">a neural network inside a loop of ordinary code</strong>, and every part of it can be written down and computed by hand. This page puts the whole thing on one page, from a single neuron to the finished answer.</p>
+    <ol>
+      <li><b>The neuron and the network.</b> A weighted sum, a bias and a bend (the activation function). We stack them into three hidden layers and teach them XOR, the classic problem a single straight line cannot solve. You choose the bend for each layer.</li>
+      <li><b>The language model.</b> The same neurons, {cfg.d_ff} per block, plus attention, inside a transformer of {NW.toLocaleString("en")} weights that turns the {cfg.context_length}-token context into chances for the next token. Forward pass and backward pass, every tensor.</li>
+      <li><b>The context window.</b> The model's only memory: {cfg.context_length} positions, a causal mask, and a cache that saves work.</li>
+      <li><b>The harness.</b> Code around the model: a template, a parser, a tool and a loop.</li>
+      <li><b>The agent.</b> The loop that lets a text predictor act: write a call, run the tool, read the result, answer. Asked <q>{QUESTION}</q>, it answers <q>{T.answer}</q>.</li>
+    </ol>
+    <p>Each part is shown twice: <b>all the math at once</b>, as one sheet with every equation and its real numbers, and then <b>section by section</b>, one equation at a time with a worked example. Jump to <a href="#picture">the full model view</a>, <a href="#math">all at once</a>, <a href="#by-hand">section by section</a> or <a href="#try">the activation lab</a>.</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <h3 class="ag-h3">The full model view: the agent's architecture</h3>
+    <p>Every box is a real part with its real size. Press <b>Next</b> (or a box) to follow the question through the whole agent: the harness, the context window, every layer of the language model, the tool and back. Each step shows its equation with the numbers from this very run.</p>
+    <div class="explorer ag-arch-wrap" tabindex="0" aria-label="Architecture picture, scrolls sideways on small screens">
+      <svg id="ag-arch" viewBox="0 0 1000 566" role="group" aria-label="The agent's architecture: the harness with template, parser, tool, memory, retries and loop; the 64-position context window; the language model with tokenizer, embedding, two transformer blocks, logits and the sampler"></svg>
+      <p class="legend ag-roles"><span><i class="r-special"></i>template marker</span><span><i class="r-question"></i>your question</span><span><i class="r-call"></i>model's call</span><span><i class="r-harness"></i>harness text</span><span><i class="r-result"></i>tool result</span></p>
+      <div id="ag-awalk" class="wk"></div>
+      <div id="ag-astep" class="ns-step" aria-live="polite"></div>
+    </div>
+    <h3 class="ag-h3">Part 1 up close: a network that learns XOR</h3>
+    <p>Two inputs, three hidden layers of four neurons, one output: {n} weights and biases. Lines are weights (pink positive, blue negative, thicker is larger); dashed lines come from each layer's bias. <b>Swap the activation of any layer</b> and everything on this page, the sheets and the walker below included, is recomputed.</p>
+    <div class="explorer">
+      <div id="ag-acts" class="ns-ctl ag-acts"></div>
+      <svg id="ag-net" viewBox="0 0 770 330" role="img" aria-label="The XOR network: 2 inputs, three hidden layers of 4 neurons, 1 output, every weight drawn as a line, with this point's values in the circles"></svg>
+      <p class="status" id="ag-net-cap" aria-live="polite"></p>
+      <div class="ag-two">
+        <figure class="ag-fd"><canvas id="ag-field0"></canvas><figcaption></figcaption></figure>
+        <figure class="ag-fd"><canvas id="ag-field1"></canvas><figcaption></figcaption></figure>
+      </div>
+      <p class="small">The network's chance of 1 everywhere on the square: pink above 0.5, blue below, the black line where it is exactly 0.5. Filled dots are XOR's 1s, hollow dots its 0s.</p>
+      <div id="ag-curves" class="ag-curves"></div>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>All the math at once. Each card gives the equation in symbols and then with the real numbers. Row vectors, as everywhere in the course: <Eq inline t={String.raw`Z = A W + \mathbf{1}\mathbf{b}`} />, then <Eq inline t={String.raw`A = f(Z)`} />. Wide equations scroll sideways.</p>
+    <div class="ag-tabs" id="ag-tabs" role="tablist" aria-label="Part of the agent">
+      <button type="button" role="tab" aria-selected="true" aria-controls="ag-p-net">1 · Network</button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="ag-p-llm">2 · Language model</button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="ag-p-ctx">3 · Context</button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="ag-p-har">4 · Harness</button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="ag-p-loop">5 · Agent loop</button>
+    </div>
+    <div class="ag-pane" id="ag-p-net" role="tabpanel"><div id="ag-all-net"></div></div>
+    <div class="ag-pane" id="ag-p-llm" role="tabpanel" hidden><div id="ag-all-llm"></div></div>
+    <div class="ag-pane" id="ag-p-ctx" role="tabpanel" hidden><div id="ag-all-ctx" class="ag-eqs"></div></div>
+    <div class="ag-pane" id="ag-p-har" role="tabpanel" hidden><div id="ag-all-harness" class="ag-eqs"></div></div>
+    <div class="ag-pane" id="ag-p-loop" role="tabpanel" hidden><div id="ag-all-loop" class="ag-eqs"></div></div>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>Section by section: the same equations one at a time, each worked out on one real number. Jump to a part:</p>
+    <div class="row-btns ag-jumps"><button type="button" class="btn press ag-jump" data-group="Network">Network</button><button type="button" class="btn press ag-jump" data-group="LLM">Language model</button><button type="button" class="btn press ag-jump" data-group="Context">Context</button><button type="button" class="btn press ag-jump" data-group="Harness">Harness</button><button type="button" class="btn press ag-jump" data-group="Agent">Agent</button></div>
+    <div class="explorer">
+      <div id="ag-swalk" class="wk"></div>
+      <div id="ag-sstep" class="ns-step" aria-live="polite"></div>
+    </div>
+    <p class="note">Checked at build time: the network's forward and backward pass equal the Python reference bit for bit, {checked} training runs give the same final loss to the last bit, every slope matches finite differences to {fd.toExponential(1)}, the tiny language model's slopes match to {sfd.toExponential(1)}, and the agent writes the same tokens as <code>harness_steps.py</code>.</p>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>From <code>transparent_transformer/agent_math.py</code>. The exponential is written out as a short series so that Python and your browser compute the very same bits: library <code>exp</code> functions can differ in the last bit, and {AM.EPOCHS.toLocaleString("en")} steps of training can grow that into a different answer.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p><b>Which activation is best for which function?</b> Pick a function and an activation for each hidden layer, then train. The same learning rate (η = {AM.LR}) and {AM.EPOCHS.toLocaleString("en")} steps of full-batch gradient descent for every choice, so only the activations differ.</p>
+    <div class="try">
+      <div id="lab-ctl" class="ns-ctl"></div>
+      <p class="small" id="lab-about"></p>
+      <div class="row-btns"><button type="button" class="btn primary press" id="lab-run">Train live</button><button type="button" class="btn press" id="lab-all">Run all 8 starts</button></div>
+      <div class="ag-two lab-live">
+        <canvas id="lab-loss" role="img" aria-label="Training loss, drawn as the network trains"></canvas>
+        <figure class="ag-fd"><canvas id="lab-field"></canvas><figcaption></figcaption></figure>
+      </div>
+      <p class="status" id="lab-cap" aria-live="polite"></p>
+      <h3 class="ag-h3">Recorded: every function, every activation, 8 starting points</h3>
+      <p class="small">Solved = every point on the right side and loss below {AM.SOLVED}. The small number is the median final loss. Press a cell to load it into the lab.</p>
+      <div class="tbl-wrap" id="lab-table" tabindex="0" role="group" aria-label="Table of solved counts; scroll sideways if it is cut off"></div>
+      <canvas id="lab-curves" role="img"></canvas>
+      <p class="legend">{AM.ACTS.map((a: string) => <span><i style={`background:var(--ac-${a})`}></i>{AM.NAMES[a]}</span>)}</p>
+      <h3 class="ag-h3">XOR with every mix of three activations</h3>
+      <p class="small" id="lab-mix-cap"></p>
+      <div id="lab-mix" class="lab-mix"></div>
+      <h3 class="ag-h3">The seven activations and their slopes</h3>
+      <div id="lab-gallery" class="lab-gallery"></div>
+    </div>
+    <p class="note">From the Python reference, same settings: no activation (linear) solves AND {solved("and", "linear")}/8 but XOR, Ring, Checker and Wave never. Sigmoid in all three layers solves only AND ({solved("and", "sigmoid")}/8). The most reliable here: {best.map((b: any) => `${AM.NAMES[b[0]]} (${b[1]} of 40)`).join(", ")}, summed over the five functions; GELU and SiLU are the activations of modern language models. ReLU loses starts to neurons that stop firing: a ReLU that outputs 0 for every point has slope 0 and learns nothing. ReLU solves XOR {solved("xor", "relu")}/8 and Wave {solved("wave", "relu")}/8; on XOR its {reluFail.length} failed starts end with {reluFail.map(r => r.dead.join("/")).join(", ")} silent neurons in layers 1/2/3{reluAll ? `, and in seed ${reluAll.seed} the whole of hidden layer ${reluAll.dead.indexOf(4) + 1} is silent` : ""}. {mixFull} of the 343 three-layer mixes solve XOR from every start. These rankings hold for this small network and learning rate, not for every network.</p>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="agent" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Minsky, M. and Papert, S. (1969). <cite>Perceptrons</cite>. MIT Press. Why one layer cannot compute XOR.</li>
+    <li>Rumelhart, D., Hinton, G. and Williams, R. (1986). <cite>Learning representations by back-propagating errors</cite>. Nature 323, 533–536.</li>
+    <li>Glorot, X. and Bengio, Y. (2010). <cite>Understanding the difficulty of training deep feedforward neural networks</cite>. AISTATS. The starting weights, and why sigmoid layers train slowly.</li>
+    <li>Maas, A., Hannun, A. and Ng, A. (2013). <cite>Rectifier Nonlinearities Improve Neural Network Acoustic Models</cite>. ICML workshop. Leaky ReLU.</li>
+    <li>Hendrycks, D. and Gimpel, K. (2016). <cite>Gaussian Error Linear Units (GELUs)</cite>. arXiv:1606.08415. The tanh form used here and in GPT-2.</li>
+    <li>Elfwing, S., Uchibe, E. and Doya, K. (2018). <cite>Sigmoid-weighted linear units for neural network function approximation in reinforcement learning</cite>. Neural Networks 107. SiLU; Ramachandran, Zoph and Le (2017) call it Swish; LLaMA uses it inside SwiGLU (Shazeer 2020).</li>
+    <li>Vaswani, A. et al. (2017). <cite>Attention Is All You Need</cite>. NeurIPS. The transformer block.</li>
+    <li>Ba, J., Kiros, J. and Hinton, G. (2016). <cite>Layer Normalization</cite>. arXiv:1607.06450.</li>
+    <li>Yao, S. et al. (2023). <cite>ReAct: Synergizing Reasoning and Acting in Language Models</cite>. ICLR. The call, observe, answer loop.</li>
+    <li>Goodfellow, I., Bengio, Y. and Courville, A. (2016). <cite>Deep Learning</cite>, sections 6.2.2 (sigmoid with cross-entropy), 6.3 (hidden units) and 6.5 (back-propagation). <a href="https://www.deeplearningbook.org/">deeplearningbook.org</a></li>
+  </ol>
+</Textbook>

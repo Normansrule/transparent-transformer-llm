@@ -34,4 +34,4 @@ AI draws on philosophy (what is a mind, what is reasoning), mathematics (logic, 
 
 
 > [!TIP]
-> **Test yourself:** the [what is AI flashcards](https://Normansrule.github.io/transparent-transformer-llm/flashcards.html#what-is-ai) take about five minutes. They are also readable [right here on GitHub](../flashcards/README.md#what-is-ai).
+> **Test yourself:** the [what is AI flashcards](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/flashcards.html#what-is-ai) take about five minutes. They are also readable [right here on GitHub](../flashcards/README.md#what-is-ai).

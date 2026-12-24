@@ -1,0 +1,27 @@
+/* Risograph world, shared by the living textbook (concept C) and the step-by-step page.
+   Midnight ink on peach paper, fluorescent pink as the signature ink, one riso ink per teaching angle and per part of
+   the pipeline. Dark mode: the same inks on plum. Tokens: design/palettes.json ("riso", "riso-dark", "riso-angles"). */
+:root {
+  color-scheme: light;
+  --bg: #ffe9d6; --surface: #fff4ea; --surface-2: #ffdcc0; --ink: #1f2557; --ink-2: #474c7c;
+  --line: #f1c4a0; --line-strong: #b0714c; --accent: #d4006f; --accent-ink: #ad005b; --on-accent: #fff4ea;
+  --neg: #007f9c; --zero: #fff1e4; --pos: #e6007e; --ok: #1d7349; --wash: #ffd2e6;
+  --a-intuition: #ffe800; --a-picture: #00737a; --a-math: #ff48b0; --a-hand: #00699f; --a-code: #765ba7; --a-try: #ff6c2f; --a-check: #00a95c;
+  --on-a-dark: #1f2557; --on-a-light: #fff4ea;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #221137; --surface: #2d1848; --surface-2: #3a2259; --ink: #ffe9d6; --ink-2: #dcc2d2;
+  --line: #4b2e6c; --line-strong: #9370bc; --accent: #ff4fa8; --accent-ink: #ff8cc6; --on-accent: #2b0a1d;
+  --neg: #3ed3e6; --zero: #2d1848; --pos: #ff4fa8; --ok: #6ee7a8; --wash: #4d1f48;
+  --a-picture: #2ec4cc; --a-hand: #4aa8ff; --a-code: #b49cf0; --on-a-light: #221137;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #221137; --surface: #2d1848; --surface-2: #3a2259; --ink: #ffe9d6; --ink-2: #dcc2d2;
+    --line: #4b2e6c; --line-strong: #9370bc; --accent: #ff4fa8; --accent-ink: #ff8cc6; --on-accent: #2b0a1d;
+    --neg: #3ed3e6; --zero: #2d1848; --pos: #ff4fa8; --ok: #6ee7a8; --wash: #4d1f48;
+    --a-picture: #2ec4cc; --a-hand: #4aa8ff; --a-code: #b49cf0; --on-a-light: #221137;
+  }
+}

@@ -1,0 +1,16 @@
+---
+// One angle of a textbook lesson, exactly as the original page marks it up: the section carries the angle's riso ink
+// (data-angle), the heading carries its badge ("Angle 1", "You try", "Quiz"). data-angle-section lets shell.js record
+// it as seen once it crosses the middle of the screen.
+interface Props { k: "intuition" | "picture" | "math" | "hand" | "code" | "try" | "check" }
+const { k } = Astro.props;
+const META = {
+  intuition: ["intuition", "Angle 1", "Intuition"], picture: ["picture", "Angle 2", "Picture"], math: ["math", "Angle 3", "Math"],
+  hand: ["by-hand", "Angle 4", "By hand"], code: ["code", "Angle 5", "Code"], try: ["try", "You try", "Try it"], check: ["check", "Quiz", "Check your understanding"],
+} as const;
+const [sid, badge, title] = META[k];
+---
+<section id={sid} data-angle={k} data-angle-section={k} aria-labelledby={`${sid}-h`}>
+  <h2 id={`${sid}-h`} data-badge={badge}>{title}</h2>
+  <slot />
+</section>

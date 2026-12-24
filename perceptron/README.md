@@ -2,9 +2,9 @@
 
 > **The question:** the transformer's blocks each contain a "Multi-Layer Perceptron (MLP)". What *is* a perceptron, and what does a whole layer of them do?
 
-<a href="https://Normansrule.github.io/transparent-transformer-llm/perceptron.html"><img src="../assets/perceptron.gif" width="100%" alt="Animation: a handwritten digit enters a network of 784 inputs, two layers of 16 neurons and 10 outputs; weights light up blue and red as the signal passes, neurons brighten by activation, and the correct digit lights up"></a>
+<a href="https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/perceptron.html"><img src="../assets/perceptron.gif" width="100%" alt="Animation: a handwritten digit enters a network of 784 inputs, two layers of 16 neurons and 10 outputs; weights light up blue and red as the signal passes, neurons brighten by activation, and the correct digit lights up"></a>
 
-<p align="center"><sub>Recorded from <a href="https://Normansrule.github.io/transparent-transformer-llm/perceptron.html">the live page</a>, where you can draw your own digit and click any neuron.</sub></p>
+<p align="center"><sub>Recorded from <a href="https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/perceptron.html">the live page</a>, where you can draw your own digit and click any neuron.</sub></p>
 
 ## The idea in one breath
 
@@ -40,6 +40,6 @@ python perceptron/train_digits.py          # about a minute; rewrites docs/mlp.j
 
 ## The same thing inside the language model
 
-Every transformer block in this repository has an MLP: 64 inputs → 256 perceptrons → 64 outputs, with a smoother switch (GELU) instead of the sigmoid. On [inside the network](https://Normansrule.github.io/transparent-transformer-llm/network.html), step 7 lights up all 256 for your prompt and names the neuron that fired hardest.
+Every transformer block in this repository has an MLP: 64 inputs → 256 perceptrons → 64 outputs, with a smoother switch (GELU) instead of the sigmoid. On [inside the network](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/network.html), step 7 lights up all 256 for your prompt and names the neuron that fired hardest.
 
 ## [Back to the lesson plan &rarr;](../START_HERE.md)

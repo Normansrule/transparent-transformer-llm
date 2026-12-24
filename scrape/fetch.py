@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 CACHE = ROOT / "data_real" / "cache"
 USER_AGENT = ("transparent-transformer-llm educational scraper "
-              "(https://github.com/Normansrule/transparent-transformer-llm)")
+              "(https://github.com/YOUR_GITHUB_USERNAME/transparent-transformer-llm)")
 _last_call: dict[str, float] = {}
 stats = {"network": 0, "cache": 0}
 

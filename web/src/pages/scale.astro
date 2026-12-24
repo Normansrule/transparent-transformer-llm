@@ -1,0 +1,125 @@
+---
+// Track E, stop 1: scale. The lesson model and the open models it grows into share one forward pass; four modern parts
+// (RMSNorm, RoPE, SwiGLU, grouped-query attention) replace four old ones. Shapes and parameter counts come from
+// docs/concepts/models.js (tools/make_models.py from design/models.json; OpenConfig.n_params, checked against
+// transformers in tests/test_open_model.py). The build recounts the LLaMA-style models with this page's own formula and
+// stops if any count differs, and checks RoPE's relative-position property numerically.
+import fs from "node:fs";
+import path from "node:path";
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Quiz from "../components/Quiz.astro";
+import { ROOT, pySource } from "../lib/data.js";
+
+const msrc = fs.readFileSync(path.join(ROOT, "docs/concepts/models.js"), "utf-8");
+const MODELS = JSON.parse(msrc.slice(msrc.indexOf("["), msrc.lastIndexOf("]") + 1));
+const by = (k: string) => { const m = MODELS.find((x: any) => x.key === k); if (!m) throw new Error(`scale: no model ${k}`); return m; };
+// a LLaMA-style block, no biases, tied embeddings: the same count as OpenConfig.n_params
+const count = (m: any) => {
+  const { d, layers: L, heads: H, kv_heads: Hk, head_dim: hd, d_ff: f, vocab: V } = m;
+  const q = d * H * hd, kv = 2 * d * Hk * hd, o = H * hd * d, mlp = 3 * d * f, norms = 2 * d, block = q + kv + o + mlp + norms;
+  return { q, kv, o, mlp, norms, block, blocks: L * block, embed: V * d, final: d, total: V * d + L * block + d };
+};
+const LLAMA = ["smollm2-360m", "llama-3.2-1b", "smollm2-1.7b"];
+for (const k of LLAMA) { const c = count(by(k)).total; if (c !== by(k).params) throw new Error(`scale: ${k} counts ${c}, models.js says ${by(k).params}`); }
+
+// RoPE: the score of a rotated query and key depends only on how far apart they are
+const theta = 100000, HD = 64;
+const rot = (x: number[], pos: number) => { const h = HD / 2, y = x.slice(); for (let i = 0; i < h; i++) { const a = pos * theta ** (-2 * i / HD), c = Math.cos(a), s = Math.sin(a); y[i] = x[i] * c - x[i + h] * s; y[i + h] = x[i + h] * c + x[i] * s; } return y; };
+let seed = 7; const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 - 0.5; };
+const q = Array.from({ length: HD }, rnd), k = Array.from({ length: HD }, rnd);
+const dot = (a: number[], b: number[]) => a.reduce((s, v, i) => s + v * b[i], 0);
+const sc = (m: number, n: number) => dot(rot(q, m), rot(k, n));
+const pairs = [[5, 2], [105, 102], [5005, 5002]].map(([m, n]) => ({ m, n, s: sc(m, n) }));
+if (pairs.some(p => Math.abs(p.s - pairs[0].s) > 1e-9)) throw new Error("scale: RoPE scores are not relative");
+
+const S = by("smollm2-360m"), Lm = by("lesson"), cS = count(S), big = by("smollm2-1.7b");
+const n = (v: number) => v.toLocaleString("en"), x = (a: number, b: number) => Math.round(a / b).toLocaleString("en");
+const kvTok = (m: any, heads: number) => 2 * m.layers * heads * m.head_dim * 2;      // keys and values, bfloat16 (2 bytes)
+const code = ["# transparent_transformer/open_model.py", pySource("transparent_transformer/open_model.py", "rms_norm"), "", pySource("transparent_transformer/open_model.py", "silu"), "", pySource("transparent_transformer/open_model.py", "rope")].join("\n");
+const quiz = [
+  { q: `SmolLM2-360M has ${S.heads} query heads but only ${S.kv_heads} key/value heads. What does that save?`, options: ["The key/value cache is 3 times smaller", "The model needs 3 times fewer words", "Training is skipped", "Softmax is not needed"], answer: 0,
+    why: `Grouped-query attention lets ${S.heads / S.kv_heads} query heads share each key/value head. The cache keeps ${S.kv_heads} heads of keys and values per block instead of ${S.heads}: ${n(kvTok(S, S.kv_heads))} bytes per token instead of ${n(kvTok(S, S.heads))}.` },
+  { q: "What does RMSNorm leave out that LayerNorm does?", options: ["Subtracting the mean (and the bias)", "Dividing by a size", "The gain", "Nothing"], answer: 0,
+    why: "RMSNorm divides by the root mean square only, with a learned gain. It skips the mean, which is cheaper and works as well in practice (Zhang and Sennrich, 2019)." },
+  { q: "With RoPE, the score between a query at position 105 and a key at 102 equals the score at positions 5 and 2. Why?", options: ["Rotating both by their positions leaves only the difference of the angles in the dot product", "The model clips positions", "RoPE adds the same vector to every token", "Scores ignore position"], answer: 0,
+    why: "Rotating q by angle mθ and k by nθ multiplies their dot product's pairs by cos and sin of (m − n)θ. Only the distance survives, so the model learns relative positions." },
+  { q: `Where do most of SmolLM2-360M's ${n(S.params)} parameters live?`, options: ["In the MLP blocks", "In the vocabulary table", "In the norms", "In the attention scores"], answer: 0,
+    why: `${(100 * S.parts.mlp / S.params).toFixed(0)}% are MLP weights (three ${S.d} × ${S.d_ff} matrices in each of ${S.layers} blocks). In the lesson model, the vocabulary table and positions take ${(100 * Lm.parts.embedding / Lm.params).toFixed(0)}%.` },
+];
+---
+<Textbook id="scale" hl="Scale:" rest="153 thousand to 1.7 billion" description="Track E: the lesson model and the open models it grows into run the same forward pass; four modern parts (RMSNorm, RoPE, SwiGLU, grouped-query attention) replace four old ones. Every parameter counted, every shape from the published configuration." minutes={14} needs="Track D (the lesson model's pass)" syms={[]} model={false} foot={"Shapes come from each model's published configuration (design/models.json). The build recounts every LLaMA-style model with this page's formula and stops on any difference."} scripts={["../concepts/models.js", "js/play.js", "js/e-scale.js"]}>
+  <TbAngle k="intuition">
+    <p>The lesson model has {n(Lm.params)} parameters and only knows weather chat. SmolLM2-360M, the model behind Finish my sentence, has {n(S.params)}: {x(S.params, Lm.params)} times as many. Yet it runs the <strong class="hl">same forward pass</strong>: embed the tokens, then blocks of attention and MLP added to the stream, then scores over the vocabulary.</p>
+    <p>Four parts are newer. <strong class="hl">RMSNorm</strong> replaces layer normalisation, <strong class="hl">RoPE</strong> (rotary position embedding) replaces the learned position table, <strong class="hl">SwiGLU</strong> (a gated MLP) replaces the GELU MLP, and <strong class="hl">grouped-query attention</strong> lets several query heads share one key and value head. Biases are gone, and the output reuses the token table.</p>
+    <p>The rest is size: width {Lm.d} becomes {S.d}, {Lm.layers} blocks become {S.layers}, {n(Lm.vocab)} tokens become {n(S.vocab)}. Grow it once more and you reach SmolLM2-1.7B ({n(big.params)} parameters).</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <p>Press Play to grow the model. Each bar is one model, on a scale where every gridline is ten times the one before; the strip under it shows where its parameters live.</p>
+    <div class="explorer">
+      <div class="row-btns"><button type="button" class="btn primary press" id="sc-play">Grow the model</button></div>
+      <canvas id="sc-ladder" width="720" height="320" role="img" aria-labelledby="sc-cap"></canvas>
+      <ul class="sc-key" id="sc-key"></ul>
+      <p class="status" id="sc-cap" aria-live="polite"></p>
+      <h3 class="pic-h">RoPE: position as a turn</h3>
+      <p class="pic-sub">Four of the 32 pairs of numbers in one of SmolLM2-360M's attention heads, each a hand that turns by its own angle per position. Fast hands tell near words apart, slow hands far ones. Press Play to walk along the text.</p>
+      <div class="row-btns"><button type="button" class="btn press" id="rp-play">Walk the positions</button></div>
+      <canvas id="rp" width="720" height="200" role="img" aria-labelledby="rp-cap"></canvas>
+      <p class="status" id="rp-cap" aria-live="polite"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>The four new parts, for one token's vector <Eq inline t="x" /> of width <Eq inline t="d" /> (gains <Eq inline t="g" />, weights <Eq inline t="W" />):</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`\mathrm{RMSNorm}(x) = \frac{x}{\sqrt{\tfrac{1}{d}\sum_i x_i^2 + \epsilon}} \odot g`} label="RMSNorm of x is x over the root mean square of x, times g" /><p>Divide by the root mean square; no mean subtracted, no bias.</p></li>
+      <li><Eq t={String.raw`\begin{pmatrix} x'_i \\ x'_{i+d_h/2} \end{pmatrix} = \begin{pmatrix} \cos m\theta_i & -\sin m\theta_i \\ \sin m\theta_i & \cos m\theta_i \end{pmatrix} \begin{pmatrix} x_i \\ x_{i+d_h/2} \end{pmatrix}, \quad \theta_i = b^{-2i/d_h}`} label="RoPE rotates each pair of a query or key by m times theta i, with theta i equal to b to the minus 2 i over d h" /><p>RoPE turns each pair of a query or key by its position <Eq inline t="m" /> times a speed <Eq inline t="\theta_i" /> (base <Eq inline t={`b = ${n(theta)}`} /> in SmolLM2-360M). The score <Eq inline t="q'_m \cdot k'_n" /> then depends only on <Eq inline t="m - n" />.</p></li>
+      <li><Eq t={String.raw`\mathrm{SwiGLU}(x) = W_{\text{down}}\big(\mathrm{SiLU}(x W_{\text{gate}}) \odot x W_{\text{up}}\big), \quad \mathrm{SiLU}(z) = \frac{z}{1 + e^{-z}}`} label="SwiGLU of x is W down of SiLU of x W gate times x W up" /><p>Two matrices up, one gates the other, one down: three matrices where GELU's MLP had two.</p></li>
+      <li><Eq t={String.raw`K^{(h)} = K^{(\lfloor h / r \rfloor)}, \quad V^{(h)} = V^{(\lfloor h / r \rfloor)}, \quad r = H / H_{kv}`} label="query head h uses key and value head h over r, with r equal to H over H k v" /><p>Grouped-query attention: <Eq inline t="r" /> query heads share each key and value head.</p></li>
+    </ol>
+    <p>Parameters per block: <Eq inline t={String.raw`d\,H d_h + 2\,d\,H_{kv} d_h + H d_h\,d + 3\,d\,d_{ff} + 2d`} />. Add the token table <Eq inline t="V d" /> and the final norm <Eq inline t="d" />.</p>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>Count SmolLM2-360M from its configuration: <Eq inline t={`d = ${S.d}`} />, {S.layers} blocks, <Eq inline t={`H = ${S.heads}`} /> query heads and <Eq inline t={`H_{kv} = ${S.kv_heads}`} /> key/value heads of width <Eq inline t={`d_h = ${S.head_dim}`} />, <Eq inline t={`d_{ff} = ${S.d_ff}`} />, <Eq inline t={`V = ${n(S.vocab)}`} />.</p>
+    <ol class="walk">
+      <li><b>Queries and outputs.</b> <Eq inline t={`${S.d} \\times ${S.heads * S.head_dim} = ${n(cS.q)}`} /> each, so {n(cS.q + cS.o)} for both.</li>
+      <li><b>Keys and values.</b> Only {S.kv_heads} heads: <Eq inline t={`2 \\times ${S.d} \\times ${S.kv_heads * S.head_dim} = ${n(cS.kv)}`} />.</li>
+      <li><b>SwiGLU.</b> Three matrices: <Eq inline t={`3 \\times ${S.d} \\times ${S.d_ff} = ${n(cS.mlp)}`} />, three quarters of the block.</li>
+      <li><b>Two RMSNorm gains.</b> {n(cS.norms)}. One block: {n(cS.block)}; {S.layers} blocks: {n(cS.blocks)}.</li>
+      <li><b>Token table and final norm.</b> <Eq inline t={`${n(S.vocab)} \\times ${S.d} = ${n(cS.embed)}`} />, plus {S.d}, and the output reuses the table. Total: <b>{n(cS.total)}</b>, the published count.</li>
+      <li><b>The cache.</b> Each token keeps a key and a value per key/value head in every block, two bytes per number: <Eq inline t={`2 \\times ${S.layers} \\times ${S.kv_heads} \\times ${S.head_dim} \\times 2 = ${n(kvTok(S, S.kv_heads))}`} /> bytes. With a key/value head for each of the {S.heads} query heads it would be {n(kvTok(S, S.heads))}: grouped-query attention saves two thirds.</li>
+    </ol>
+    <p class="ok-line" id="hand-ok"></p>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>Three of the four parts, from the NumPy engine that runs SmolLM2 in this course. Grouped-query attention is one line in its forward pass: <code>np.repeat(K, H // Hk, axis=0)</code>.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Design your own model. Start from a real one, then change its shape: the count, the download size and the cache follow. The presets match their published counts exactly.</p>
+    <div class="try">
+      <div class="seg wrap" role="group" aria-label="Start from" id="sz-pre"><span class="seg-l">Start from</span>{LLAMA.map((k, i) => <button type="button" data-k={k} aria-pressed={String(i === 0)}>{by(k).name.replace("-Instruct", "").replace(" Instruct", "")}</button>)}</div>
+      <div class="sliders sz-sliders" id="sz"></div>
+      <div class="bars" id="sz-bars"></div>
+      <p class="status" id="sz-cap" aria-live="polite"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="scale" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Allal, L. B. et al. (2025). <cite>SmolLM2: When Smol Goes Big</cite>. <a href="https://arxiv.org/abs/2502.02737">arXiv:2502.02737</a></li>
+    <li>Zhang, B. and Sennrich, R. (2019). <cite>Root Mean Square Layer Normalization</cite>. <a href="https://arxiv.org/abs/1910.07467">arXiv:1910.07467</a></li>
+    <li>Su, J. et al. (2021). <cite>RoFormer: Enhanced Transformer with Rotary Position Embedding</cite>. <a href="https://arxiv.org/abs/2104.09864">arXiv:2104.09864</a></li>
+    <li>Shazeer, N. (2020). <cite>GLU Variants Improve Transformer</cite>. <a href="https://arxiv.org/abs/2002.05202">arXiv:2002.05202</a></li>
+    <li>Ainslie, J. et al. (2023). <cite>GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints</cite>. <a href="https://arxiv.org/abs/2305.13245">arXiv:2305.13245</a></li>
+    <li>Grattafiori, A. et al. (2024). <cite>The Llama 3 Herd of Models</cite>. <a href="https://arxiv.org/abs/2407.21783">arXiv:2407.21783</a></li>
+  </ol>
+</Textbook>

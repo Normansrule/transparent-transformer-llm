@@ -6,10 +6,10 @@
 
 <!-- DO -->
 <p align="center">
-<a href="https://Normansrule.github.io/transparent-transformer-llm/#3"><img src="https://img.shields.io/badge/🧪%20try%20it%20live-in%20your%20browser-FFB238?style=for-the-badge" alt="🧪 try it live: in your browser"></a>
+<a href="https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/#3"><img src="https://img.shields.io/badge/🧪%20try%20it%20live-in%20your%20browser-FFB238?style=for-the-badge" alt="🧪 try it live: in your browser"></a>
 <a href="../../classroom/exercises/ex03.py"><img src="https://img.shields.io/badge/✍️%20build%20it-exercise%2003-6FE3B4?style=for-the-badge" alt="✍️ build it: exercise 03"></a>
 <a href="../../notebooks/03_embedding.ipynb"><img src="https://img.shields.io/badge/📓%20the%20code,%20run-notebook-5CC8FF?style=for-the-badge" alt="📓 the code, run: notebook"></a>
-<br><sub>go deeper: <a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/math/04-backprop-through-the-transformer.md">📐 the math</a> &middot; <a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/angles/02-embeddings.md">🔭 other angles</a> &middot; <a href="https://Normansrule.github.io/transparent-transformer-llm/3d.html#cloud">🧊 in 3D</a> &middot; <a href="https://Normansrule.github.io/transparent-transformer-llm/flashcards.html#the-ten-stages">📇 flashcards</a> &middot; <a href="https://colab.research.google.com/github/Normansrule/transparent-transformer-llm/blob/main/notebooks/03_embedding.ipynb">▶ Colab</a></sub>
+<br><sub>go deeper: <a href="https://github.com/YOUR_GITHUB_USERNAME/transparent-transformer-llm/blob/main/math/04-backprop-through-the-transformer.md">📐 the math</a> &middot; <a href="https://github.com/YOUR_GITHUB_USERNAME/transparent-transformer-llm/blob/main/angles/02-embeddings.md">🔭 other angles</a> &middot; <a href="https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/3d.html#cloud">🧊 in 3D</a> &middot; <a href="https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/flashcards.html#the-ten-stages">📇 flashcards</a> &middot; <a href="https://colab.research.google.com/github/YOUR_GITHUB_USERNAME/transparent-transformer-llm/blob/main/notebooks/03_embedding.ipynb">▶ Colab</a></sub>
 </p>
 <!-- /DO -->
 

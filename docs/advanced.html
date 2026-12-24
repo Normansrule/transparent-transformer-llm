@@ -32,7 +32,7 @@ select{font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(-
 @media(max-width:700px){.blocks,.kpis{grid-template-columns:1fr}table{display:block;overflow-x:auto;white-space:nowrap}#samples table{white-space:normal}}
 </style></head><body><div class="wrap">
 <h1>Scale it up: the advanced lab</h1>
-<p class="sub">What separates this 153,344-parameter model from ChatGPT-class models, measured on models you can open. More parameters, the modern block of today's open chat models, and the two tricks that make chat fast. Every number here comes from code in the repository. <a href="parameters.html">📏 parameters explorer</a> &middot; <a href="app.html">studio</a> &middot; <a href="https://github.com/Normansrule/transparent-transformer-llm/tree/main/advanced">the advanced track</a></p>
+<p class="sub">What separates this 153,344-parameter model from ChatGPT-class models, measured on models you can open. More parameters, the modern block of today's open chat models, and the two tricks that make chat fast. Every number here comes from code in the repository. <a href="parameters.html">📏 parameters explorer</a> &middot; <a href="app.html">studio</a> &middot; <a href="https://github.com/YOUR_GITHUB_USERNAME/transparent-transformer-llm/tree/main/advanced">the advanced track</a></p>
 <div class="toc"><a href="#scale">1 More parameters</a><a href="#modern">2 The modern block</a><a href="#kv">3 The KV cache</a><a href="#spec">4 Speculative decoding</a><a href="#chatgpt">5 To ChatGPT</a><a href="#moe">6 Mixture of experts</a><a href="#long">7 Long context</a><a href="#families">8 Other model families</a><a href="#flagship">9 The flagship</a></div>
 
 <section id="scale"><h2>1 · More parameters</h2>
@@ -97,7 +97,7 @@ select{font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(-
 <tr><td>block</td><td>GPT-2 style (and the LLaMA style above)</td><td>LLaMA style; some use mixture of experts</td></tr>
 <tr><td>post-training</td><td>SFT, DPO, a reward model, RLHF (stage 8)</td><td>the same families: InstructGPT's SFT + reward model + RLHF; LLaMA 3's SFT + DPO</td></tr>
 <tr><td>serving</td><td>KV cache, speculative decoding, 4-bit</td><td>the same, plus batching many users together</td></tr></table>
-<p class="note">ChatGPT's own architecture and data are not published. Details and sources: <a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/advanced/05-from-this-model-to-chatgpt.md">advanced 5</a>.</p>
+<p class="note">ChatGPT's own architecture and data are not published. Details and sources: <a href="https://github.com/YOUR_GITHUB_USERNAME/transparent-transformer-llm/blob/main/advanced/05-from-this-model-to-chatgpt.md">advanced 5</a>.</p>
 </section>
 <section id="moe"><h2>6 · Mixture of experts</h2>
 <div class="tldr"><b>In 30 seconds.</b> Replace each MLP with 4 expert MLPs and a small router. Each token uses only its top 1 or 2 experts: more parameters, about the same work per token. Mixtral 8x7B does this with 8 experts, 2 per token.</div>

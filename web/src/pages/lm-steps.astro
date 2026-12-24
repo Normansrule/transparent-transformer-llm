@@ -1,0 +1,142 @@
+---
+// Track C, last stage: every step of a small language model. The same design as the lesson model (embeddings, two
+// stacked pre-norm transformer blocks, final layer norm, tied output), shrunk to width 16 so every value fits on the
+// screen, trained on eight lines of made-up weather once per encoding (characters, bytes, byte pair encoding) by
+// transparent_transformer/tiny_lm.py. web/public/js/slm.js is its browser twin; this build reruns it on the shipped
+// weights and stops if a loss, an answer or a finite-difference slope disagrees with the record
+// (artifacts/tiny_lm.json). tests/test_tiny_lm.py checks every gradient against Python.
+import fs from "node:fs";
+import path from "node:path";
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Quiz from "../components/Quiz.astro";
+import { ROOT, pySource, model } from "../lib/data.js";
+import { QUESTION } from "../lib/journey.js";
+
+const w: any = {};
+new Function("window", fs.readFileSync(path.join(ROOT, "web/public/data/slm_models.js"), "utf-8"))(w);
+new Function("window", fs.readFileSync(path.join(ROOT, "web/public/js/slm.js"), "utf-8"))(w);
+const SLM = w.SLM, REC = JSON.parse(fs.readFileSync(path.join(ROOT, "artifacts/tiny_lm.json"), "utf-8"));
+const ENCS = ["char", "byte", "bpe"], NAME: any = { char: "Characters", byte: "Bytes", bpe: "BPE" };
+const info: any = {};
+for (const k of ENCS) {
+  const m = SLM.load(k), r = REC.enc[k], ex = r.example_ids;
+  for (const wt of ["untrained", "trained"]) {
+    const L = SLM.loss(SLM.forward(m[wt], ex.slice(0, -1), m.cfg), ex.slice(1));
+    if (Math.abs(L - r[wt].loss) > 1e-9) throw new Error(`lm-steps: ${k} ${wt} loss ${L} is not the recorded ${r[wt].loss}`);
+  }
+  const answers = m.lines.map((l: string) => { const q = l.slice(0, l.indexOf("?") + 1), g = SLM.generate(m.trained, m.tok, q, m.cfg); return m.tok.decode(g.ids.slice(g.start)) === l.slice(q.length); });
+  if (!answers.every(Boolean)) throw new Error(`lm-steps: the ${k} model no longer writes every training line`);
+  const ids = m.tok.encode(m.lines[0]);
+  info[k] = { vocab: m.tok.size, params: Object.values(m.trained).reduce((s: number, a: any) => s + (Array.isArray(a[0]) ? a.length * a[0].length : a.length), 0), tokens: ids.length, r };
+}
+// finite differences on the walk's default (characters, trained, line 1): one weight from each kind of matrix
+const m = SLM.load("char"), ids = m.tok.encode(m.lines[0]), inp = ids.slice(0, -1), tg = ids.slice(1);
+const G = SLM.backward(m.trained, SLM.forward(m.trained, inp, m.cfg), tg, m.cfg);
+let fd = 0;
+for (const [k, i, j] of [["embed.tok", inp[3], 2], ["embed.pos", 4, 5], ["block0.attn.qkv.W", 3, 20], ["block1.attn.proj.W", 7, 1], ["block1.mlp.up.W", 2, 40], ["block0.mlp.down.W", 50, 9], ["ln_f.g", 6, -1], ["block1.ln1.b", 11, -1]] as [string, number, number][]) {
+  const P = JSON.parse(JSON.stringify(m.trained)), e = 1e-6, at = (d: number) => { if (j < 0) P[k][i] += d; else P[k][i][j] += d; };
+  at(e); const a = SLM.loss(SLM.forward(P, inp, m.cfg), tg); at(-2 * e); const b = SLM.loss(SLM.forward(P, inp, m.cfg), tg);
+  fd = Math.max(fd, Math.abs((a - b) / (2 * e) - (j < 0 ? G[k][i] : G[k][i][j])));
+}
+if (fd > 1e-7) throw new Error(`lm-steps: backward pass and finite differences disagree by ${fd}`);
+// the bridge to the journey: the tiny model's answer to its Los Angeles line, and the lesson model's size
+const LA = REC.enc.char.answers.find((a: any) => /los angeles/.test(a.q));
+if (!LA || !LA.right) throw new Error("lm-steps: the tiny model no longer answers its Los Angeles line");
+const BIG = model().Engine.config;
+const cfg = m.cfg, f = (v: number, d = 3) => v.toFixed(d), K = (n: number) => n.toLocaleString("en");
+const data = { lines: m.lines, steps: REC.steps, enc: Object.fromEntries(ENCS.map(k => [k, { curve: REC.enc[k].curve, loss_untrained: REC.enc[k].loss_untrained, loss_trained: REC.enc[k].loss_trained, answers: REC.enc[k].answers, seconds: REC.enc[k].seconds }])) };
+const code = ["# transparent_transformer/tiny_lm.py", pySource("transparent_transformer/tiny_lm.py", "forward"), "", "", pySource("transparent_transformer/tiny_lm.py", "backward")].join("\n");
+const quiz = [
+  { q: "With byte encoding, “são” is 4 tokens; with characters it is 3. Why?", options: ["“ã” is stored as two bytes in UTF-8 (C3 A3), and the byte encoding gives each byte its own id", "Bytes add a start token", "The character tokenizer drops accents", "It is a mistake in the byte encoding"], answer: 0,
+    why: "Characters outside plain ASCII take 2 to 4 bytes. A byte vocabulary is only 256 ids but can encode any text; a character vocabulary only knows the characters it was built from." },
+  { q: "Looking up row 7 of E and multiplying the one-hot vector for id 7 by E give…", options: ["Exactly the same 16 numbers: every other row is multiplied by 0", "Different numbers: the product mixes all rows", "The product gives the column, not the row", "Only the lookup includes the position"], answer: 0,
+    why: "onehot(7) E adds 1 × row 7 and 0 × every other row. Real models look the row up because it is the same answer with far less work." },
+  { q: "Why is the score of a later position set to −∞ before the softmax?", options: ["So no token can look at tokens after it: when writing, those do not exist yet", "To make the softmax faster", "Because later tokens are less important", "To keep the numbers small"], answer: 0,
+    why: "e^−∞ = 0, so the attention weight on every future token is exactly 0. Training on whole lines at once then matches writing one token at a time." },
+  { q: "The model's output scores are made with the same matrix E as the input embedding. What does that mean for the backward pass?", options: ["E gets slopes from two places: the output scores and the input lookup", "E gets no slope at the output", "E is frozen during training", "Only the position embedding learns"], answer: 0,
+    why: "Tied weights: ∂L/∂E collects (∂L/∂logits)ᵀ H from the top, plus the stream's slope for every token that was looked up at the bottom." },
+  { q: "Log-softmax subtracts log Σ e^ℓ from every score. Why compute it as max + log Σ e^(ℓ − max)?", options: ["It is the same number, but e of a big score would overflow; after subtracting the max, every e^ is at most 1", "It gives a different, better answer", "To make the chances add to 2", "Only to save memory"], answer: 0,
+    why: "log Σ e^ℓ = m + log Σ e^(ℓ − m) for any m. Choosing m = max keeps every exponent ≤ 0." },
+];
+---
+<Textbook id="lm-steps" hl="Every step of a small language model:" rest="text in, text out" description="Track C, last stage: text to token ids (characters, bytes or BPE), embeddings, two stacked transformer blocks, logits, log-softmax, the loss, the backward pass to every weight, a gradient step and decoding back to text, every value shown." minutes={35} needs="Every step of a network" syms={["t_i", "W_E", "W_P", "xhat", "Q", "K", "V", "S", "A", "gelu", "ce", "grad"]} model={false} foot={"Every number on this page comes from <code>js/slm.js</code> running the tiny model's real weights in your browser. The build checks it against the Python reference <code>transparent_transformer/tiny_lm.py</code> and against finite differences."} scripts={["data/slm_models.js", "js/slm.js", "js/why.js", "js/mathui.js", "js/c-lmsteps.js"]}>
+  <script type="application/json" id="lm-data" set:html={JSON.stringify(data)} />
+  <TbAngle k="intuition">
+    <p>A language model is the network from the last lessons with three new ideas: it turns <strong class="hl">text into numbers</strong>, it lets every token <strong class="hl">look back</strong> at the tokens before it (attention), and it scores <strong class="hl">every possible next token</strong>. Training is still forward, loss, backward, step.</p>
+    <p>The course's lesson model has {K(153344)} weights and rows of 64 numbers: too many to print. So this page uses a twin with the very same design, shrunk to rows of {cfg.d}: {cfg.layers} blocks stacked one on the other, {cfg.heads} attention heads, {cfg.ff} MLP neurons, a window of {cfg.ctx} tokens. It learned eight made-up weather lines such as “weather in los angeles? sunny, 75.”, three times over, once for each way of encoding text:</p>
+    <div class="tbl-wrap" tabindex="0" role="group" aria-label="The three models; scroll sideways on a narrow screen"><table class="tbl">
+      <thead><tr><th>encoding</th><th>vocabulary</th><th>weights</th><th>tokens in line 1</th><th>loss before → after</th></tr></thead>
+      <tbody>{ENCS.map(k => <tr><td>{NAME[k]}</td><td>{info[k].vocab}</td><td>{K(info[k].params)}</td><td>{info[k].tokens}</td><td>{f(info[k].r.loss_untrained)} → {f(info[k].r.loss_trained, 4)}</td></tr>)}</tbody>
+    </table></div>
+    <p>Each trained model writes all eight answers exactly from the question alone. Walk through it below: every matrix, every number, forward and backward.</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <p>Choose an encoding, the weights (random, or trained) and a line, then step through. Click any token, or any cell of a heat map (blue below zero, pink above), to work out that number. <strong>Trace it back</strong> under a heat map follows that number to the numbers it was made from, step by step, all the way back to the raw bytes of the text; arrow keys move around a focused map.</p>
+    <div class="explorer ns">
+      <div class="ns-ctl">
+        <div class="seg wrap" role="group" aria-label="Encoding"><span class="seg-l">Encoding</span>{ENCS.map(k => <button type="button" data-enc={k} aria-pressed="false">{NAME[k]}</button>)}</div>
+        <div class="seg wrap" role="group" aria-label="Weights"><span class="seg-l">Weights</span><button type="button" data-wt="untrained" aria-pressed="false">untrained</button><button type="button" data-wt="trained" aria-pressed="false">trained</button></div>
+        <div class="seg wrap" role="group" aria-label="How to show the embedding"><span class="seg-l">Embedding</span><button type="button" data-view="lookup" aria-pressed="false">look up a row</button><button type="button" data-view="onehot" aria-pressed="false">one-hot × E</button></div>
+        <label class="lbl ns-fl" for="lm-line"><span>Line</span><select id="lm-line"></select></label>
+      </div>
+      <ol class="lm-strip" id="lm-strip" aria-label="Where the data is"></ol>
+      <div id="lm-walk" class="wk"></div>
+      <div id="lm-step" class="ns-step" aria-live="polite"></div>
+    </div>
+    <aside class="bridge" aria-label="Next: the full-size model">
+      <p class="bridge-k">Now at full size</p>
+      <p>This model answers <code>{LA.q}</code> with <code>{LA.got.trim()}</code>, using {cfg.d} numbers per token and {cfg.layers} blocks. The course's lesson model does exactly the same steps with {BIG.d_model} numbers per token, {BIG.n_layers} blocks, {BIG.n_heads} heads and {K(BIG.vocab_size)} tokens, and it answers a real question.</p>
+      <p><a class="btn primary" href="journey.html">Ride the journey: “{QUESTION}”</a></p>
+    </aside>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>One line of T tokens, rows of d = {cfg.d}, H = {cfg.heads} heads of {cfg.d / cfg.heads}. Each block <Eq inline t="l" /> does:</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`X^{(0)} = E[\text{ids}] + P[0{:}T] \qquad (T \times d)`} label="the stream starts as each token's embedding row plus its position's row" /><p>Embedding: a row lookup, the same as one-hot times E.</p></li>
+      <li><Eq t={String.raw`[Q\,|\,K\,|\,V] = \mathrm{LN}_1(X) W_{qkv} + \mathbf{b}, \quad A_h = \mathrm{softmax}\Big(\frac{Q_h K_h^{\top}}{\sqrt{d_h}} + M\Big), \quad X \leftarrow X + [A_1 V_1 | \cdots | A_H V_H] W_o + \mathbf{b}_o`} label="attention: queries, keys and values from the normalised stream, masked softmax of scaled dot products, mixed values projected and added back" /><p>Causal attention; <Eq inline t="M_{tj} = -\infty" /> for <Eq inline t="j > t" />.</p></li>
+      <li><Eq t={String.raw`X \leftarrow X + \mathrm{GELU}\big(\mathrm{LN}_2(X) W_{\text{up}} + \mathbf{b}_{\text{up}}\big) W_{\text{down}} + \mathbf{b}_{\text{down}}`} label="the MLP: widen, GELU, narrow, add back" /><p>The multi-layer perceptron, on each token alone.</p></li>
+      <li><Eq t={String.raw`\log p_t(v) = \ell_{t,v} - \log \textstyle\sum_u e^{\ell_{t,u}}, \quad \boldsymbol{\ell} = \mathrm{LN}_f(X) E^{\top}, \quad L = -\frac1T \sum_t \log p_t(\text{id}_{t+1})`} label="scores from the tied embedding, log-softmax, and the average negative log-probability of each next token" /><p>Log-probabilities and the cross-entropy loss.</p></li>
+      <li><Eq t={String.raw`\frac{\partial L}{\partial \boldsymbol{\ell}_t} = \frac{\mathbf{p}_t - \mathbf{y}_t}{T}, \quad \frac{\partial L}{\partial S_{tj}} = A_{tj}\Big(\frac{\partial L}{\partial A_{tj}} - \textstyle\sum_m A_{tm} \frac{\partial L}{\partial A_{tm}}\Big)`} label="the backward pass starts with chances minus targets, and goes through each softmax by this rule" /><p>The two softmax slopes; the rest is the chain rule through matrix products (transpose the matrix), GELU (times its slope), layer norm and the residual additions (copy).</p></li>
+      <li><Eq t={String.raw`W \leftarrow W - \eta\,\frac{\partial L}{\partial W}, \qquad \text{next} = \arg\max_v \log p_T(v)`} label="a gradient descent step, and greedy decoding" /><p>Learning, and writing.</p></li>
+    </ol>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>Characters, trained weights, line 1: “{m.lines[0].replace("\n", "↵")}”, {inp.length} inputs.</p>
+    <ol class="walk">
+      <li><b>Encode.</b> ids ({inp.slice(0, 8).join(", ")}, …); targets are the same list moved one place.</li>
+      <li><b>Loss.</b> {f(REC.enc.char.trained.loss, 4)} trained, {f(REC.enc.char.untrained.loss, 4)} untrained (even guessing would be log 36 = {f(Math.log(36), 4)}).</li>
+      <li><b>The answer's first letter.</b> After “?”, the trained model gives “ ” (space) a chance of {(100 * Math.exp(SLM.forward(m.trained, inp, cfg).logp[22][tg[22]])).toFixed(2)}%, then after “? ” the letter “s” {(100 * Math.exp(SLM.forward(m.trained, inp, cfg).logp[23][tg[23]])).toFixed(2)}%.</li>
+      <li><b>Slopes.</b> The largest slope of any weight in the first attention block is {f(Math.max(...G["block0.attn.qkv.W"].flat().map(Math.abs)), 6)}: a trained model, so the slopes are small. Switch to untrained weights on the picture to see big ones.</li>
+    </ol>
+    <p class="note">Checked at build time: eight weights from eight different matrices, nudged by ±0.000001, change the loss at the rate the backward pass says, to within {fd.toExponential(1)}. Every one of the 24 answers (8 lines × 3 encodings) is rewritten exactly.</p>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>From <code>transparent_transformer/tiny_lm.py</code>: the forward pass that keeps every value, and the backward pass that returns the slope of every value and every weight. <code>web/public/js/slm.js</code> runs the same steps in your browser.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>On the picture: choose <b>untrained</b>, go to the step “One gradient descent step” and take a few steps, then go to “Decode” and see what it writes. Then compare the encodings: which one gives the shortest sequence for “são paulo”? Which vocabulary is largest?</p>
+    <p class="note">Recorded in <code>artifacts/tiny_lm.json</code>: each model trained for {REC.steps} Adam steps on all 8 lines (learning rate {REC.lr}, falling to a tenth), in {ENCS.map(k => `${info[k].r.seconds} s`).join(", ")} of Python on one core.</p>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="lm-steps" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Vaswani, A. et al. (2017). <cite>Attention Is All You Need</cite>. NeurIPS. Scaled dot-product attention, multiple heads, the causal mask.</li>
+    <li>Radford, A. et al. (2019). <cite>Language Models are Unsupervised Multitask Learners</cite> (GPT-2). Pre-norm blocks, learned positions, tied embeddings.</li>
+    <li>Ba, J., Kiros, J. and Hinton, G. (2016). <cite>Layer Normalization</cite>. arXiv:1607.06450.</li>
+    <li>Hendrycks, D. and Gimpel, K. (2016). <cite>Gaussian Error Linear Units (GELUs)</cite>. arXiv:1606.08415. The tanh form used here.</li>
+    <li>Sennrich, R., Haddow, B. and Birch, A. (2016). <cite>Neural Machine Translation of Rare Words with Subword Units</cite>. ACL. Byte pair encoding.</li>
+    <li>Kingma, D. and Ba, J. (2015). <cite>Adam: A Method for Stochastic Optimization</cite>. ICLR.</li>
+    <li>Karpathy, A. (2023). <cite>nanoGPT</cite> and <cite>Let's build GPT</cite>. <a href="https://github.com/karpathy/nanoGPT">github.com/karpathy/nanoGPT</a></li>
+  </ol>
+</Textbook>

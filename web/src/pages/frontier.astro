@@ -1,0 +1,135 @@
+---
+// Track E: frontier designs. Three things today's large models add to the lesson model's recipe: a mixture of experts,
+// long context, and speculative decoding. Speculative decoding runs live (docs/advanced.js on the lesson's base model and
+// the 39,392-parameter nano draft); the build checks it gives the target's own greedy text. The expert and long-context
+// results are recorded training runs (docs/advanced_data.js, from transparent_transformer/moe.py and long_context.py);
+// the build recounts every recorded run's parameters with count.js and stops if one differs.
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Quiz from "../components/Quiz.astro";
+import { ROOT, model, pySource } from "../lib/data.js";
+
+const M: any = model();
+for (const f of ["docs/model_nano.js", "docs/advanced.js", "docs/advanced_data.js", "web/public/js/count.js"]) vm.runInContext(fs.readFileSync(path.join(ROOT, f), "utf-8"), M, { filename: f });
+const E = M.Engine, EN = M.createEngine(M.MODEL_NANO), A = M.Advanced, D = M.ADV, C = M.COUNT;
+
+// speculative decoding: the text must be the target's own greedy text, for every k
+const PROMPT = "The climate of Oslo", ids = E.encode(PROMPT), NEW = 40;
+const ref = E.generate("base", ids, { temperature: 0, maxNew: NEW }).map((s: any) => s.id);
+const spec: Record<number, any> = {};
+for (const k of [1, 2, 3, 4, 6]) {
+  const r = A.speculative(EN, "nano", E, "base", ids, NEW, k);
+  if (r.tokens.join() !== ref.join()) throw new Error(`frontier: speculative decoding with k = ${k} differs from greedy`);
+  spec[k] = r;
+}
+const s4 = spec[4];
+
+// the recorded mixture-of-experts runs, recounted
+const MOE: Record<string, any> = { "dense, same work per token": { dff: 206, E: 1, k: 1 }, "4 experts, top-1": { dff: 206, E: 4, k: 1 },
+  "4 experts, top-1, renormalised weights": { dff: 206, E: 4, k: 1 }, "4 experts, top-2": { dff: 206, E: 4, k: 2 }, "dense, same total size": { dff: 824, E: 1, k: 1 } };
+const base = { style: "llama", vocab: 768, d: 64, L: 2, H: 4, kv: 2, tie: true };
+for (const r of D.moe.runs) {
+  const c = C.count({ ...base, ...MOE[r.name] });
+  if (c.total !== r.params || c.active !== r.active) throw new Error(`frontier: ${r.name} counts ${c.total}/${c.active}, recorded ${r.params}/${r.active}`);
+}
+const avg = (name: string) => { const rs = D.moe.runs.filter((r: any) => r.name === name); return rs.reduce((a: number, r: any) => a + r.best_val, 0) / rs.length; };
+const run = (name: string) => D.moe.runs.find((r: any) => r.name === name);
+const dense = run("dense, same work per token"), t1 = run("4 experts, top-1"), t2 = run("4 experts, top-2"), big = run("dense, same total size");
+const n = (v: number) => v.toLocaleString("en"), f3 = (v: number) => v.toFixed(3);
+const LB = D.long.bands, LT = D.long.trained, LL = D.long.length;
+const pcAct = Math.round(100 * t2.active / big.active);
+const mixtral = C.count(C.PRESETS.find((p: any) => p.key === "mixtral-8x7b"));
+const code = pySource("transparent_transformer/moe.py", "active_parameters");
+const quiz = [
+  { q: `With 4 experts and top-2 routing, the recorded model stores ${n(t2.params)} parameters but uses ${n(t2.active)} per token. Where do the others go?`, options: ["Two of the four expert MLPs in each block do no work for that token", "They are switched off after training", "They are shared with attention", "They are only used during training"], answer: 0,
+    why: `The router picks 2 experts per token, so 2 × 3 × d × f of each block's 4 × 3 × d × f expert parameters run. Every expert must still be stored.` },
+  { q: `The model trained on ${LT} tokens reaches loss ${f3(LB["RoPE, as trained"][0])} on positions 0 to 63 but ${f3(LB["RoPE, as trained"][2])} on positions 128 to 255. Why?`, options: ["It never saw rotation angles that large, so far positions confuse it", "The text is harder later on", "Attention is masked after 64", "The key/value cache overflows"], answer: 0,
+    why: "RoPE turns each pair by position × frequency. Beyond the trained window the angles are new to the model. Position interpolation squeezes them back into the trained range; a short fine-tune at the new length helps most." },
+  { q: `Speculative decoding with k = 4 wrote ${NEW} tokens in ${s4.passes} passes of the big model. Is its text different from ordinary greedy decoding?`, options: ["No: the big model checks every guess, so the text is exactly its own", "Yes: the draft model writes part of it", "Only when the draft is wrong", "It depends on the temperature"], answer: 0,
+    why: "Each guessed token is kept only if it is what the big model would have chosen. The draft saves passes, never changes the answer." },
+  { q: "Why do serving systems care about passes rather than calculations?", options: ["Each pass must read all the weights from memory, and that reading, not the arithmetic, sets the speed", "Passes use less electricity per token", "Calculations are free on graphics cards", "The draft model is slower"], answer: 0,
+    why: "Generating one token is memory-bound: the whole model is read for a few multiplications per weight. Checking 4 tokens in one pass reads the weights once." },
+];
+---
+<Textbook id="frontier" hl="Frontier designs:" rest="experts, long context, faster answers" description="Track E: three things today's large models add to the lesson model. A mixture of experts, long context with rotary positions, and speculative decoding, run live in your browser and from recorded training runs." minutes={15} needs="lessons Scale and Count any transformer" syms={[]} foot={"Speculative decoding runs live in your browser and is checked against greedy decoding. The expert and long-context results are recorded training runs (<code>moe.py</code>, <code>long_context.py</code>); the build recounts every run's parameters."} scripts={["../model_nano.js", "../advanced.js", "../advanced_data.js", "js/count.js", "js/play.js", "js/e-frontier.js"]}>
+  <TbAngle k="intuition">
+    <p>The models at the frontier still run the lesson model's forward pass. What changes is how they spend their parameters, how far back they can read, and how fast they answer. Three ideas carry most of it.</p>
+    <p><strong class="hl">A mixture of experts</strong> (MoE) keeps several MLPs in each block and lets a small router send each token to only a few. Mixtral 8x7B stores {(mixtral.total / 1e9).toFixed(1)} billion parameters but uses {(mixtral.active / 1e9).toFixed(1)} billion per token; DeepSeek-V3 stores 671 billion and uses 37 billion. The course trained the idea at small scale: with 4 experts and 2 per token, the model matched a dense model of the same total size (loss {f3(avg("4 experts, top-2"))} against {f3(avg("dense, same total size"))}) while doing {pcAct}% of its work.</p>
+    <p><strong class="hl">Long context</strong> means reading far more tokens than training showed. A model trained on {LT} tokens and asked to read {LL} gets worse the further it reads, from loss {f3(LB["RoPE, as trained"][0])} to {f3(LB["RoPE, as trained"][2])}. Squeezing the positions back into the trained range and a short fine-tune fix it ({f3(LB["interpolation + 200 steps at 256"][2])}). Frontier models stretch the same way from thousands of tokens to hundreds of thousands.</p>
+    <p><strong class="hl">Speculative decoding</strong> lets a tiny draft model guess the next few tokens, and the big model check all of them in one pass. The text is exactly the big model's own; only the number of passes drops. Here, {NEW} tokens take {s4.passes} passes instead of {NEW}.</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <div class="explorer">
+      <h3 class="pic-h">Speculative decoding, live</h3>
+      <p class="pic-sub">Press Play: the draft (nano, 39,392 parameters) guesses k tokens, then the lesson's base model (153,344 parameters) checks them in one pass. Pink guesses are accepted; the first wrong one is struck out, the guesses after it are dropped (dotted), and the big model writes its own token instead (outlined).</p>
+      <div class="seg wrap" role="group" aria-label="Guesses per round" id="sp-k"><span class="seg-l">Guesses per round, k</span>{[1, 2, 3, 4, 6].map(k => <button type="button" data-k={k} aria-pressed={String(k === 4)}>{k}</button>)}</div>
+      <div class="row-btns"><button type="button" class="btn primary press" id="sp-play">Play the rounds</button></div>
+      <ol class="sp-rounds" id="sp-rounds"></ol>
+      <p class="status" id="sp-cap" aria-live="polite"></p>
+      <h3 class="pic-h">Experts: stored against used</h3>
+      <p class="pic-sub">Each bar is everything a model stores; the dark part is what one token uses. Counted from each model's shape with the Count any transformer formula.</p>
+      <div class="fr-experts" id="fr-experts"></div>
+      <h3 class="pic-h">What the router learned (recorded)</h3>
+      <p class="pic-sub">The 4 experts in the last block of the top-1 model (seed 1), from the recorded run: the share of held-out tokens each one took, and tokens it was always sent (each seen at least 8 times).</p>
+      <ul class="fr-cards" id="fr-cards"></ul>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>A mixture-of-experts block replaces the one MLP with <Eq inline t="E" /> of them and a router <Eq inline t={String.raw`W_r \in \mathbb{R}^{d \times E}`} />:</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`g = \operatorname{softmax}(x\,W_r), \qquad \mathcal{T} = \text{the } k \text{ largest entries of } g`} label="g equals softmax of x W r; T is the set of the k largest entries of g" /><p>Every token scores every expert, then keeps the best <Eq inline t="k" />.</p></li>
+      <li><Eq t={String.raw`\mathrm{MoE}(x) = \sum_{e \in \mathcal{T}} g_e\, \mathrm{MLP}_e(x)`} label="MoE of x is the sum over chosen experts of g e times expert e's MLP of x" /><p>Only the chosen experts run. Training adds a small loss that keeps the experts evenly used.</p></li>
+    </ol>
+    <p>Rotary positions turn each pair of query and key numbers by an angle <Eq inline t={String.raw`m\,\theta_i`} />. Position interpolation reads position <Eq inline t="m" /> as <Eq inline t={String.raw`m \cdot L_{\text{train}} / L`} />:</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`\text{angle}_i(m) = \frac{m\, L_{\text{train}}}{L}\, \theta_i, \qquad \theta_i = 10000^{-2i/d_h}`} label="the angle of pair i at position m is m times L train over L, times theta i" /><p>With <Eq inline t={`L_{\\text{train}} = ${LT}`} /> and <Eq inline t={`L = ${LL}`} />, every angle stays inside the range training saw.</p></li>
+    </ol>
+    <p>Speculative decoding (greedy): the draft proposes <Eq inline t={String.raw`\hat t_1, \dots, \hat t_k`} />; one pass of the target gives its choices <Eq inline t={String.raw`t^\ast_1, \dots, t^\ast_{k+1}`} />. Keep guesses while <Eq inline t={String.raw`\hat t_j = t^\ast_j`} />, then append the target's own token. Each round writes between 1 and <Eq inline t="k+1" /> tokens for one target pass.</p>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>Count the recorded expert models with the Count any transformer formula: width <Eq inline t="d = 64" />, <Eq inline t="L = 2" /> blocks, 4 query and 2 key/value heads, expert MLP width <Eq inline t="f = 206" />, vocabulary 768, tied table.</p>
+    <ol class="walk">
+      <li><b>One expert.</b> SwiGLU has three matrices: <Eq inline t={`3 \\times 64 \\times 206 = ${n(3 * 64 * 206)}`} />.</li>
+      <li><b>Dense model.</b> One expert per block: {n(dense.params)} parameters, all used for every token.</li>
+      <li><b>4 experts.</b> Each block gains 3 more experts and a router of <Eq inline t="64 \times 4 = 256" />: <Eq inline t={`${n(dense.params)} + 2 \\times (3 \\times ${n(3 * 64 * 206)} + 256) = ${n(t1.params)}`} />.</li>
+      <li><b>Top-1.</b> A token skips 3 experts per block: <Eq inline t={`${n(t1.params)} - 2 \\times 3 \\times ${n(3 * 64 * 206)} = ${n(t1.active)}`} /> used, almost the dense model's work.</li>
+      <li><b>Top-2.</b> It skips 2: <Eq inline t={`${n(t2.params)} - 2 \\times 2 \\times ${n(3 * 64 * 206)} = ${n(t2.active)}`} />, against {n(big.active)} for the dense model of the same total size.</li>
+    </ol>
+    <p class="ok-line" id="hand-ok">Checking speculative decoding in your browser…</p>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>Active parameters, from the course's mixture-of-experts experiment. The browser's <code>count.js</code> gives the same numbers for every recorded run.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>The recorded results. Pick what to compare: the five expert designs, or four ways to read past the trained length.</p>
+    <div class="try">
+      <div class="seg wrap" role="group" aria-label="Which results" id="fr-pick"><span class="seg-l">Results</span><button type="button" data-v="moe" aria-pressed="true">mixture of experts</button><button type="button" data-v="long" aria-pressed="false">long context</button></div>
+      <div id="fr-moe"><div class="bars" id="fr-moe-bars"></div><p class="note" id="fr-moe-note"></p></div>
+      <div id="fr-long" hidden><canvas id="fr-long-cv" width="720" height="260" role="img" aria-labelledby="fr-long-note"></canvas><ul class="sc-key" id="fr-long-key"></ul><p class="note" id="fr-long-note"></p></div>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="frontier" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Shazeer, N. et al. (2017). <cite>Outrageously Large Neural Networks: The Sparsely-Gated Mixture-of-Experts Layer</cite>. ICLR. <a href="https://arxiv.org/abs/1701.06538">arXiv:1701.06538</a></li>
+    <li>Fedus, W., Zoph, B. and Shazeer, N. (2022). <cite>Switch Transformers</cite>. JMLR. Top-1 routing and the balancing loss. <a href="https://arxiv.org/abs/2101.03961">arXiv:2101.03961</a></li>
+    <li>Jiang, A. Q. et al. (2024). <cite>Mixtral of Experts</cite>. <a href="https://arxiv.org/abs/2401.04088">arXiv:2401.04088</a></li>
+    <li>DeepSeek-AI (2024). <cite>DeepSeek-V3 Technical Report</cite>. <a href="https://arxiv.org/abs/2412.19437">arXiv:2412.19437</a></li>
+    <li>Su, J. et al. (2021). <cite>RoFormer: Enhanced Transformer with Rotary Position Embedding</cite>. <a href="https://arxiv.org/abs/2104.09864">arXiv:2104.09864</a></li>
+    <li>Chen, S. et al. (2023). <cite>Extending Context Window of Large Language Models via Positional Interpolation</cite>. <a href="https://arxiv.org/abs/2306.15595">arXiv:2306.15595</a></li>
+    <li>Leviathan, Y., Kalman, M. and Matias, Y. (2023). <cite>Fast Inference from Transformers via Speculative Decoding</cite>. ICML. <a href="https://arxiv.org/abs/2211.17192">arXiv:2211.17192</a></li>
+  </ol>
+</Textbook>

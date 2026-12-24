@@ -1,0 +1,126 @@
+---
+// Track E: learning to think from a reward alone (GRPO, as DeepSeek-R1). transparent_transformer/grpo.py takes the
+// lamp model that writes its working, teaches it to answer at once half the time, then trains it only on whether each
+// sampled answer was right. docs/think_models.js carries the recorded runs and the seed-0 models before and after;
+// the build samples a group with trainer.js and reason.js (the browser's own code) and the browser repeats it.
+import fs from "node:fs";
+import path from "node:path";
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Quiz from "../components/Quiz.astro";
+import { ROOT, pySource } from "../lib/data.js";
+
+const load = (f: string) => fs.readFileSync(path.join(ROOT, f), "utf-8");
+const w: any = {}, mod: any = { exports: {} };
+new Function("window", load("docs/think_models.js"))(w);
+new Function("module", "self", load("docs/trainer.js"))(mod, undefined);
+w.Trainer = mod.exports;
+new Function("window", load("web/public/js/reason.js"))(w);
+const D = w.THINK, R = w.REASON, T = mod.exports;
+const M: any = { before: T.importJSON(D.models.before).model, after: T.importJSON(D.models.after).model };
+const G = D.group, TEMP = D.temperature, [K0, K1] = D.test_k, [RK0, RK1] = D.rl_k;
+const pct = (v: number) => Math.round(100 * v) + "%", f2 = (v: number) => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(2);
+const runs = D.runs, nSeeds = runs.length, ks = Object.keys(runs[0].before);
+const inK = ks.filter(k => +k >= RK0 && +k <= RK1), outK = ks.filter(k => +k > RK1);
+const avg = (when: string, field: string, kset: string[]) => runs.reduce((a: number, r: any) => a + kset.reduce((b, k) => b + r[when][k][field], 0) / kset.length, 0) / nSeeds;
+const bRight = avg("before", "right", inK), aRight = avg("after", "right", inK), bThink = avg("before", "think", inK), aThink = avg("after", "think", inK);
+const bOut = avg("before", "right", outK), aOut = avg("after", "right", outK);
+const rIfT = avg("before", "right_if_think", inK), rIfN = avg("before", "right_if_not", inK);
+const first = (r: any) => r.rl_log[0], lastE = (r: any) => r.rl_log[r.rl_log.length - 1];
+const len0 = runs.reduce((a: number, r: any) => a + first(r).length, 0) / nSeeds, len1 = runs.reduce((a: number, r: any) => a + lastE(r).length, 0) / nSeeds;
+const params = runs[0].params, answers = D.questions * G;
+
+// by hand: the first seed whose group from the "before" model mixes right and wrong, thinking and not
+const HP = "1101101";
+let HS = 1, grp: any = null;
+for (; HS < 500; HS++) { grp = R.group(M.before, HP, G, TEMP, T.rng(HS)); const t = grp.rows.filter((r: any) => r.think).length; if (grp.std > 0 && t > 1 && t < G - 1) break; }
+const HAND = { presses: HP, seed: HS, rows: grp.rows.map((r: any) => ({ w: r.w, adv: r.adv })) };
+const hRight = grp.rows.filter((r: any) => r.r).length, hT = grp.rows.filter((r: any) => r.think), hN = grp.rows.filter((r: any) => !r.think);
+const meanAdv = (rows: any[]) => rows.length ? rows.reduce((a, r) => a + r.adv, 0) / rows.length : 0;
+const code = pySource("transparent_transformer/grpo.py", "grpo_step");
+const quiz = [
+  { q: "What does the reward in this lesson look at?", options: ["Only whether the lamp written after \"=\" is right", "Whether the model wrote its working", "How long the answer is", "How confident the model was"], answer: 0,
+    why: "The reward is 1 if the final answer is right and 0 if not. Nothing rewards thinking, length or style; those changes come from which answers happened to be right." },
+  { q: `In one group all ${G} answers are right. How much does that group change the model?`, options: ["Not at all: every answer equals the group's mean, so every advantage is 0", "A lot: all the answers were right", "It doubles the learning rate", "It is thrown away and sampled again"], answer: 0,
+    why: "Advantage compares an answer with its own group. With nothing to tell apart, the group gives no push, which is why a question must be neither too easy nor too hard to teach anything." },
+  { q: `Before reward training, answers that wrote the working were right ${pct(rIfT)} of the time, and instant answers ${pct(rIfN)}. Why did the share that thinks rise?`, options: ["Thinking answers beat their group's mean more often, so they got positive advantages and became more likely", "The reward paid extra for thinking", "Temperature fell during training", "The model was shown worked examples again"], answer: 0,
+    why: "GRPO raises the chance of every token in an above-average answer. Thinking answers were above average far more often, so the habit of thinking grew." },
+  { q: "What does DeepSeek-R1's version of GRPO add that this lesson's version leaves out?", options: ["A penalty for drifting from a reference model (KL divergence) and clipping of each update", "A second model that writes the answers", "A reward for longer answers", "Human ratings of every answer"], answer: 0,
+    why: "The full objective clips the change in each token's chance and subtracts β times the Kullback–Leibler divergence from a reference model. This lesson's plain version was enough for the lamp." },
+];
+---
+<Textbook id="think" hl="Learning to think:" rest="reward alone" model={false} description="Track E: reinforcement learning with only a right-or-wrong reward teaches a small model to write its working, as DeepSeek-R1 learned. Both models run live in your browser." minutes={15} needs="lesson Reasoning models" syms={[]} foot={`Both models run in your browser on <code>trainer.js</code>, the same GPT as <code>transformer.py</code>. Curves and scores are recorded training runs (<code>grpo.py</code>, ${nSeeds} seeds); the build draws the worked group with your browser's own code, and your browser draws it again.`} scripts={["../trainer.js", "../think_models.js", "js/reason.js", "js/play.js", "js/e-think.js"]}>
+  <TbAngle k="intuition">
+    <p>In the last lesson a model was shown worked examples, and it learned to write its working. DeepSeek-R1 learned to think another way. Nobody showed it how. It wrote several answers to each question, a program checked only whether each final answer was right, and the model was nudged towards its better answers. Its answers grew longer and longer as training went on: it had learned, on its own, to think before answering.</p>
+    <p>The course repeats that on the lamp. The starting model ({params.toLocaleString("en")} parameters) sometimes writes its working and sometimes answers at once: on lists of {RK0} to {RK1} presses, {pct(bThink)} of its answers think, and it is right {pct(bRight)} of the time. Its thinking answers are right {pct(rIfT)} of the time; its instant ones only {pct(rIfN)}.</p>
+    <p>Then comes <strong class="hl">reinforcement learning with a reward alone</strong>. For each of {D.questions} lists, it writes {G} answers. Each answer scores 1 if right and 0 if wrong, and is compared with its own group. Better than the group's average: make it more likely. Worse: less likely. Thinking is never mentioned.</p>
+    <p>After {D.rl_steps} steps, {pct(aThink)} of its answers write the working and {pct(aRight)} are right (averaged over {nSeeds} training runs). Answers grew from {len0.toFixed(1)} to {len1.toFixed(1)} tokens on average. The reward chose thinking.</p>
+    <p>A reward can only choose among habits the model already has. On {outK.join(" and ")} presses, longer than any list it practised on, it was right {pct(bOut)} of the time before and {pct(aOut)} after: thinking every time does not teach it to keep its place past the lengths it knows.</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <div class="explorer">
+      <h3 class="pic-h">One group of answers, before and after</h3>
+      <p class="pic-sub">Each model writes {G} answers to the same list, sampled at temperature {TEMP}. Press Play to watch them grow, one token per pass. A pink edge marks a right answer, blue a wrong one.</p>
+      <div class="seg wrap" role="group" aria-label="Example lists" id="tk-pick"><span class="seg-l">Lists</span>{["1011010110", "110", "1101101", "011010011101"].map(v => <button type="button" data-v={v}>{v}</button>)}</div>
+      <p class="rs-own"><label for="tk-in">Presses (0 or 1, up to {K1})</label> <input id="tk-in" value="1011010110" maxlength={K1} inputmode="numeric" spellcheck="false" /> <span class="note" id="tk-in-note" aria-live="polite"></span></p>
+      <div class="row-btns"><button type="button" class="btn primary press" id="tk-play">Play the group</button> <button type="button" class="btn" id="tk-again">Sample again</button></div>
+      <div class="tk-cols" id="tk-groups"></div>
+      <p class="status" id="tk-cap" aria-live="polite"></p>
+      <h3 class="pic-h">During reward training (recorded)</h3>
+      <p class="pic-sub">At each step, over the {answers} answers written in that step: the share right, the share that wrote the working, and the average length in tokens. Dashed: the second training run.</p>
+      <canvas id="tk-curve" width="720" height="338" role="img" aria-label={`Over ${D.rl_steps} steps of reward training: right rose from ${pct(first(runs[0]).reward)} to ${pct(lastE(runs[0]).reward)}, writing the working from ${pct(first(runs[0]).think)} to ${pct(lastE(runs[0]).think)}, and length from ${first(runs[0]).length.toFixed(1)} to ${lastE(runs[0]).length.toFixed(1)} tokens (first run).`}></canvas>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>This is Group Relative Policy Optimization (GRPO). For a question <Eq inline t="q" />, the model <Eq inline t={String.raw`\pi_\theta`} /> writes <Eq inline t="G" /> answers <Eq inline t="o_1, \dots, o_G" />, each with reward <Eq inline t={String.raw`r_i \in \{0, 1\}`} />.</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`A_i = \frac{r_i - \operatorname{mean}(r_1, \dots, r_G)}{\operatorname{std}(r_1, \dots, r_G)}`} label="A i equals r i minus the mean of the group's rewards, over their standard deviation" /><p>The advantage: how much better answer <Eq inline t="i" /> did than its own group. No second network estimates a baseline; the group is the baseline. If every reward is equal, every <Eq inline t="A_i" /> is 0.</p></li>
+      <li><Eq t={String.raw`J(\theta) = \frac{1}{G} \sum_{i=1}^{G} \frac{1}{|o_i|} \sum_{t=1}^{|o_i|} A_i \log \pi_\theta(o_{i,t} \mid q, o_{i,<t})`} label="J of theta is the mean over answers of A i times the mean over its tokens of the log chance of each token" /><p>One step of gradient ascent on <Eq inline t="J" /> raises the chance of every token in an answer with <Eq inline t="A_i > 0" /> and lowers it in an answer with <Eq inline t="A_i < 0" />. The code minimises <Eq inline t="-J" />, averaged over {D.questions} questions.</p></li>
+    </ol>
+    <p>DeepSeekMath and DeepSeek-R1 also clip how far one update can move each token's chance, and subtract <Eq inline t={String.raw`\beta \, D_{\mathrm{KL}}(\pi_\theta \,\|\, \pi_{\mathrm{ref}})`} />, a penalty for drifting from a reference model. This lesson leaves both out to keep the code short. With one update per batch of fresh answers, clipping would never act anyway: each answer was written by the very model being updated.</p>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>One group, for the list {HP} (the lamp ends {R.solve(HP).answer ? "on" : "off"}). The model before reward training wrote these {G} answers:</p>
+    <table class="tk-tab"><thead><tr><th scope="col">Answer</th><th scope="col">Reward</th><th scope="col">Advantage</th></tr></thead><tbody>
+      {grp.rows.map((r: any) => <tr><td>{HP}:{r.w.replace(".", "■")}</td><td>{r.r}</td><td>{f2(r.adv)}</td></tr>)}
+    </tbody></table>
+    <ol class="walk">
+      <li><b>Rewards.</b> {hRight} of {G} are right, so the mean is {hRight}/{G} = {grp.mean.toFixed(3)}.</li>
+      <li><b>Spread.</b> The standard deviation is <Eq inline t={String.raw`\sqrt{\bar r (1 - \bar r)}`} /> for rewards of 0 and 1: {grp.std.toFixed(3)}.</li>
+      <li><b>Advantages.</b> A right answer gets ({1} − {grp.mean.toFixed(3)}) / {grp.std.toFixed(3)} = {f2((1 - grp.mean) / grp.std)}; a wrong one gets (0 − {grp.mean.toFixed(3)}) / {grp.std.toFixed(3)} = {f2(-grp.mean / grp.std)}.</li>
+      <li><b>Who gains.</b> The {hT.length} answers that wrote the working average {f2(meanAdv(hT))}; the {hN.length} that answered at once average {f2(meanAdv(hN))}. The update pushes towards thinking.</li>
+    </ol>
+    <p class="ok-line" id="hand-ok">The build drew this group with your browser's own code (seed {HS}). Drawing it again in your browser…</p>
+    <script type="application/json" id="tk-data" set:html={JSON.stringify(HAND)} />
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>One step of reward training, from <code>transparent_transformer/grpo.py</code>. The reward function checks only the answer after "=".</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Pick a list length. Both models write {G} answers to each of 20 random lists, in your browser, now.</p>
+    <div class="try">
+      <div class="seg wrap" role="group" aria-label="Presses per list" id="ty-k"><span class="seg-l">Presses</span></div>
+      <div class="bars" id="ty-bars"></div>
+      <p class="note" id="ty-note" aria-live="polite"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="think" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Shao, Z. et al. (2024). <cite>DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models</cite>. Introduces GRPO. <a href="https://arxiv.org/abs/2402.03300">arXiv:2402.03300</a></li>
+    <li>DeepSeek-AI (2025). <cite>DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning</cite>. <a href="https://arxiv.org/abs/2501.12948">arXiv:2501.12948</a></li>
+    <li>Williams, R. J. (1992). <cite>Simple Statistical Gradient-Following Algorithms for Connectionist Reinforcement Learning</cite>. Machine Learning 8. The REINFORCE gradient behind every policy-gradient method.</li>
+    <li>Schulman, J. et al. (2017). <cite>Proximal Policy Optimization Algorithms</cite>. The clipped objective GRPO keeps. <a href="https://arxiv.org/abs/1707.06347">arXiv:1707.06347</a></li>
+    <li>Zelikman, E. et al. (2022). <cite>STaR: Bootstrapping Reasoning With Reasoning</cite>. NeurIPS. <a href="https://arxiv.org/abs/2203.14465">arXiv:2203.14465</a></li>
+  </ol>
+</Textbook>

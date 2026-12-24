@@ -53,14 +53,14 @@ Plain-language definitions, in the order you meet the words. Each links to the l
 | **harness** | the software around the model: guards, memory, tools, prompt building, streaming | [11](stages/11_harness/) |
 | **context window** | how many tokens the model can see at once; memory must fit inside it | [11](stages/11_harness/) |
 | **guard / guardrail** | a check that runs before or after the model, outside it | [11](stages/11_harness/) |
-| **perceptron** | one neuron: weighted sum of inputs, plus a bias, through a switch | [network page](https://Normansrule.github.io/transparent-transformer-llm/network.html) |
+| **perceptron** | one neuron: weighted sum of inputs, plus a bias, through a switch | [network page](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/network.html) |
 | **induction head** | an attention pattern that finds an earlier copy of the current token and predicts what followed it: how models copy text from their prompt | [11](stages/11_harness/) |
 | **data mixture** | the proportions of different kinds of training data; adding one kind can dilute another | [11](stages/11_harness/) |
 | **evaluation harness** | a fixed set of test questions with automatic checkers, re-run after every change | [11](stages/11_harness/) |
 | **normalizer** | harness code that rewrites messy input into the forms the model was trained on | [11](stages/11_harness/) |
 | **retry** | asking the model again, with sampling, when a check fails; only helps with random errors | [11](stages/11_harness/) |
-| **weight tying** | using the embedding table again as the output layer, saving parameters | [parameters](https://Normansrule.github.io/transparent-transformer-llm/parameters.html) |
-| **quantization** | storing each parameter in fewer bits (16, 8, 4) so a model needs less memory | [parameters](https://Normansrule.github.io/transparent-transformer-llm/parameters.html) |
+| **weight tying** | using the embedding table again as the output layer, saving parameters | [parameters](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/parameters.html) |
+| **quantization** | storing each parameter in fewer bits (16, 8, 4) so a model needs less memory | [parameters](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/parameters.html) |
 | **scraping** | collecting data from websites with a program, politely | [field trip](scrape/) |
 | **condition number (κ)** | largest curvature divided by smallest; a big κ means a long thin valley where plain gradient descent zig-zags | [math 2](math/02-gradient-descent.md) |
 | **momentum** | keep a running velocity of past gradients so steps build up along the valley floor | [math 2](math/02-gradient-descent.md) |
@@ -96,12 +96,12 @@ Plain-language definitions, in the order you meet the words. Each links to the l
 | **typical set** | the sequences whose surprisal is close to the average; real text is typical rather than maximally probable | [angles 11](angles/11-sampling.md) |
 | **scaling law** | the finding that loss falls as a smooth power law in parameters, data and compute | [angles 12](angles/12-scale.md) |
 | **compute-optimal (Chinchilla) rule** | for a fixed compute budget, train on about 20 tokens per parameter | [angles 12](angles/12-scale.md) |
-| **loss landscape** | the loss drawn as height over the space of weights; real ones have one direction per parameter, so pictures show 2D slices | [3D lab](https://Normansrule.github.io/transparent-transformer-llm/3d.html) |
-| **principal component analysis (PCA)** | finding the few directions along which a set of points varies most; used to slice the loss landscape and to plot embeddings in 3D | [3D lab](https://Normansrule.github.io/transparent-transformer-llm/3d.html) |
-| **tangent plane** | the flat plane touching a surface at one point; gradient descent trusts it for one step | [3D lab](https://Normansrule.github.io/transparent-transformer-llm/3d.html) |
-| **contour line (level set)** | a line joining points of equal loss; the gradient is always perpendicular to it | [3D lab](https://Normansrule.github.io/transparent-transformer-llm/3d.html) |
-| **probability simplex** | the set of all probability vectors; for three tokens, a triangle | [3D lab](https://Normansrule.github.io/transparent-transformer-llm/3d.html) |
-| **filter normalisation** | rescaling a random direction row by row to the size of the weights, so landscape slices are comparable | [3D lab](https://Normansrule.github.io/transparent-transformer-llm/3d.html) |
+| **loss landscape** | the loss drawn as height over the space of weights; real ones have one direction per parameter, so pictures show 2D slices | [3D lab](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/3d.html) |
+| **principal component analysis (PCA)** | finding the few directions along which a set of points varies most; used to slice the loss landscape and to plot embeddings in 3D | [3D lab](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/3d.html) |
+| **tangent plane** | the flat plane touching a surface at one point; gradient descent trusts it for one step | [3D lab](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/3d.html) |
+| **contour line (level set)** | a line joining points of equal loss; the gradient is always perpendicular to it | [3D lab](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/3d.html) |
+| **probability simplex** | the set of all probability vectors; for three tokens, a triangle | [3D lab](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/3d.html) |
+| **filter normalisation** | rescaling a random direction row by row to the size of the weights, so landscape slices are comparable | [3D lab](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/3d.html) |
 | **tool call** | text in an agreed format, such as `<tool>weather Tokyo</tool>`, that the agent loop recognises and runs | [12](stages/12_tool_use/) |
 | **agent loop** | ask the model, run any tool it calls, paste the result back, ask again, until it gives a final answer | [12](stages/12_tool_use/) |
 | **beam search** | decoding that keeps the few most likely partial answers at every step instead of only the best one | [9](stages/09_sampling/) |

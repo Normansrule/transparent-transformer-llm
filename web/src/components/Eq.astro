@@ -1,0 +1,8 @@
+---
+// One equation, typeset at build time with KaTeX (no maths script needed to read it). `label` is the spoken text.
+import { tex } from "../lib/data.js";
+interface Props { t: string; inline?: boolean; label?: string }
+const { t, inline = false, label } = Astro.props;
+const out = tex(t, !inline);
+---
+{inline ? <span class="eqi" set:html={out} /> : <div class="eq" role="math" tabindex="0" aria-label={label} set:html={out} />}

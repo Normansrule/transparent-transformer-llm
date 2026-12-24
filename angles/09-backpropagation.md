@@ -1,4 +1,4 @@
-<sub>[🔭 All angles](README.md) · lesson: [7 Backpropagation](../stages/07_backpropagation/) · math: [chapter 4](../math/04-backprop-through-the-transformer.md) · try it: [angles explorer](https://Normansrule.github.io/transparent-transformer-llm/angles.html#backprop) · [← 8 Gradient descent](08-gradient-descent.md) · [next: 10 Alignment →](10-alignment.md)</sub>
+<sub>[🔭 All angles](README.md) · lesson: [7 Backpropagation](../stages/07_backpropagation/) · math: [chapter 4](../math/04-backprop-through-the-transformer.md) · try it: [angles explorer](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/angles.html#backprop) · [← 8 Gradient descent](08-gradient-descent.md) · [next: 10 Alignment →](10-alignment.md)</sub>
 
 # 🔭 9 · Backpropagation
 

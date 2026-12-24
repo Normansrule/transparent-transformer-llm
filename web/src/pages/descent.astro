@@ -1,0 +1,101 @@
+---
+// Track B, stage 3: gradient descent on the loss of stage B1 (the iris petal line), a bowl in (w, b). The Hessian,
+// the largest safe learning rate and the step counts come from tools/make_classic.py and are recomputed here by the
+// browser's js/classic.js; the build stops if they disagree. tests/test_track_b_lessons.py checks them again.
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Sym from "../components/Sym.astro";
+import Quiz from "../components/Quiz.astro";
+import { pySource } from "../lib/data.js";
+import { C, CL, IRIS, close, f } from "../lib/classic.js";
+
+const tr = IRIS.filter(r => !r[5]), x = tr.map(r => r[2]), y = tr.map(r => r[3]), L = CL.leastSquares(x, y);
+const xc = x.map(v => v - L.xm), D = C.descent;
+const S: Record<string, any> = {};
+for (const [k, xx] of [["raw", x], ["centred", xc]] as [string, number[]][]) {
+  const { H, lam } = CL.bowl(xx), t = CL.leastSquares(xx, y), best = 2 / (lam[0] + lam[1]), run = CL.descend(xx, y, best, { target: [t.w, t.b] });
+  close(lam[1], D[k].lam[1]); close(lam[0], D[k].lam[0], 1e-8);
+  if (run.steps !== D[k].steps) throw new Error(`${k}: ${run.steps} steps, Python ${D[k].steps}`);
+  S[k] = { H, lam, best, max: 2 / lam[1], kappa: lam[1] / lam[0], rate: (lam[1] - lam[0]) / (lam[1] + lam[0]), steps: run.steps, t };
+}
+const R = S.raw, Cn = S.centred, mx2 = CL.mean(x.map(v => v * v)), first = CL.descend(x, y, R.best, { steps: 2, keep: 2 }).path;
+const gw0 = 2 * CL.mean(x.map((v, i) => (0 - y[i]) * v)), gb0 = 2 * CL.mean(y.map(v => -v));
+const code = ["# tools/make_classic.py", pySource("tools/make_classic.py", "descend"), "", "", pySource("tools/make_classic.py", "bowl")].join("\n");
+const quiz = [
+  { q: `The largest curvature of the raw bowl is λ = ${f(R.lam[1], 2)}. What happens with a learning rate of 0.06?`, options: [`It overshoots further each step and blows up: 0.06 is above 2/λ = ${f(R.max)}`, "It converges, just slowly", "It converges faster than 0.05", "Nothing: the learning rate does not matter for a line"], answer: 0,
+    why: `Along the steep direction each step multiplies the distance to the bottom by 1 − ηλ = 1 − 0.06 × ${f(R.lam[1], 2)} = ${f(1 - 0.06 * R.lam[1], 3)}. Its size is above 1, so the distance grows.` },
+  { q: `Why does the raw bowl need ${R.steps} steps but the centred one only ${Cn.steps}?`, options: [`The raw bowl is a long thin valley (κ = ${f(R.kappa, 1)}): a rate safe for the steep side crawls along the flat one`, "The centred data has fewer flowers", "Centring changes the best line's predictions", "The centred bowl has a lower minimum"], answer: 0,
+    why: `With the best fixed rate the distance shrinks by (κ − 1)/(κ + 1) per step: ${f(R.rate)} raw against ${f(Cn.rate)} centred.` },
+  { q: "Centring the petal lengths (subtracting their mean) changes the line's predictions how?", options: ["Not at all: it is the same line, written with a different intercept", "It moves the line down", "It halves the slope", "It makes the line pass through zero"], answer: 0,
+    why: `The slope stays ${f(L.w)}; the intercept becomes the mean width ${f(L.ym)}, because the centred length is 0 at the mean flower.` },
+  { q: "Stage B1 solved for the line in one step. Why bother with gradient descent?", options: ["For a transformer there is no formula: gradient descent is the only way, and this bowl is where it can be checked exactly", "It gives a better line", "It is faster for a straight line", "The formula is wrong"], answer: 0,
+    why: `Here it lands within 10⁻⁶ of the formula's answer, so we know it works. For the lesson model's 153,344 numbers there is no formula.` },
+];
+---
+<Textbook id="descent" hl="Gradient descent:" rest="rolling down the bowl" description="Track B, stage 3: gradient descent finds the iris line of stage B1; the bowl's curvature sets the largest safe step, and centring the data cuts 685 steps to 21." minutes={11} needs="lesson B1" syms={["wb", "mse", "eta", "hess", "lam", "kappa"]} model={false} foot={"Every number on this page is computed from <code>data/iris.csv</code> by <code>tools/make_classic.py</code> and again in your browser by <code>js/classic.js</code>; a test checks they agree."} scripts={["js/classic.js", "js/plot2d.js", "js/play.js", "js/d-descent.js"]}>
+  <script type="application/json" id="iris" set:html={JSON.stringify(IRIS)} />
+  <TbAngle k="intuition">
+    <p>Stage B1 found the best line with a formula. Most models have no formula, so they learn by <strong class="hl">gradient descent</strong>: start anywhere, find which way the loss goes down fastest, take a small step that way, repeat.</p>
+    <p>For a straight line the loss is a bowl over the two numbers <Eq inline t="w" /> and <Eq inline t="b" />, so we can watch every step and check the answer. The size of the step, the <strong class="hl">learning rate</strong>, matters. On the petal data any rate above {f(R.max)} makes the steps grow until the numbers blow up. The best fixed rate, {f(R.best)}, needs {R.steps} steps to land within a millionth of the formula's line.</p>
+    <p>Then subtract the average petal length from every flower. The data is the same, the line is the same, but the bowl turns from a long thin valley into a round dish, and gradient descent needs {Cn.steps} steps.</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <p>Lines of equal loss over <Eq inline t="(w, b)" />, and the first 40 steps of gradient descent from (0, 0) at the best fixed rate. As measured, each step jumps across the narrow valley and creeps along it. The cross is the formula's answer.</p>
+    <div class="explorer">
+      <div class="seg wrap" role="group" aria-label="Which input"><span class="seg-l">Petal length</span><button type="button" data-in="raw" aria-pressed="true">As measured</button><button type="button" data-in="centred" aria-pressed="false">Centred</button></div>
+      <div class="row-btns"><button type="button" class="btn primary press" id="bowl-play">Play the steps</button></div>
+      <canvas id="bowl" width="720" height="440" role="img" aria-labelledby="bowl-cap"></canvas>
+      <p class="status" id="bowl-cap" aria-live="polite"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>The loss of stage B1, <Eq inline t={String.raw`\text{MSE}(w, b) = \frac1n \sum_i (w x_i + b - y_i)^2`} />, with residuals <Eq inline t={String.raw`r_i = w x_i + b - y_i`} />:</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`\nabla \text{MSE} = \Big(\tfrac{2}{n}\textstyle\sum_i r_i x_i,\ \tfrac{2}{n}\sum_i r_i\Big), \qquad (w, b) \leftarrow (w, b) - \eta\, \nabla \text{MSE}`} label="the gradient is two over n times the sum of residual times x, and two over n times the sum of residuals; step against it times eta" /><p>The gradient and one step, learning rate <Sym k="eta" t={String.raw`\eta`} />.</p></li>
+      <li><Eq t={String.raw`H = 2 \begin{pmatrix} \overline{x^2} & \bar x \\ \bar x & 1 \end{pmatrix}`} label="the Hessian is two times the matrix of mean x squared, mean x, mean x and one" /><p>The <Sym k="hess" t="H" /> (Hessian): the loss's curvature. It does not depend on <Eq inline t="(w, b)" />, so the bowl has the same shape everywhere.</p></li>
+      <li><Eq t={String.raw`|1 - \eta \lambda_{\max}| < 1 \iff \eta < \frac{2}{\lambda_{\max}}, \qquad \eta^\star = \frac{2}{\lambda_{\min} + \lambda_{\max}},\quad \text{rate} = \frac{\kappa - 1}{\kappa + 1}`} label="steps shrink the error only if eta is below two over the largest eigenvalue; the best fixed eta is two over the sum of the eigenvalues, and the error shrinks by kappa minus one over kappa plus one per step" /><p>Along each eigenvector of <Eq inline t="H" />, with curvature <Sym k="lam" t={String.raw`\lambda`} />, a step multiplies the distance to the bottom by <Eq inline t={String.raw`1 - \eta\lambda`} />. The condition number <Sym k="kappa" t={String.raw`\kappa = \lambda_{\max}/\lambda_{\min}`} /> sets the best rate of shrinking.</p></li>
+    </ol>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>The {tr.length} training flowers, petal length as measured.</p>
+    <ol class="walk">
+      <li><b>Curvature.</b> <Eq inline t={String.raw`\overline{x^2} = ${f(mx2)}`} />, <Eq inline t={String.raw`\bar x = ${f(L.xm)}`} />, so <Eq inline t={String.raw`H = \begin{pmatrix} ${f(R.H[0][0], 3)} & ${f(R.H[0][1], 3)} \\ ${f(R.H[1][0], 3)} & 2 \end{pmatrix}`} />.</li>
+      <li><b>Eigenvalues.</b> <Eq inline t={String.raw`\lambda = ${f(R.lam[0])}`} /> and <Eq inline t={String.raw`${f(R.lam[1])}`} />: <Eq inline t={String.raw`\kappa = ${f(R.kappa, 1)}`} />. The largest safe rate is <Eq inline t={String.raw`2 / ${f(R.lam[1])} = ${f(R.max)}`} />, the best <Eq inline t={String.raw`\eta^\star = ${f(R.best)}`} />.</li>
+      <li><b>First step.</b> At (0, 0) every residual is <Eq inline t={String.raw`-y_i`} />: <Eq inline t={String.raw`\nabla = (${f(gw0)},\ ${f(gb0)})`} />, so <Eq inline t={String.raw`(w, b) = (${f(first[1][0])},\ ${f(first[1][1])})`} />.</li>
+      <li><b>How fast.</b> Each step shrinks the distance by up to <Eq inline t={String.raw`(\kappa - 1)/(\kappa + 1) = ${f(R.rate)}`} />. From (0, 0) to within <Eq inline t={String.raw`10^{-6}`} /> of the answer: {R.steps} steps.</li>
+      <li><b>Centred.</b> With <Eq inline t={String.raw`\bar x = 0`} />, <Eq inline t={String.raw`H = \mathrm{diag}(${f(Cn.H[0][0], 3)},\ 2)`} />, <Eq inline t={String.raw`\kappa = ${f(Cn.kappa, 2)}`} />, <Eq inline t={String.raw`\eta^\star = ${f(Cn.best)}`} />, rate {f(Cn.rate)}: {Cn.steps} steps.</li>
+    </ol>
+    <p class="ok-line" id="hand-ok"></p>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>From <code>tools/make_classic.py</code>: gradient descent on the line, and the bowl's curvature.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Choose the learning rate and see the path. Find where it starts to zig-zag and where it blows up.</p>
+    <div class="try">
+      <div class="seg wrap" role="group" aria-label="Which input"><span class="seg-l">Petal length</span><button type="button" data-tin="raw" aria-pressed="true">As measured</button><button type="button" data-tin="centred" aria-pressed="false">Centred</button></div>
+      <div class="sliders">
+        <label class="lbl" for="s-lr"><span>learning rate <Eq inline t={String.raw`\eta`} /> = <b id="v-lr"></b></span><input type="range" id="s-lr" min="-3" max="-0.3" step="0.01" value="-1.6"></label>
+      </div>
+      <canvas id="gd-bowl" width="720" height="440" role="img" aria-labelledby="gd-cap"></canvas>
+      <p class="status" id="gd-cap" aria-live="polite"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="descent" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Cauchy, A. (1847). <cite>Méthode générale pour la résolution des systèmes d'équations simultanées</cite>. Comptes rendus 25, 536–538. The first gradient descent.</li>
+    <li>Nocedal, J. and Wright, S. (2006). <cite>Numerical Optimization</cite>, 2nd ed., chapter 3. Springer. Steepest descent on quadratics.</li>
+    <li>LeCun, Y., Bottou, L., Orr, G. and Müller, K.-R. (1998). <cite>Efficient BackProp</cite>. Neural Networks: Tricks of the Trade. Why centring inputs helps.</li>
+  </ol>
+</Textbook>

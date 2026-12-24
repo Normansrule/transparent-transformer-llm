@@ -11,7 +11,7 @@ import nbformat as nbf
 from nbclient import NotebookClient
 
 ROOT = Path(__file__).resolve().parent.parent
-USER = "Normansrule"
+USER = "YOUR_GITHUB_USERNAME"
 REPO = "transparent-transformer-llm"
 quiz = json.loads((ROOT / "classroom" / "quiz.json").read_text())
 

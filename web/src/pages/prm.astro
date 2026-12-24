@@ -1,0 +1,150 @@
+---
+// Track E: process reward models. transparent_transformer/prm.py samples the lamp model after reward training hot, so
+// its working has real mistakes, and trains two PRMs the size of distill.py's students to judge every step: one on the
+// writer's own answers only, one with planted mistakes added. docs/prm_models.js carries both PRMs, 16 recorded tries
+// at every held-out list and Python's scores. The build rescores every try with reason.js and stops if a pick differs.
+import fs from "node:fs";
+import path from "node:path";
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Quiz from "../components/Quiz.astro";
+import { ROOT, pySource } from "../lib/data.js";
+
+const load = (f: string) => fs.readFileSync(path.join(ROOT, f), "utf-8");
+const w: any = {}, mod: any = { exports: {} };
+new Function("window", load("docs/prm_models.js"))(w);
+new Function("module", "self", load("docs/trainer.js"))(mod, undefined);
+w.Trainer = mod.exports;
+new Function("window", load("web/public/js/reason.js"))(w);
+const D = w.PRM, R = w.REASON, T = mod.exports, NS: number[] = D.ns, KINDS: string[] = D.kinds;
+const M: any = Object.fromEntries(KINDS.map(k => [k, T.importJSON(D.models[k]).model]));
+const truthOf = (p: string) => String(R.solve(p).answer), ans = (p: string, x: string) => R.answerOf(R.prompt(p, "working") + x);
+const SC: any = {};
+let picks = 0;
+for (const kd of KINDS) {
+  SC[kd] = {};
+  for (const [k, lists] of Object.entries(D.tests) as [string, string[]][]) {
+    SC[kd][k] = lists.map((p, i) => D.record[k][i].map((x: string) => R.prmScore(M[kd], p, x)));
+    for (const n of NS) {
+      const got = lists.filter((p, i) => { const s = SC[kd][k][i].slice(0, n); let b = 0; s.forEach((v: number, q: number) => { if (v > s[b]) b = q; }); return ans(p, D.record[k][i][b]) === truthOf(p); }).length / lists.length;
+      if (Math.abs(got - D.stats[k][kd][n]) > 1e-12) throw new Error(`prm: ${kd} picking from ${n} at ${k}: ${got} vs ${D.stats[k][kd][n]}`);
+      picks++;
+    }
+  }
+}
+const [K0, K1] = D.test_k, TR = D.train_k[1], pct = (v: number) => Math.round(100 * v) + "%";
+const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => String(a + i));
+const IN = range(K0, TR), OUT = range(TR + 1, K1);
+const avg = (ks: string[], f: (s: any) => number) => ks.reduce((a, k) => a + f(D.stats[k]), 0) / ks.length;
+const one = avg(IN, s => s.one), chk = avg(IN, s => s.checked), v16 = avg(IN, s => s.vote["16"]), c16 = avg(IN, s => s.checker["16"]);
+const P = (kd: string, n: number, ks = IN) => avg(ks, s => s[kd][String(n)]), agree = (kd: string) => avg(IN, s => s[kd + "_agree"]);
+const ownBest = Math.max(...NS.map(n => P("own", n))), ownBestN = NS.find(n => P("own", n) === ownBest)!;
+const own16 = P("own", 16), pl16 = P("planted", 16), pl1 = P("planted", 1), own1 = P("own", 1);
+const ownFalls = own16 < ownBest - 0.005, oneO = avg(OUT, s => s.one), pl16O = P("planted", 16, OUT);
+const rows = Object.fromEntries(KINDS.map(k => [k, D.logs[k].rows]));
+// picture examples: lists of TR - 1 or fewer presses where the planted PRM's pick from 8 is right and the other one's is wrong
+const N8 = 8, pickOf = (kd: string, k: string, i: number, n: number) => { const s = SC[kd][k][i].slice(0, n); let b = 0; s.forEach((v: number, q: number) => { if (v > s[b]) b = q; }); return b; };
+const exs: any[] = [];
+for (const k of [...IN].reverse()) (D.tests[k] as string[]).forEach((p, i) => {
+  const ws = D.record[k][i].slice(0, N8), t = truthOf(p);
+  if (exs.length < 4 && !exs.some(e => e.p.length === p.length) && ans(p, ws[pickOf("planted", k, i, N8)]) === t && ans(p, ws[pickOf("own", k, i, N8)]) !== t) exs.push({ p, tries: ws });
+});
+if (exs.length < 2) for (const k of [...IN].reverse()) (D.tests[k] as string[]).forEach((p, i) => { if (exs.length < 3 && !exs.some(e => e.p === p) && D.record[k][i].slice(0, N8).some((x: string) => !R.checks(p, x))) exs.push({ p, tries: D.record[k][i].slice(0, N8) }); });
+// by hand: a try from the record whose working slips once
+let H: any = null;
+for (const k of ["7", "6", "8", "5"]) (D.tests[k] as string[]).forEach((p, i) => D.record[k][i].forEach((x: string) => {
+  const lab = R.labels(p, x);
+  if (!H && x.endsWith(".") && lab.length === p.length + 1 && lab.filter((l: number[]) => !l[1]).length === 1 && lab[lab.length - 1][1] === 1) H = { p, w: x, lab };
+}));
+if (!H) throw new Error("prm: no by-hand example");
+const hs = Object.fromEntries(KINDS.map(k => [k, R.prmScores(M[k], H.p, H.w)])), bad = H.lab.findIndex((l: number[]) => !l[1]);
+const run = R.solve(H.p).run;
+const code = pySource("transparent_transformer/prm.py", "labels") + "\n\n\n" + pySource("transparent_transformer/prm.py", "score");
+const data = { examples: exs, trained: IN, floor: Math.max(0, Math.floor(20 * Math.min(...NS.flatMap(n => [P("own", n), P("planted", n), one]))) / 20 - 0.05) };
+const quiz = [
+  { q: "What does a process reward model score that an outcome reward model does not?", options: ["Every step of the working, so it can point at the first wrong step", "Only the final answer", "How long the answer is", "Which answer most tries agree on"], answer: 0,
+    why: "An outcome reward model gives one score per answer. A PRM gives one per step, so a right answer reached by wrong working can still be caught." },
+  { q: "How does the lesson turn the PRM's step scores into one score for a whole try?", options: ["It takes the weakest step: a chain of working is only as good as its worst link", "It adds them up", "It takes the first step", "It takes the average"], answer: 0,
+    why: "With the minimum, one bad step sinks the whole try. Adding scores up would also favour long answers." },
+  { q: `The PRM trained on the writer's own answers ${ownFalls ? `got worse when it picked from more tries (${pct(ownBest)} from ${ownBestN}, ${pct(own16)} from 16)` : "was fooled more often than the one with planted mistakes"}. Why?`, options: ["Picking the try it trusts most finds exactly the tries whose mistakes it never learned to see", "More tries means worse tries", "It ran out of memory", "The vote broke it"], answer: 0,
+    why: "An imperfect judge is most wrong about its own favourites. The more tries it chooses among, the more likely its favourite is one that fools it: the overoptimisation that makes labs keep improving their reward models." },
+  { q: `Beyond the training lengths (${OUT.join(" and ")} presses), why can no PRM rescue the writer?`, options: ["No try there has working that checks, so the best pick can still only be a guess", "The PRM is switched off", "The writer stops writing working", "The vote takes over"], answer: 0,
+    why: `${pct(avg(OUT, s => s.checked))} of tries there pass the checker. A judge can only pick among answers the writer actually writes.` },
+];
+---
+<Textbook id="prm" hl="Process reward models:" rest="a judge for every step" model={false} description="Track E: a small model learns to score every step of another model's working, as in OpenAI's Let's Verify Step by Step. Two judges, one fooled and one not, pick among a writer's tries live in your browser." minutes={15} needs="lessons Learning to think and Test-time compute" syms={[]} foot={`Both judges run in your browser on <code>trainer.js</code>, the same GPT as <code>transformer.py</code>. The build rescored all ${(Object.values(D.tests).flat().length * D.tries).toLocaleString("en")} recorded tries (<code>prm.py</code>, one run of each judge) with the browser's code and checked all ${picks} pick scores against Python's; your browser does it again.`} scripts={["../trainer.js", "../prm_models.js", "js/reason.js", "js/play.js", "js/e-prm.js"]}>
+  <TbAngle k="intuition">
+    <p>The last lesson's checker was written by hand: it knows the lamp rule. For most questions nobody can write such a checker, so labs train one. An <strong class="hl">outcome reward model</strong> scores only the final answer. A <strong class="hl">process reward model</strong> (PRM) scores every step, so it can catch a right answer reached by wrong working and point at the first slip. OpenAI's <cite>Let's Verify Step by Step</cite> found that, on hard maths problems, picking with a PRM beat picking with an outcome model.</p>
+    <p>Here the writer is the lamp model after reward training, sampled hot (temperature {D.temperature}) so it slips: one try is right {pct(one)} of the time on lists of {K0} to {TR} presses, and {pct(chk)} of tries have working where every step holds. Two judges, each a small GPT of {D.params.toLocaleString("en")} parameters, learn from examples alone to mark every step good or bad. Neither ever sees the rule.</p>
+    <ul>
+      <li><strong class="hl">Own mistakes only</strong>: {rows.own.toLocaleString("en")} of the writer's answers. {ownFalls ? <>Picking the try it trusts most from 16, it is right {pct(own16)} of the time, worse than its best of {pct(ownBest)} from {ownBestN}: the more tries it chooses among, the more often it chooses one that fools it.</> : <>Picking from 16 tries, it is right {pct(own16)} of the time.</>}</li>
+      <li><strong class="hl">With planted mistakes</strong>: the same answers plus one planted slip per list, {rows.planted.toLocaleString("en")} in all. Picking from 16 tries, it is right {pct(pl16)} of the time.</li>
+    </ul>
+    <p>On this easy task a plain vote of 16 already reaches {pct(v16)}, because most tries agree. PRMs earn their keep where answers rarely repeat, as in proofs or code; the lesson shows how one learns, and how it fails.</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <div class="explorer">
+      <h3 class="pic-h">A judge reads every step</h3>
+      <p class="pic-sub">Eight recorded tries at one list. Under each lamp state and answer, pink: the judge calls that step good; blue: bad. Each try's score is its weakest step, and the judge picks the highest. Left edge: pink if the try's answer is right.</p>
+      <div class="seg wrap" role="group" aria-label="Lists" id="pr-ex"><span class="seg-l">Lists</span>{exs.map((e, i) => <button type="button" data-i={i} aria-pressed={String(i === 0)}>{e.p}</button>)}</div>
+      <div class="seg wrap" role="group" aria-label="Judge" id="pr-kind"><span class="seg-l">Judge</span><button type="button" data-k="own" aria-pressed="false">Own mistakes only</button><button type="button" data-k="planted" aria-pressed="true">With planted mistakes</button></div>
+      <div class="row-btns"><button type="button" class="btn primary press" id="pr-play">Play the judging</button></div>
+      <ol class="tk-group tt-tries" id="pr-tries"></ol>
+      <p class="status" id="pr-cap" aria-live="polite"></p>
+      <h3 class="pic-h">Share right against tries (recorded)</h3>
+      <p class="pic-sub">{D.lists} held-out lists per length, {K0} to {TR} presses, {D.tries} tries each; the first N tries of each list. Dotted: one try; blue: vote; pink: the hand-written checker; amber dashed: the judge trained on the writer's own mistakes; purple: the judge with planted mistakes too. The tries axis is logarithmic.</p>
+      <canvas id="pr-acc" width="720" height="260" role="img" aria-label={`One try ${pct(one)}. From 16 tries: vote ${pct(v16)}, checker ${pct(c16)}, judge on own mistakes ${pct(own16)}, judge with planted mistakes ${pct(pl16)}.`}></canvas>
+      <p class="ok-line" id="pr-chart-ok">The build rescored every recorded try. Your browser is rescoring them…</p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>Write the presses <Eq inline t="p_1 \dots p_n" /> and the written states <Eq inline t="s_1, s_2, \dots" /> with <Eq inline t="s_0 = 0" /> (the lamp starts off). Each step gets a label:</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`y_j = \big[\, s_j = (s_{j-1} + p_j) \bmod 2 \,\big], \qquad y_{\text{answer}} = \big[\, \#s = n \text{ and } a = s_n \,\big]`} label="y j is 1 if s j equals s j minus 1 plus p j mod 2; the answer's label is 1 if there are n states and the answer equals s n" /><p>Each step is judged on its own, as a teacher marks working: a slip early on does not make every later step wrong.</p></li>
+      <li><Eq t={String.raw`\mathcal{L} = -\frac{1}{|J|}\sum_{j \in J} \log P(y_j \mid \text{text up to step } j)`} label="the loss is minus the mean over labelled positions of the log probability of the right label" /><p>The judge is an ordinary next-token model. At each labelled position it must write 1 or 0; every other position is masked out of the loss, as in fine-tuning on answers only.</p></li>
+      <li><Eq t={String.raw`\text{score}(\text{try}) = \min_j\, P(\text{good}_j), \qquad \text{pick} = \arg\max_{\text{tries}}\, \text{score}`} label="a try's score is its smallest step chance; the pick is the try with the highest score" /><p>The judge's own verdict (weakest step above one half) agrees with the hand-written checker on {pct(agree("own"))} of tries for the first judge and {pct(agree("planted"))} for the second. Picking the maximum of many noisy scores leans on exactly the disagreements.</p></li>
+    </ol>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>A recorded try at {H.p} ({H.p.length} presses). The true lamp states are {run.join(",")}; the writer wrote {H.w.replace(".", "■")}.</p>
+    <table class="tk-tab"><thead><tr><th scope="col">Step</th><th scope="col">Written</th><th scope="col">Label</th>{KINDS.map(k => <th scope="col">{k === "own" ? "Judge: own" : "Judge: planted"}</th>)}</tr></thead><tbody>
+      {H.lab.map((l: number[], j: number) => <tr><td>{j < H.p.length ? `state ${j + 1}` : "answer"}</td><td>{H.w[l[0]]}</td><td>{l[1] ? "good" : "bad"}</td>{KINDS.map(k => <td>{hs[k][j].p.toFixed(3)}</td>)}</tr>)}
+    </tbody></table>
+    <ol class="walk">
+      <li><b>The slip.</b> {bad < H.p.length ? <>State {bad + 1} should be {(+(bad ? H.w[H.lab[bad - 1][0]] : "0") + +H.p[bad]) % 2} (the state before, {bad ? H.w[H.lab[bad - 1][0]] : "0"}, flipped if press {bad + 1} is a 1; it is {H.p[bad]}), but the writer wrote {H.w[H.lab[bad][0]]}.</> : <>The states hold, but the answer does not repeat the last one.</>}</li>
+      <li><b>The scores.</b> The weakest step is {KINDS.map((k, i) => <>{i ? "; " : ""}{Math.min(...hs[k].map((s: any) => s.p)).toFixed(3)} for the judge {k === "own" ? "on own mistakes" : "with planted mistakes"}</>)}.</li>
+      <li><b>The answer.</b> This try says {ans(H.p, H.w) === "1" ? "on" : "off"}; the lamp ends {truthOf(H.p) === "1" ? "on" : "off"}.</li>
+    </ol>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>The step labels and a try's score, from <code>transparent_transformer/prm.py</code>.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Write your own working, mistakes and all. Both judges score every step as you type.</p>
+    <div class="try">
+      <p class="rs-own"><label for="ty-p">Presses</label> <input id="ty-p" value="1101101" maxlength={K1} inputmode="numeric" spellcheck="false" /></p>
+      <p class="rs-own"><label for="ty-w">Working</label> <input id="ty-w" class="pr-w" value="1,0,0,1,1,0,1=1" spellcheck="false" /></p>
+      <ol class="tk-group" id="ty-out"></ol>
+      <p class="note" id="ty-note" aria-live="polite"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="prm" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Lightman, H. et al. (2023). <cite>Let's Verify Step by Step</cite>. <a href="https://arxiv.org/abs/2305.20050">arXiv:2305.20050</a></li>
+    <li>Uesato, J. et al. (2022). <cite>Solving math word problems with process- and outcome-based feedback</cite>. <a href="https://arxiv.org/abs/2211.14275">arXiv:2211.14275</a></li>
+    <li>Wang, P. et al. (2024). <cite>Math-Shepherd: Verify and Reinforce LLMs Step-by-step without Human Annotations</cite>. ACL. <a href="https://arxiv.org/abs/2312.08935">arXiv:2312.08935</a></li>
+    <li>Gao, L., Schulman, J. and Hilton, J. (2023). <cite>Scaling Laws for Reward Model Overoptimization</cite>. ICML. <a href="https://arxiv.org/abs/2210.10760">arXiv:2210.10760</a></li>
+  </ol>
+  <script type="application/json" id="pr-data" set:html={JSON.stringify(data)} />
+</Textbook>

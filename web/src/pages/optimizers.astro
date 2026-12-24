@@ -1,0 +1,134 @@
+---
+// Track C, stage 5: three optimizers on the same small networks. tools/make_optimizers.py trains the XOR network
+// (2-2-1) and the 2-bit adder (4-8-8-3) of transparent_transformer/logic_gates.py from 20 starting seeds, with plain
+// gradient descent, momentum and Adam at five learning rates each, and writes artifacts/optimizers.json. The browser
+// trainer (js/optim.js) re-runs any of those runs; tests/test_track_c_lessons.py checks it gets the same answers.
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Sym from "../components/Sym.astro";
+import Quiz from "../components/Quiz.astro";
+import { pySource, ROOT } from "../lib/data.js";
+
+const read = (f: string) => fs.readFileSync(path.join(ROOT, f), "utf8");
+const D = JSON.parse(read("artifacts/optimizers.json"));
+const box: any = {}; box.window = box; vm.runInNewContext(read("web/public/js/optim.js"), box);
+const OPT = box.OPT, X = D.tasks.xor, A = D.tasks.add2, OPTS = ["gd", "momentum", "adam"] as const;
+const short: Record<string, string> = { gd: "Gradient descent", momentum: "Momentum", adam: "Adam" };
+const row = (T: any, o: string, lr: number) => T.grid[o].find((r: any) => r.lr === lr);
+const best = (T: any, o: string) => row(T, o, T.best[o]);
+const med = (r: any) => (r.median === null ? "none" : r.median % 1 ? r.median.toFixed(1) : String(r.median));
+const n = D.seeds;
+// sanity: the browser trainer reproduces the seed-0 curves Python recorded
+for (const [T, o] of OPTS.flatMap(o => [[X, o], [A, o]] as [any, string][])) {
+  const c = OPT.run(T.inits[0], T.X, T.Y, { opt: o, lr: T.best[o], steps: D.steps, every: 10 }).curve;
+  if (c.some((v: number, i: number) => Math.abs(v - T.curves[o][i]) > 2e-6)) throw new Error(`curve ${o} differs from Python`);
+}
+// by hand: the weight from input a to hidden neuron 1 of the XOR network, seed 0, over the first two steps
+const tr: Record<string, number[][]> = {};
+for (const o of OPTS) { tr[o] = []; OPT.run(X.inits[0], X.X, X.Y, { opt: o, lr: X.best[o], steps: 2, trace: (t: number, P: any, g: any) => tr[o].push([P[0][0][0][0], g[0][0][0][0]]) }); }
+const [w0, g1] = tr.gd[0], f = (v: number, d = 6) => v.toFixed(d), par = (v: number, d = 6) => (v < 0 ? `(${v.toFixed(d)})` : v.toFixed(d));
+const mg2 = tr.momentum[1][1], mv2 = 0.9 * g1 + mg2;
+const ag2 = tr.adam[1][1], am1 = 0.1 * g1, av1 = 0.001 * g1 * g1, am2 = 0.9 * am1 + 0.1 * ag2, av2 = 0.999 * av1 + 0.001 * ag2 * ag2;
+const amh = am2 / (1 - 0.81), avh = av2 / (1 - 0.999 ** 2), astep = X.best.adam * amh / (Math.sqrt(avh) + 1e-8);
+if (Math.abs(tr.adam[1][0] - astep - tr.adam[2][0]) > 1e-12 || Math.abs(tr.momentum[1][0] - mv2 - tr.momentum[2][0]) > 1e-12) throw new Error("hand");
+// facts for the text
+const sumSolved = (T: any, o: string) => T.grid[o].map((r: any) => r.solved);
+const xorStuck = n - Math.max(...X.grid.gd.map((r: any) => r.solved));
+const pairs = [[1, 0.1], [2, 0.2]].map(([g, m]) => [row(A, "gd", g), row(A, "momentum", m)]);
+const adamRange = A.grid.adam, minAdam = Math.min(...adamRange.map((r: any) => r.solved));
+const data = JSON.stringify({ steps: D.steps, seeds: n, names: short, tasks: Object.fromEntries(Object.entries(D.tasks).map(([k, T]: [string, any]) =>
+  [k, { sizes: T.sizes, X: T.X, Y: T.Y, inits: T.inits, best: T.best, curves: T.curves, grid: Object.fromEntries(OPTS.map(o => [o, T.grid[o].map((r: any) => ({ lr: r.lr, solved: r.solved, median: r.median, per_seed: r.per_seed }))])) }])) });
+const code = ["# tools/make_optimizers.py", pySource("tools/make_optimizers.py", "run")].join("\n");
+const quiz = [
+  { q: `With β = 0.9 and a gradient that stays the same, how fast does momentum move compared with plain gradient descent at the same learning rate?`, options: ["About 10 times as fast: the velocity grows to g / (1 − β)", "The same speed, but smoother", "Half as fast", "It depends on the network"], answer: 0,
+    why: `v = g + 0.9g + 0.81g + … = g / (1 − 0.9) = 10g. That is why momentum at η = 0.2 behaves like plain gradient descent at η = 2 here: median ${med(pairs[1][1])} against ${med(pairs[1][0])} steps on the adder.` },
+  { q: "What is the size of Adam's very first step for each parameter?", options: ["The learning rate (less a tiny ε), against the gradient's sign", "The learning rate times the gradient", "Zero, because m starts at zero", "It depends on the size of the gradient"], answer: 0,
+    why: `After bias correction m̂₁ = g₁ and v̂₁ = g₁², so the step is η · g₁ / (|g₁| + ε), which is η to within ε. Above, the weight moves from ${f(w0)} to ${f(tr.adam[1][0])}: down by ${X.best.adam}.` },
+  { q: `On the XOR network, plain gradient descent never solves ${xorStuck} of the ${n} seeds at any rate tried. What does that tell you?`, options: ["Those starts lead into a flat or stuck region; a faster optimizer does not always get out", "The learning rate was always too small", "XOR cannot be learned by a 2-2-1 network", "There is a bug in the gradient"], answer: 0,
+    why: `XOR can be learned: ${best(X, "gd").solved} seeds solve it. Adam, at its best rate, solves only ${best(X, "adam").solved}. The optimizer changes the path, not the landscape.` },
+  { q: "Why is Adam the default for training transformers like the lesson model?", options: ["It works over a wide range of learning rates, because each parameter's step is scaled by its own gradient size", "It always finds the best answer", "It needs no learning rate", "It uses less memory than gradient descent"], answer: 0,
+    why: `On the adder it solved at least ${minAdam} of ${n} seeds at every rate from ${adamRange[0].lr} to ${adamRange.at(-1).lr}, a 100-fold range. It needs two extra numbers per parameter (m and v), so it uses more memory, not less.` },
+];
+---
+<Textbook id="optimizers" hl="Optimizers:" rest="momentum and Adam" description="Track C, stage 5: plain gradient descent, momentum and Adam train the same XOR network and 2-bit adder from 20 starting points; every run is re-done in your browser." minutes={12} needs="lesson C3" syms={["theta", "eta", "grad", "beta_mom", "m_t", "v_t", "loss"]} model={false} foot={"Every number on this page comes from <code>artifacts/optimizers.json</code>, written by <code>tools/make_optimizers.py</code>; your browser re-runs the same training, and a test checks it gets the same answers."} scripts={["js/optim.js", "js/d-optimizers.js"]}>
+  <script type="application/json" id="opt-data" set:html={data} />
+  <TbAngle k="intuition">
+    <p>Backpropagation tells every weight which way is downhill. The <strong class="hl">optimizer</strong> decides how far to step. <strong class="hl">Plain gradient descent</strong> steps the slope times the learning rate, every time. <strong class="hl">Momentum</strong> remembers its last steps, like a ball that keeps rolling. <strong class="hl">Adam</strong> also keeps a running size of each weight's gradient, and divides by it, so every weight takes steps of about the same size.</p>
+    <p>All three trained the same two networks from Lesson C1, the XOR network and the 2-bit adder, from the same {n} random starts. On the adder, Adam solved at least {minAdam} of {n} starts at every learning rate from {adamRange[0].lr} to {adamRange.at(-1).lr}. Plain gradient descent solved {row(A, "gd", 0.5).solved} at 0.5 and {row(A, "gd", 1).solved} at 1. On the small XOR network, Adam did worse: {best(X, "adam").solved} of {n} at its best rate, against {best(X, "gd").solved} for plain gradient descent.</p>
+    <p>So there is no free lunch: the optimizer matters, and so does the learning rate you give it.</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <p>The loss while training from start 0, at each optimizer's best learning rate (the one that solved the most starts, then the fastest). The vertical scale is logarithmic. Below it, every setting tried: starts solved out of {n}, and the median number of steps to get every row of the truth table right.</p>
+    <div class="explorer">
+      <div class="seg wrap" role="group" aria-label="Which network"><span class="seg-l">Network</span><button type="button" data-task="add2" aria-pressed="true">2-bit adder (4-8-8-3)</button><button type="button" data-task="xor" aria-pressed="false">XOR (2-2-1)</button></div>
+      <p class="opt-legend" aria-hidden="true"><span class="k gd">Gradient descent</span><span class="k momentum">Momentum</span><span class="k adam">Adam</span></p>
+      <canvas id="loss" width="720" height="260" role="img" aria-labelledby="loss-cap"></canvas>
+      <p class="status" id="loss-cap"></p>
+      {[["add2", A], ["xor", X]].map(([k, T]: any) => (
+        <div class="tbl-wrap opt-grid" data-grid={k} hidden={k !== "add2"}>
+          <table class="tbl">
+            <caption>{k === "add2" ? "2-bit adder" : "XOR"}: starts solved out of {n} in {D.steps.toLocaleString("en")} steps, and the median steps</caption>
+            <thead><tr><th scope="col">Optimizer</th>{[0, 1, 2, 3, 4].map(i => <th scope="col">rate {i + 1}</th>)}</tr></thead>
+            <tbody>{OPTS.map(o => <tr><th scope="row">{short[o]}</th>{T.grid[o].map((r: any) => <td class={r.lr === T.best[o] ? "best" : ""}><b>η = {r.lr}</b><span>{r.solved}/{n}</span><span class={r.median === null ? "" : "m"}>{med(r)}</span></td>)}</tr>)}</tbody>
+          </table>
+        </div>
+      ))}
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>At each step <Eq inline t="t" />, backpropagation gives the gradient <Sym k="grad" t="g_t" /> of the loss for every parameter in <Sym k="theta" t={String.raw`\theta`} />. The three rules use it differently:</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`\theta_{t+1} = \theta_t - \eta\, g_t`} label="plain gradient descent: subtract the learning rate times the gradient" /><p>Plain gradient descent, with learning rate <Sym k="eta" t={String.raw`\eta`} />.</p></li>
+      <li><Eq t={String.raw`v_t = \beta\, v_{t-1} + g_t, \qquad \theta_{t+1} = \theta_t - \eta\, v_t`} label="momentum: the velocity is beta times the last velocity plus the gradient; subtract the learning rate times the velocity" /><p>Momentum keeps a velocity, with <Sym k="beta_mom" t={String.raw`\beta = ${D.beta}`} />. If the gradient stays the same, the velocity grows to <Eq inline t={String.raw`g / (1 - \beta) = 10\,g`} />.</p></li>
+      <li><Eq t={String.raw`\begin{aligned} m_t &= \beta_1 m_{t-1} + (1-\beta_1)\, g_t, \qquad v_t = \beta_2 v_{t-1} + (1-\beta_2)\, g_t^2 \\ \hat m_t &= \frac{m_t}{1-\beta_1^{\,t}}, \quad \hat v_t = \frac{v_t}{1-\beta_2^{\,t}}, \qquad \theta_{t+1} = \theta_t - \eta\, \frac{\hat m_t}{\sqrt{\hat v_t} + \epsilon} \end{aligned}`} label="Adam: running averages of the gradient and the squared gradient, each corrected for starting at zero; step by the learning rate times the average gradient over the square root of the average squared gradient" /><p>Adam (Kingma and Ba 2015), with <Eq inline t={String.raw`\beta_1 = ${D.b1}`} />, <Eq inline t={String.raw`\beta_2 = ${D.b2}`} /> and <Eq inline t={String.raw`\epsilon = 10^{-8}`} />. <Sym k="m_t" t="m_t" /> averages the gradient and <Sym k="v_t" t="v_t" /> its square. Both start at zero, so the hats divide out that start.</p></li>
+    </ol>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>One weight, the one from input <i>a</i> to the first hidden neuron of the XOR network, start 0, for the first two steps. It starts at <Eq inline t={String.raw`w_0 = ${f(w0)}`} />, and the first gradient is <Eq inline t={String.raw`g_1 = ${f(g1)}`} /> for all three, because they start from the same weights.</p>
+    <ol class="walk">
+      <li><b>Gradient descent, η = {X.best.gd}.</b> <Eq inline t={String.raw`w_1 = ${f(w0)} - ${X.best.gd} \times ${f(g1)} = ${f(tr.gd[1][0])}`} />.</li>
+      <li><b>Momentum, η = {X.best.momentum}.</b> <Eq inline t={String.raw`v_1 = g_1 = ${f(g1)}`} />, <Eq inline t={String.raw`w_1 = ${f(tr.momentum[1][0])}`} />. Then <Eq inline t={String.raw`g_2 = ${f(mg2)}`} />, <Eq inline t={String.raw`v_2 = 0.9 \times ${f(g1)} + ${par(mg2)} = ${f(mv2)},`} /> <Eq inline t={String.raw`w_2 = ${f(tr.momentum[1][0])} - ${f(mv2)} = ${f(tr.momentum[2][0])}`} />. The old gradient still pushes.</li>
+      <li><b>Adam, η = {X.best.adam}, step 1.</b> <Eq inline t={String.raw`m_1 = 0.1\, g_1`} />, <Eq inline t={String.raw`v_1 = 0.001\, g_1^2`} />, so <Eq inline t={String.raw`\hat m_1 = g_1`} />, <Eq inline t={String.raw`\hat v_1 = g_1^2`} />, and the step is <Eq inline t={String.raw`\eta\, g_1 / |g_1| = ${X.best.adam}`} />: <Eq inline t={String.raw`w_1 = ${f(tr.adam[1][0])}`} />. Every weight moves by η on the first step (to within ε), whatever the size of its gradient.</li>
+      <li><b>Adam, step 2.</b> <Eq inline t={String.raw`g_2 = ${f(ag2)}`} />, <Eq inline t={String.raw`\hat m_2 = ${f(amh)}`} />, <Eq inline t={String.raw`\sqrt{\hat v_2} = ${f(Math.sqrt(avh))}`} />, step <Eq inline t={String.raw`${X.best.adam} \times ${f(amh)} / ${f(Math.sqrt(avh))} = ${f(astep)}`} />, <Eq inline t={String.raw`w_2 = ${f(tr.adam[2][0])}`} />.</li>
+    </ol>
+    <p class="ok-line" id="hand-ok"></p>
+    <p>Look at the table above. Momentum at <Eq inline t={String.raw`\eta = 0.1`} /> took a median {med(pairs[0][1])} steps on the adder, and gradient descent at <Eq inline t={String.raw`\eta = 1`} /> took {med(pairs[0][0])}. At 0.2 and 2 they took {med(pairs[1][1])} and {med(pairs[1][0])}. That is the factor <Eq inline t={String.raw`1/(1-\beta) = 10`} />.</p>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>From <code>tools/make_optimizers.py</code>: one training run. The gradient comes from <code>logic_gates.grads</code>, the backward pass of Lesson C1. Only the update differs.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Pick a network, an optimizer and a learning rate, and train all {n} starts in your browser. Each bar is one start, as long as the steps it took to get the whole truth table right; a full bar marked “stuck” never got there in {D.steps.toLocaleString("en")} steps. Python's numbers for the same setting are shown beside yours.</p>
+    <div class="try">
+      <div class="opt-form">
+        <label class="lbl" for="t-task">Network<select id="t-task"><option value="add2">2-bit adder</option><option value="xor">XOR</option></select></label>
+        <label class="lbl" for="t-opt">Optimizer<select id="t-opt"><option value="gd">Gradient descent</option><option value="momentum">Momentum</option><option value="adam" selected>Adam</option></select></label>
+        <label class="lbl" for="t-lr">Learning rate<select id="t-lr"></select></label>
+      </div>
+      <div class="row-btns"><button type="button" class="btn primary press" id="t-run">Train {n} starts</button></div>
+      <p class="status" id="t-cap" aria-live="polite"></p>
+      <div class="bars" id="t-bars"></div>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="optimizers" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Kingma, D. and Ba, J. (2015). <cite>Adam: A Method for Stochastic Optimization</cite>. ICLR. <a href="https://arxiv.org/abs/1412.6980">arxiv.org/abs/1412.6980</a></li>
+    <li>Polyak, B. (1964). <cite>Some methods of speeding up the convergence of iteration methods</cite>. USSR Computational Mathematics and Mathematical Physics 4(5), 1–17. The heavy-ball method.</li>
+    <li>Sutskever, I., Martens, J., Dahl, G. and Hinton, G. (2013). <cite>On the importance of initialization and momentum in deep learning</cite>. ICML.</li>
+    <li>Goodfellow, I., Bengio, Y. and Courville, A. (2016). <cite>Deep Learning</cite>, chapter 8. <a href="https://www.deeplearningbook.org/contents/optimization.html">deeplearningbook.org</a></li>
+  </ol>
+</Textbook>

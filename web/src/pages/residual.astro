@@ -1,0 +1,129 @@
+---
+// Track D, stage 8: residuals and layer norm. The stream as one shared notepad: how long it gets after each
+// addition, what the model would say if it stopped early (the logit lens), and what breaks without either part.
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Sym from "../components/Sym.astro";
+import Quiz from "../components/Quiz.astro";
+import { pyMethod, model } from "../lib/data.js";
+
+const S = "What is the weather in Los Angeles?";
+const M = model(), E = M.Engine, tr = M.Trace.run(S), T = tr.T, D = tr.D, ids = tr.ids;
+const pct = (p: number) => (p * 100).toFixed(1) + "%";
+const f = M.TB.forward(ids), w = E.weights("aligned");
+const lens = f.streams.map((s: any) => {
+  const x = Array.from(s.x.slice((T - 1) * D, T * D)) as number[], mu = x.reduce((a, b) => a + b, 0) / D;
+  const sd = Math.sqrt(x.reduce((a, b) => a + (b - mu) ** 2, 0) / D + 1e-5), h = x.map((v, i) => (v - mu) / sd * w["ln_f.g"][i] + w["ln_f.b"][i]);
+  const z = Array.from({ length: tr.V }, (_, v) => h.reduce((a, hi, i) => a + hi * w["embed.tok"][v * D + i], 0));
+  return { name: s.name, norm: Math.hypot(...x), top: M.TB.top(M.TB.softmax(z), 1)[0] };
+});
+const noRes = M.TB.forward(ids, { noResidual: true }).top[0], noNorm = M.TB.forward(ids, { noNorm: true }).top[0];
+const tok = (s: string) => s.replace(/^ /, "␣");
+// The answer, read through the logit lens at every addition: when did the stream first hold the token it writes?
+const ans = (() => {
+  const a = Array.from(ids) as number[], n0 = a.length, stop = E.encode("<|end|>")[0]; let ended = false;
+  while (a.length < E.config.context_length) { const id = M.TB.forward(a).top[0].id; if (id === stop) { ended = true; break; } a.push(id); }
+  const g = M.TB.forward(a), tgt = ended ? [...a.slice(n0), stop] : a.slice(n0);
+  const rows = tgt.map((id: number, k: number) => {
+    const t = n0 - 1 + k, hits = g.streams.map((s: any) => {
+      const x = Array.from(s.x.slice(t * D, t * D + D)) as number[], mu = x.reduce((p, q) => p + q, 0) / D;
+      const sd = Math.sqrt(x.reduce((p, q) => p + (q - mu) ** 2, 0) / D + 1e-5), h = x.map((v, i) => (v - mu) / sd * w["ln_f.g"][i] + w["ln_f.b"][i]);
+      let best = 0, bz = -Infinity; for (let v = 0; v < tr.V; v++) { let z = 0; for (let i = 0; i < D; i++) z += h[i] * w["embed.tok"][v * D + i]; if (z > bz) { bz = z; best = v; } }
+      return best === id;
+    });
+    if (!hits[4]) throw new Error(`residual: the logit lens after block 1 must equal the model's choice (answer token ${k})`);
+    let first = 4; while (first > 0 && hits[first - 1]) first--;
+    return { piece: E.piece(id), first };
+  });
+  return { n: rows.length, early: rows.filter((r: any) => r.first <= 2).length, late: rows.filter((r: any) => r.first > 2).map((r: any) => r.piece) };
+})();
+const code = ["# class Block (transparent_transformer/transformer.py)", pyMethod("transparent_transformer/transformer.py", "Block", "forward"), "", "",
+  "# class LayerNorm (transparent_transformer/layers.py)", pyMethod("transparent_transformer/layers.py", "LayerNorm", "forward")].join("\n");
+const quiz = [
+  { q: "What does a residual connection do?", options: ["Adds a sub-block's output to its input, so the stream keeps everything it had", "Replaces the stream with the sub-block's output", "Removes the mean of each row", "Masks the future"], answer: 0,
+    why: "x' = x + O. Each sub-block only writes a change; nothing already in the stream is overwritten. In the backward pass the + copies the gradient straight through, which is why deep stacks can train." },
+  { q: "After layer norm, what are the mean and variance of a row (before γ and β)?", options: ["0 and 1", "1 and 0", "Whatever they were before", "0 and d"], answer: 0,
+    why: "Subtract the row's mean μ, divide by its spread √(σ² + ε). Then the learned γ and β rescale and shift it." },
+  { q: `The last token's stream grows from length ${lens[0].norm.toFixed(2)} to ${lens[4].norm.toFixed(2)} through the blocks. Why does each sub-block still see numbers of a similar size?`, options: ["Each one reads through its own layer norm", "The residual divides by the length", "Attention normalises the stream", "It does not: later blocks see bigger numbers"], answer: 0,
+    why: "Pre-norm: every sub-block reads LN(x), never x itself. The stream may grow, but what each sub-block sees stays at mean 0 and spread 1 before γ and β." },
+  { q: `Read the stream early (the logit lens): straight after the embedding, the model's best guess is "${lens[0].top.piece}"; after block 0's MLP it is already "${tok(lens[2].top.piece)}". What does that show?`, options: ["The answer is built up step by step in the shared stream", "The embedding already knows the answer", "Block 1 is not needed", "The logit lens is wrong"], answer: 0,
+    why: `Every sub-block adds to the same stream, so you can decode it after any of them. Block 1 then raises "${tok(lens[4].top.piece)}" from ${pct(lens[2].top.p)} to ${pct(lens[4].top.p)}.` },
+];
+---
+<Textbook id="residual" hl="Residuals and layer norm:" rest="one shared stream" description="Track D, stage 8: residual connections and layer norm in the real lesson model, the stream's growth, the logit lens, and what breaks without them." minutes={12} needs="stages 6 and 7" syms={["X", "x", "xhat", "ln", "mu", "var", "d"]} scripts={["js/play.js", "js/d-residual.js"]}>
+  <TbAngle k="intuition">
+    <p>Each token has one vector of 64 numbers, the <strong class="hl">residual stream</strong>, from the embedding to the end. Think of it as a shared notepad. Each attention and each MLP reads the notepad and <em>adds</em> a note; none of them rubs anything out. That addition is the <strong class="hl">residual connection</strong>.</p>
+    <p>Because only notes are added, you can read the notepad at any point. Decode the last token's stream straight after the embedding and the best guess is <code>{lens[0].top.piece}</code>; after block 0's attention it is <code>{lens[1].top.piece}</code>; after block 0's MLP it is already <code>{tok(lens[2].top.piece)}</code> at {pct(lens[2].top.p)}, and block 1 raises that to {pct(lens[4].top.p)}.</p>
+    <p>All those additions make the notepad longer: the last token's vector grows from length {lens[0].norm.toFixed(2)} to {lens[4].norm.toFixed(2)}. So every sub-block reads it through a <strong class="hl">layer norm</strong> first, which rescales the row to mean 0 and spread 1. Remove the residuals and the model's first word becomes <code>{tok(noRes.piece)}</code>; remove the layer norms and it becomes <code>{tok(noNorm.piece)}</code>.</p>
+    <p>The same holds for the whole answer. Of its {ans.n} tokens, the end mark included, {ans.early} are already the best guess after block 0's MLP. Block 1 settles the other {ans.n - ans.early}: {ans.late.map((p: string, i: number) => <>{i ? ", " : ""}<code>{tok(p)}</code></>)}.</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <p>Left: the length of every token's stream after each step, the last token in pink. Right: what the model would say if it stopped there. Below: one token's 64 numbers before and after layer norm.</p>
+    <div class="explorer">
+      <form class="own" id="own" autocomplete="off"><label for="own-in" class="sr-only">Your own sentence</label><input id="own-in" value={S} maxlength="120" spellcheck="false"><button type="submit">Use my sentence</button><p class="own-status" id="own-status" aria-live="polite"></p></form>
+      <div class="grid2">
+        <div><h3 class="pic-h">Length of the stream</h3><canvas id="growth" width="360" height="260" role="img" aria-labelledby="growth-cap"></canvas><p class="status" id="growth-cap"></p></div>
+        <div><h3 class="pic-h">If the model stopped here</h3><table class="tbl" id="lens"></table></div>
+      </div>
+      <h3 class="pic-h">As the answer is written</h3>
+      <p class="pic-sub">Press Play: the lesson model writes its answer one token at a time. Each row is one answer token; its five cells read the stream that chose it after each addition, from the embedding to block 1's MLP. The word is the best guess at that point, pink when it is the token the model writes, and the bar under it is the stream's length.</p>
+      <div class="row-btns"><button type="button" class="btn primary press" id="rise-play">Play the answer</button></div>
+      <canvas id="rise" width="720" height="300" role="img" aria-labelledby="rise-cap"></canvas>
+      <p class="status" id="rise-cap" aria-live="polite"></p>
+      <h3 class="pic-h">Layer norm, block 0, before attention</h3>
+      <div class="follow" id="toks" role="group" aria-label="Which token"></div>
+      <canvas id="norm" width="720" height="190" role="img" aria-labelledby="norm-cap"></canvas>
+      <p class="status" id="norm-cap"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>Each block, with pre-norm (the norm sits on the way in, not on the stream):</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`x' = x + \mathrm{Attn}\big(\mathrm{LN}_1(x)\big)`} label="x prime equals x plus attention of layer norm 1 of x" /><p>Residual 1: attention adds its result.</p></li>
+      <li><Eq t={String.raw`x^{(\ell+1)} = x' + \mathrm{MLP}\big(\mathrm{LN}_2(x')\big)`} label="x of l plus 1 equals x prime plus MLP of layer norm 2 of x prime" /><p>Residual 2: the MLP adds its result.</p></li>
+    </ol>
+    <p>Layer norm, for each row <Eq inline t="x_i" /> of <Sym k="d" t="d = 64" /> numbers:</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`\mu_i = \frac{1}{d}\sum_{k=1}^{d} x_{ik}, \qquad \sigma_i^2 = \frac{1}{d}\sum_{k=1}^{d} (x_{ik} - \mu_i)^2`} label="mu i is the mean of the row; sigma i squared is its variance" /><p>The row's mean and variance.</p></li>
+      <li><Eq t={String.raw`\hat{x}_i = \gamma \odot \frac{x_i - \mu_i}{\sqrt{\sigma_i^2 + \epsilon}} + \beta, \qquad \epsilon = 10^{-5}`} label="x hat i equals gamma times x i minus mu i over root sigma squared plus epsilon, plus beta" /><p>Centre, scale to spread 1, then the learned <Sym k="ln" t={String.raw`\gamma, \beta`} /> (64 each).</p></li>
+    </ol>
+    <p>In the backward pass a <Eq inline t="+" /> copies the gradient to both branches: <Eq inline t={String.raw`\partial x' / \partial x = I + \partial\,\mathrm{Attn}/\partial x`} />. The <Eq inline t="I" /> is a direct path from the loss to every layer.</p>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>From Every step: layer norm on the last token (mean, spread, one normalised number), then the first residual add.</p>
+    <div class="tb-steps" id="hand"></div>
+    <p class="ok-line" id="hand-ok"></p>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>The block from <code>transparent_transformer/transformer.py</code>: two lines with <code>x + …</code> are the residual connections. Layer norm from <code>layers.py</code>.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Take the residual connections or the layer norms out, and the model runs again. Grey bars are the real model.</p>
+    <div class="try">
+      <div class="head-toggles">
+        <label class="toggle"><input type="checkbox" id="nores"><span>No residuals: each sub-block replaces the stream</span></label>
+        <label class="toggle"><input type="checkbox" id="nonorm"><span>No layer norm inside the blocks</span></label>
+      </div>
+      <div class="bars" id="abl" aria-live="polite"></div>
+      <p class="note" id="abl-note"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="residual" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>He, K. et al. (2016). <cite>Deep Residual Learning for Image Recognition</cite>. CVPR. <a href="https://arxiv.org/abs/1512.03385">arXiv:1512.03385</a></li>
+    <li>Ba, J. L., Kiros, J. R. and Hinton, G. E. (2016). <cite>Layer Normalization</cite>. <a href="https://arxiv.org/abs/1607.06450">arXiv:1607.06450</a></li>
+    <li>Xiong, R. et al. (2020). <cite>On Layer Normalization in the Transformer Architecture</cite>. ICML. Pre-norm versus post-norm. <a href="https://arxiv.org/abs/2002.04745">arXiv:2002.04745</a></li>
+    <li>nostalgebraist (2020). <cite>interpreting GPT: the logit lens</cite>. <a href="https://www.lesswrong.com/posts/AcKRB8wDpdaN6v6ru/interpreting-gpt-the-logit-lens">lesswrong.com</a></li>
+  </ol>
+</Textbook>

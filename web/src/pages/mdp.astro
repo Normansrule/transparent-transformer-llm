@@ -1,0 +1,140 @@
+---
+// Track F (classic AI), lesson 3: a Markov decision process. A robot crosses a slippery floor between a charger and a
+// row of pits; value iteration (web/public/js/mdp.js, the twin of transparent_transformer/classic_mdp.py;
+// tests/test_classic_mdp.py checks every sweep) gives every cell its value and the robot its plan.
+// Every number below is computed here at build time.
+import fs from "node:fs";
+import path from "node:path";
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Quiz from "../components/Quiz.astro";
+import { ROOT } from "../lib/data.js";
+import { twins } from "../lib/classicai.js";
+
+const M = twins("mdp.js").MDP, W = M.BRIDGE, S = M.find(W, "S");
+const PRESETS: any = {
+  careful: { name: "Careful", noise: 0.2, gamma: 0.9, living: -0.1 },
+  hurry: { name: "In a hurry", noise: 0.2, gamma: 0.9, living: -2 },
+  noslip: { name: "No slipping", noise: 0, gamma: 0.9, living: -0.1 },
+};
+const RUNS = 1000;
+const res: any = {};
+for (const [k, p] of Object.entries(PRESETS) as any) {
+  const v = M.valueIteration(W, p);
+  for (let i = 1; i < v.deltas.length; i++) if (v.deltas[i] > p.gamma * v.deltas[i - 1] + 1e-12) throw new Error("mdp: a sweep shrank the change by less than the discount");
+  let c = S; const route = [c];
+  for (let i = 0; i < 40 && !M.terminal(W, c); i++) { c = M.move(W, c, v.policy.get(c)); route.push(c); }
+  const run = M.runPolicy(W, (x: number) => v.policy.get(x), { noise: p.noise, living: p.living, episodes: RUNS });
+  res[k] = { ...p, sweeps: v.deltas.length, vs: v.V.get(S), moves: route.length - 1, up: route.some((x: number) => M.rc(x)[0] === 1), run, first: v.policy.get(S) };
+}
+if (!(res.careful.up && !res.hurry.up && !res.noslip.up)) throw new Error("mdp: the careful robot should go round, the others straight");
+if (res.careful.run.P !== 0) throw new Error("mdp: the careful plan should never fall");
+// the wall trick: on the bridge, the careful robot pushes north into the wall
+const VC = M.valueIteration(W, PRESETS.careful), wallCell = M.key(3, 2), wq = VC.qs(wallCell);
+if (VC.policy.get(wallCell) !== "north" || M.at(W, M.key(2, 2)) !== "#") throw new Error("mdp: expected north into the wall at row 3, column 2");
+// by hand: the first sweep at the cell left of the charger, moving east
+const hc = M.key(3, 8), hp = PRESETS.careful, ho = M.outcomes(W, hc, "east", hp.noise);
+const hterms = ho.map(([p, t]: any) => ({ p, t: M.rc(t), ch: M.at(W, t), r: M.reward(W, t, hp.living), v: VC.sweeps[0].get(t) }));
+const hq = hterms.reduce((a: number, x: any) => a + x.p * (x.r + hp.gamma * x.v), 0);
+if (Math.abs(hq - VC.sweeps[1].get(hc)) > 1e-12) throw new Error("mdp: the hand backup disagrees with sweep 1");
+const pos1 = [...VC.sweeps[1]].filter(([k, v]: any) => v > 0).map(([k]: any) => k), low1 = Math.min(...[...VC.sweeps[1].values()]);
+if (pos1.length !== 2 || !pos1.includes(hc)) throw new Error("mdp: expected two cells next to the charger to be positive after sweep 1");
+const floor = M.states(W).filter((k: number) => !M.terminal(W, k)).length;
+const src = fs.readFileSync(path.join(ROOT, "web/public/js/mdp.js"), "utf-8");
+const c0 = src.indexOf("  function valueIteration("), c1 = src.indexOf("  function rng(");
+const code = src.slice(c0, c1).replace(/^ {2}/gm, "").trim();
+const data = { world: W, presets: PRESETS, runs: RUNS };
+const f2 = (v: number) => (Math.round(v * 100) / 100).toFixed(2), f1 = (v: number) => (Math.round(v * 10) / 10).toString();
+const at = (k: number) => { const [r, c] = M.rc(k); return `row ${r}, column ${c}`; };
+const quiz = [
+  { q: "Why does the careful robot go the long way round instead of along the bridge?", options: ["Each move on the bridge has a 1 in 10 chance of sliding into a pit, and a move costs only 0.1", "The bridge is longer", "It cannot see the pits", "Value iteration always avoids edges"], answer: 0,
+    why: `The detour is ${res.careful.moves} moves instead of ${res.hurry.moves}, which costs little at 0.1 a move. Played ${RUNS.toLocaleString("en")} times, the careful plan reaches the charger every time.` },
+  { q: "Make each move cost 2 instead of 0.1. What changes?", options: ["The robot takes the bridge: four extra moves now cost more than the risk", "Nothing", "The robot stays still", "Value iteration stops working"], answer: 0,
+    why: `In a hurry, the robot crosses the bridge in ${res.hurry.moves} moves. It reaches the charger ${res.hurry.run.C} times in ${RUNS.toLocaleString("en")} and falls ${res.hurry.run.P} times, and that is still its best plan.` },
+  { q: "What does the discount γ = 0.9 do?", options: ["A reward one move later counts 0.9 times as much", "It makes moves slip", "It is the cost of a move", "It is the chance of a pit"], answer: 0,
+    why: "Rewards further away count less, so the values fall off with distance from the charger. It also makes every sweep shrink the biggest change by at least a factor of 0.9." },
+  { q: "On the bridge, the careful robot points north, into a wall. Why?", options: ["Pushing into the wall can only stay put or slide sideways along the bridge, never into a pit", "It is a bug", "North is the shortest way", "The wall is a door"], answer: 0,
+    why: `At ${at(wallCell)}, north is worth ${f2(wq[0])} and east ${f2(wq[1])}. Moving east risks a slide south into a pit; moving north never does.` },
+];
+---
+<Textbook id="mdp" hl="Values:" rest="a robot on a slippery bridge" model={false} description="Track F: a robot crosses a slippery floor between a charger and a row of pits. Value iteration gives every cell its value, sweep by sweep, and the robot its plan. Change the floor's rules and watch the plan change." minutes={14} needs="Search: a robot in a maze" syms={[]} foot={`Value iteration runs in your browser in <code>js/mdp.js</code>, the same arithmetic as <code>transparent_transformer/classic_mdp.py</code> (the tests check every sweep). The robot, the floor and the drawings are this course's own.`} scripts={["js/robotworld.js", "js/mdp.js", "js/play.js", "js/f-mdp.js"]}>
+  <TbAngle k="intuition">
+    <p>In the maze, every move went where the robot meant it to. Real floors are slippery. Here a move goes where it was meant to with chance 80%, and slides to the left or to the right with chance 10% each. A problem like this is a <strong class="hl">Markov decision process</strong> (MDP): places the robot can be, moves, the chances of where each move ends, and rewards. "Markov" means the chances depend only on where the robot is now, not on how it got there.</p>
+    <p>The robot starts at the left. The charger at the right is worth +10. Below the bridge is a row of pits, each worth −10. Every move costs 0.1. Rewards a move later count 0.9 times as much: this is the <strong class="hl">discount</strong>.</p>
+    <p>A plan can't be one path any more, because the robot can't be sure where it will end up. It needs a move for every cell. To find one, give every cell a <strong class="hl">value</strong>: the reward the robot can expect from there if it plays well. <strong class="hl">Value iteration</strong> starts with every value at 0 and sweeps over the floor again and again. In each sweep, each cell asks: for each move, where could I end up, and what is that worth? It keeps the best answer. After {res.careful.sweeps} sweeps, no value changes by more than one millionth.</p>
+    <ul>
+      <li><strong class="hl">Careful</strong> (each move costs 0.1): the robot goes up and round, {res.careful.moves} moves. Played {RUNS.toLocaleString("en")} times, it reaches the charger every time.</li>
+      <li><strong class="hl">In a hurry</strong> (each move costs 2): it takes the bridge, {res.hurry.moves} moves. It falls {res.hurry.run.P} times in {RUNS.toLocaleString("en")}, but the long way would cost more.</li>
+      <li><strong class="hl">No slipping</strong>: the bridge is safe, so it walks straight across.</li>
+    </ul>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <div class="explorer">
+      <h3 class="pic-h">Values spreading from the charger</h3>
+      <p class="pic-sub">Each cell is coloured by its value: green is good, pink is bad, and the arrow is the best move. Play the sweeps to watch the values spread out from the charger. Then send the robot: it follows the arrows, and sometimes slides.</p>
+      <div class="seg wrap" role="group" aria-label="Floor rules" id="vi-preset"><span class="seg-l">Rules</span>{Object.entries(PRESETS).map(([k, p]: any, i) => <button type="button" data-p={k} aria-pressed={String(i === 0)}>{p.name}</button>)}</div>
+      <div class="sliders">
+        <label class="lbl" for="vi-noise"><span>Chance of sliding = <b id="vi-noise-v">0.2</b></span><input type="range" id="vi-noise" min="0" max="0.5" step="0.05" value="0.2"></label>
+        <label class="lbl" for="vi-gamma"><span>Discount γ = <b id="vi-gamma-v">0.9</b></span><input type="range" id="vi-gamma" min="0.5" max="0.99" step="0.01" value="0.9"></label>
+        <label class="lbl" for="vi-living"><span>Reward per move = <b id="vi-living-v">−0.1</b></span><input type="range" id="vi-living" min="-3" max="0" step="0.1" value="-0.1"></label>
+      </div>
+      <div class="row-btns"><button type="button" class="btn primary press" id="vi-play">Play the sweeps</button><button type="button" class="btn press" id="vi-walk">Send the robot</button></div>
+      <div class="rw-wrap"><canvas id="vi-cv" role="img" aria-label="The bridge: each cell coloured by its value, with an arrow for its best move"></canvas></div>
+      <p class="status" id="vi-cap" aria-live="polite"></p>
+      <h3 class="pic-h">How fast the values settle</h3>
+      <p class="pic-sub">The biggest change in any cell, sweep by sweep, on a log scale. Each sweep shrinks it by at least the discount.</p>
+      <div class="rw-wrap"><canvas id="vi-chart" role="img" aria-label="The biggest change per sweep, falling on a log scale"></canvas></div>
+      <h3 class="pic-h">Three sets of rules</h3>
+      <table class="tk-tab"><thead><tr><th scope="col">Rules</th><th scope="col">Sweeps</th><th scope="col">Value at the start</th><th scope="col">Route</th><th scope="col">Reached the charger (of {RUNS.toLocaleString("en")})</th></tr></thead><tbody>
+        {Object.values(res).map((x: any) => <tr><td>{x.name}</td><td>{x.sweeps}</td><td>{f2(x.vs)}</td><td>{x.up ? "round" : "bridge"}, {x.moves} moves</td><td>{x.run.C}</td></tr>)}
+      </tbody></table>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>Write <Eq inline t="T(s, a, s')" /> for the chance that move <Eq inline t="a" /> from cell <Eq inline t="s" /> ends in <Eq inline t="s'" />, <Eq inline t="R(s, a, s')" /> for its reward, and <Eq inline t="\gamma" /> for the discount.</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`Q(s, a) = \sum_{s'} T(s, a, s')\,\big[R(s, a, s') + \gamma\, V(s')\big]`} label="Q of s and a equals the sum over s prime of T times, R plus gamma times V of s prime" /><p>The worth of one move: average over where it can end of the reward now plus the discounted value after.</p></li>
+      <li><Eq t={String.raw`V^*(s) = \max_a Q^*(s, a)`} label="V star of s equals the maximum over moves of Q star of s and a" /><p>The <strong>Bellman equation</strong>: a cell's value is the worth of its best move. The charger and the pits end the run, so their value is 0.</p></li>
+      <li><Eq t={String.raw`V_{k+1}(s) = \max_a \sum_{s'} T(s, a, s')\,\big[R + \gamma\, V_k(s')\big]`} label="V k plus 1 of s equals the maximum over a of the sum over s prime of T times, R plus gamma times V k of s prime" /><p>Value iteration: start with <Eq inline t="V_0 = 0" /> and apply the equation to every cell, using the last sweep's values.</p></li>
+      <li><Eq t={String.raw`\max_s |V_{k+2}(s) - V_{k+1}(s)| \le \gamma \max_s |V_{k+1}(s) - V_k(s)|`} label="the biggest change in sweep k plus 2 is at most gamma times the biggest change in sweep k plus 1" /><p>Each sweep shrinks the biggest change by at least <Eq inline t="\gamma" />, so the values settle on one answer. The page build checks this for every sweep.</p></li>
+      <li><Eq t={String.raw`\pi(s) = \arg\max_a Q(s, a)`} label="pi of s equals the move a with the largest Q of s and a" /><p>The plan, or <strong>policy</strong>, is the best move in each cell. Ties go to north, east, south, then west.</p></li>
+    </ol>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>Sweep 1, at {at(hc)}, just left of the charger, for the move east. Every value is still 0, so only the rewards count.</p>
+    <ol class="walk">
+      {hterms.map((x: any, i: number) => <li><b>{["Meant", "Slides left", "Slides right"][i]}</b> (chance {x.p}): ends at row {x.t[0]}, column {x.t[1]}{x.ch === "C" ? ", the charger" : x.ch === "P" ? ", a pit" : ", the same cell, because a wall is in the way"}. <Eq inline t={String.raw`R + \gamma V = ${f1(x.r)} + 0.9 \times 0`} />.</li>)}
+    </ol>
+    <p>So <Eq inline t={String.raw`Q = ${hterms.map((x: any) => `${x.p} \\times (${f1(x.r)})`).join(" + ")} = ${f2(hq)}`} />. East is this cell's best move, so after sweep 1 its value is {f2(hq)}. After sweep 1, only the {pos1.length} cells next to the charger are worth more than 0. The other {floor - pos1.length} floor cells are worth {f2(low1)}: one move's cost, because a careful move can always avoid the pits for one step. Sweep by sweep, the good news travels one cell further.</p>
+    <p>The wall trick: once the values have settled, at {at(wallCell)} on the bridge, moving north into the wall is worth {f2(wq[0])} and moving east {f2(wq[1])}. Pushing into the wall can only leave the robot where it is or slide it along the bridge, never into a pit.</p>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>Value iteration, from <code>web/public/js/mdp.js</code>. Each sweep reads the last sweep's values <code>V</code> and writes new ones into <code>W</code>.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Build your own floor. Click or tap a cell to cycle it from floor to pit to wall. The values and the plan are worked out again at once with the rules set above. With the keyboard, the arrow keys move the outlined cell and Enter changes it.</p>
+    <div class="try">
+      <div class="rw-wrap"><canvas id="ty-cv" tabindex="0" role="img" aria-label="Your floor. Click a cell to change it, or use the arrow keys to move the outlined cell and Enter to change it"></canvas></div>
+      <div class="row-btns"><button type="button" class="btn press" id="ty-reset">Put the floor back</button></div>
+      <p class="note" id="ty-note" aria-live="polite"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="mdp" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Bellman, R. (1957). <cite>Dynamic Programming</cite>. Princeton University Press.</li>
+    <li>Sutton, R. S. and Barto, A. G. (2018). <cite>Reinforcement Learning: An Introduction</cite>, 2nd edition, chapters 3 and 4. MIT Press. <a href="http://incompleteideas.net/book/the-book-2nd.html">incompleteideas.net/book</a></li>
+    <li>Russell, S. and Norvig, P. (2021). <cite>Artificial Intelligence: A Modern Approach</cite>, 4th edition, chapter 17. Pearson.</li>
+  </ol>
+  <script type="application/json" id="vi-data" set:html={JSON.stringify(data)} />
+</Textbook>

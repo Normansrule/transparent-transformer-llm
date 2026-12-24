@@ -1,0 +1,302 @@
+---
+// The journey: one question carried through the whole lesson model, station by station, by a gantry claw that
+// lifts the question's current form (bytes, token ids, a grid of numbers, scores, the answer) and sets it down at
+// the next station. Ten stations cover Track D's thirteen stages; every one runs the real model in the browser
+// (public/js/journey-core.js, the same code this build runs) and links to its full stage page.
+import { course, model, read, ROOT, byteMark } from "../lib/data.js";
+import { packets, QUESTION } from "../lib/journey.js";
+import fs from "node:fs";
+import path from "node:path";
+
+
+const M = model(), E = M.Engine, J = M.JOURNEY, c = E.config, Q = QUESTION;
+const P = packets(), D = course.tracks.find(t => t.key === "D");
+const inp = J.input(Q), toks = J.tokens(Q), T = toks.length;
+const mach = J.machine(Q), vers = J.versions(Q), turn = J.turn(Q), teach = J.teach(Q), drawn = J.draw(Q, 1, 4);
+const greedy = E.textOf(E.generate("aligned", E.encode(E.formatPrompt(Q)), { temperature: 0 }));
+if (mach.answer !== greedy || vers.aligned.text !== greedy) throw new Error("the journey's aligned answer disagrees with engine.js");
+if (teach.hit < 1 || teach.hit > 8) throw new Error(`gradient descent no longer reaches the aligned answer in 8 steps (hit ${teach.hit})`);
+if (!turn.steps.some(s => s.tool === "weather") || !/degrees/.test(turn.answer)) throw new Error("the harness no longer calls the weather tool for the journey's question");
+const swapped = J.machine(Q, { blocks: [1, 0] }), one = J.machine(Q, { blocks: [0] });
+const log = JSON.parse(read("artifacts/pretrain_log.json"));
+const thin = { steps: log.steps.filter((_: number, i: number) => i % 10 === 0 || i === log.steps.length - 1), train: log.train_loss.filter((_: number, i: number) => i % 10 === 0 || i === log.steps.length - 1), vsteps: log.val_steps, val: log.val_loss, samples: log.samples };
+const lastVal = log.val_loss[log.val_loss.length - 1];
+const BATCH = 16;                                                       // pretrain.py's batch, as pretrain.astro counts it
+const guesses = log.steps.length * BATCH * c.context_length;
+const LA = read("data/prefs.jsonl").trim().split("\n").map((l: string) => JSON.parse(l)).find((r: any) => r.prompt === Q);
+if (!LA) throw new Error("the journey's question has no preference pair in data/prefs.jsonl");
+const pct = (p: number) => (p * 100).toFixed(1) + "%";
+const n = (v: number) => v.toLocaleString("en");
+const tool = turn.steps.find((s: any) => s.tool);
+const stage = (id: string) => P.stages.find(s => s.id === id)!;
+const href = (s: any) => (s.href.startsWith("learn/") ? s.href.slice(6) : "../" + s.href);
+const ST = [
+  { k: "input", name: "Input", packet: stage("input").packet, stages: ["input"] },
+  { k: "tokens", name: "Tokens", packet: stage("tokens").packet, stages: ["tokens"] },
+  { k: "embed", name: "Embedding", packet: stage("embedding").packet, stages: ["embedding"] },
+  { k: "machine", name: "Transformer", packet: `${T} × ${c.d_model} → ${n(c.vocab_size)} scores`, stages: ["transformer"] },
+  { k: "inside", name: "Look inside", packet: `${c.n_heads} maps of ${T} × ${T}`, stages: ["attention", "heads", "mlp", "residual"] },
+  { k: "pretrain", name: "Pretraining", packet: stage("pretrain").packet, stages: ["pretrain"] },
+  { k: "backprop", name: "Backpropagation", packet: stage("backprop").packet, stages: ["backprop"] },
+  { k: "align", name: "Alignment", packet: stage("alignment").packet, stages: ["alignment"] },
+  { k: "sample", name: "Sampling", packet: stage("sampling").packet, stages: ["sampling"] },
+  { k: "output", name: "Final output", packet: "“" + turn.answer + "”", stages: ["output"] },
+];
+// the warm-up: Track C's two step-by-step lessons, where every number of a much smaller network is on screen
+const TINY = JSON.parse(fs.readFileSync(path.join(ROOT, "artifacts/tiny_lm.json"), "utf-8"));
+const tinyLA = TINY.enc.char.answers.find((a: any) => /los angeles/.test(a.q));
+if (!tinyLA || !tinyLA.right) throw new Error("journey: the tiny model no longer answers its Los Angeles line");
+const course_ids = course.tracks.flatMap((t: any) => t.lessons.map((l: any) => l.id));
+if (!course_ids.includes("net-steps") || !course_ids.includes("lm-steps")) throw new Error("journey: the warm-up lessons left the course");
+const tiny = { d: TINY.cfg.d, L: TINY.cfg.layers, params: TINY.enc.char.params, q: tinyLA.q, a: tinyLA.got.trim() };
+const links = (ids: string[]) => ids.map(id => stage(id)).map(s => ({ h: href(s), t: `Stage ${s.n}: ${s.title}` }));
+const data = { Q, T, stations: ST.map(s => ({ k: s.k, name: s.name, packet: s.packet })), build: { greedy, teach: teach.log.map((x: any) => ({ step: x.step, loss: x.loss, said: x.said })), hit: teach.hit, turn: turn.answer }, log: thin };
+---
+<!doctype html>
+<html lang="en" data-page="journey">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One question, all the way through · Track D journey</title>
+<meta name="description" content="Follow What is the weather in Los Angeles? through the real lesson model: bytes, tokens, embedding, a transformer you can restack, a look inside, pretraining, backpropagation, alignment, sampling and the final answer.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="manifest" href="../manifest.webmanifest">
+<script is:inline>
+  (function () { var t = null; try { t = localStorage.getItem("tt.theme") || localStorage.getItem("tt-theme"); } catch (e) {}
+    if (t !== "light" && t !== "dark") t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    document.documentElement.dataset.theme = t; })();
+</script>
+<link rel="preload" href="../vendor/fonts/source-serif-4-opsz.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../concepts/concepts.css">
+<link rel="stylesheet" href="../concepts/riso.css">
+<link rel="stylesheet" href="../concepts/textbook.css">
+<link rel="stylesheet" href="tb.css">
+<link rel="stylesheet" href="journey.css">
+</head>
+<body class="jr-body">
+<a class="skip" href="#journey">Skip to the journey</a>
+<header class="bar">
+  <a class="mark" href="index.html" aria-label="Transparent Transformer: course map">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 11h12M16 11v11" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+    <span>Transparent Transformer</span>
+    <Fragment set:html={byteMark()} />
+  </a>
+  <nav aria-label="Concepts"><a href="index.html">Course map</a><a href="input.html">Track D, stage 1</a><a href="journey.html" aria-current="page">The journey</a></nav>
+  <span class="sh-pill" id="sh-progress" aria-live="polite"></span>
+  <button class="theme press" id="sh-theme" type="button" aria-label="Switch to dark mode">
+    <svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+    <svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+  </button>
+</header>
+
+<main id="journey" class="jr" tabindex="-1">
+  <header class="jr-head">
+    <p class="jr-kicker">Track D · all {D.lessons.length} stages in one ride</p>
+    <h1><span class="hl">One question,</span> all the way through</h1>
+    <p class="jr-lede">Type a question and a claw carries it through the real lesson model, one station at a time: letters become bytes, bytes become tokens, tokens become numbers, and {c.n_layers} blocks of {n(P.params)} trained weights turn them into an answer. Halfway along, the ride goes back to where those weights came from. Every number is computed in your browser.</p>
+    <form class="jr-ask" id="jr-ask">
+      <label for="jr-q">Your question</label>
+      <div class="jr-ask-row"><input id="jr-q" name="q" value={Q} maxlength="80" autocomplete="off" spellcheck="false"><button class="btn primary press" type="submit">Send it in</button></div>
+      <p class="status" id="jr-ask-note" aria-live="polite"></p>
+    </form>
+    <aside class="jr-warm" aria-label="Warm-up: every number of a tiny model">
+      <p class="jr-warm-k">Warm-up · every number on screen</p>
+      <p>The ride below shows each station's result. To see every multiplication behind it, take a model small enough to print whole: {n(tiny.params)} weights, {tiny.d} numbers per token, {tiny.L} blocks. Asked <code>{tiny.q}</code>, it answers <code>{tiny.a}</code>.</p>
+      <p class="jr-warm-l"><a href="net-steps.html">Every step of a network</a><a href="lm-steps.html">Every step of a small language model</a></p>
+    </aside>
+  </header>
+
+  <section class="jr-rig" aria-label="The ride">
+    <div class="jr-gantry" id="jr-gantry" aria-hidden="true">
+      <svg class="jr-beam" id="jr-beam" preserveAspectRatio="none"><rect class="beam" x="0" y="8" width="100%" height="12" rx="3"/><line class="beam-l" x1="0" y1="14" x2="100%" y2="14"/></svg>
+      <div class="jr-trolley" id="jr-trolley">
+        <svg class="jr-car" viewBox="0 0 64 30"><rect x="6" y="2" width="52" height="16" rx="4" class="car"/><circle cx="16" cy="20" r="5" class="wheel"/><circle cx="48" cy="20" r="5" class="wheel"/><circle cx="32" cy="10" r="3" class="lamp" id="jr-lamp"/></svg>
+        <div class="jr-cable" id="jr-cable"></div>
+        <div class="jr-claw" id="jr-claw">
+          <div class="jr-hub"></div>
+          <div class="jr-packet" id="jr-packet"><span id="jr-packet-t">{ST[0].packet}</span></div>
+        </div>
+      </div>
+    </div>
+    <nav class="jr-rail" aria-label="Stations">
+      <ol id="jr-rail">
+        {ST.map((s, i) => <li><button type="button" data-go={i} aria-current={i === 0 ? "step" : undefined}><b>{i + 1}</b><span>{s.name}</span></button></li>)}
+      </ol>
+    </nav>
+    <div class="jr-ctl">
+      <button class="btn press" type="button" id="jr-back" disabled>Back</button>
+      <button class="btn primary press" type="button" id="jr-play">Play the journey</button>
+      <button class="btn press" type="button" id="jr-next">Next station</button>
+    </div>
+  </section>
+
+  <div class="jr-stage" id="jr-stage">
+    <section class="jr-st" data-st="0" aria-labelledby="h-0">
+      <div class="jr-st-head"><p class="jr-n">Station 1 of {ST.length}</p><h2 id="h-0">Input: letters become bytes</h2><p class="jr-links">{links(ST[0].stages).map(l => <a href={l.h}>{l.t}</a>)}</p></div>
+      <div class="jr-st-body">
+        <div class="jr-vis">
+          <p class="jr-typed" id="in-typed" aria-label="The question as typed"></p>
+          <div class="jr-templ" id="in-templ" aria-label="The prompt with the chat template"></div>
+          <div class="jr-bytes" id="in-bytes" role="img" aria-label="The question's bytes in hexadecimal"></div>
+        </div>
+        <div class="jr-say">
+          <p>The model never sees letters. Your question is stored as <strong id="in-nb">{inp.bytes.length}</strong> bytes in UTF-8 (Unicode Transformation Format, 8-bit), one number from 0 to 255 for each plain letter, space and mark.</p>
+          <p>A chat template then wraps it: <code>&lt;|user|&gt;</code> before it and <code>&lt;|assistant|&gt;</code> after. Those two markers tell the model who is speaking, and that its turn comes next.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="jr-st" data-st="1" aria-labelledby="h-1" hidden>
+      <div class="jr-st-head"><p class="jr-n">Station 2 of {ST.length}</p><h2 id="h-1">Tokens: bytes glued into pieces</h2><p class="jr-links">{links(ST[1].stages).map(l => <a href={l.h}>{l.t}</a>)}</p></div>
+      <div class="jr-st-body">
+        <div class="jr-vis"><ol class="jr-toks" id="tk-list" aria-label="Tokens and their ids"></ol></div>
+        <div class="jr-say">
+          <p>Byte-pair encoding glues common byte runs into one piece, using merges it learned from the training text. The question becomes <strong id="tk-n">{T}</strong> tokens, each one a row number in a table of {n(c.vocab_size)}.</p>
+          <p>Each chat marker is a single token. <q>{toks[1].piece}{toks[2].piece}</q> is split in two because the model saw <q>{toks[2].piece}</q> far more often than <q>{toks[1].piece}{toks[2].piece}</q>.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="jr-st" data-st="2" aria-labelledby="h-2" hidden>
+      <div class="jr-st-head"><p class="jr-n">Station 3 of {ST.length}</p><h2 id="h-2">Embedding: each token becomes {c.d_model} numbers</h2><p class="jr-links">{links(ST[2].stages).map(l => <a href={l.h}>{l.t}</a>)}</p></div>
+      <div class="jr-st-body">
+        <div class="jr-vis"><canvas id="em-grid" width="640" height="260" role="img" aria-labelledby="em-cap"></canvas><p class="status" id="em-cap"></p></div>
+        <div class="jr-say">
+          <p>Each token id picks its row of the token table, and its position picks a row of the position table. The two rows are added. That gives a grid of {T} × {c.d_model} numbers: pink for positive, blue for negative.</p>
+          <p>This grid is the <strong>residual stream</strong>. Every block from here on reads it and adds to it.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="jr-st" data-st="3" aria-labelledby="h-3" hidden>
+      <div class="jr-st-head"><p class="jr-n">Station 4 of {ST.length}</p><h2 id="h-3">The transformer: rebuild it and watch the answer</h2><p class="jr-links">{links(ST[3].stages).map(l => <a href={l.h}>{l.t}</a>)}<a href="lm-steps.html" class="tiny">Every number, tiny version</a></p></div>
+      <div class="jr-st-body jr-wide">
+        <div class="jr-vis">
+          <div class="jr-dials">
+            <div class="seg wrap" role="group" aria-label="Blocks" id="mc-stack"><span class="seg-l">Blocks</span>
+              <button type="button" data-b="0,1" aria-pressed="true">as trained</button><button type="button" data-b="1,0" aria-pressed="false">swapped</button><button type="button" data-b="0" aria-pressed="false">block 0 only</button><button type="button" data-b="0,1,1" aria-pressed="false">block 1 twice</button><button type="button" data-b="" aria-pressed="false">none</button>
+            </div>
+            <div class="seg wrap" role="group" aria-label="Activation" id="mc-act"><span class="seg-l">MLP bend</span><button type="button" data-a="gelu" aria-pressed="true">GELU</button><button type="button" data-a="relu" aria-pressed="false">ReLU</button><button type="button" data-a="none" aria-pressed="false">none</button></div>
+            <div class="seg wrap" role="group" aria-label="Residual and norm" id="mc-sw"><span class="seg-l">Parts</span><button type="button" data-s="residual" aria-pressed="true">residual adds</button><button type="button" data-s="norm" aria-pressed="true">layer norm</button></div>
+          </div>
+          <ol class="jr-machine" id="mc-tower" aria-label="The model, top to bottom"></ol>
+          <p class="small">Each round button is one attention head. Press one to switch it off.</p>
+        </div>
+        <div class="jr-say">
+          <div class="jr-out"><h3>Next-token guesses</h3><div class="bars" id="mc-top"></div><h3>The model's answer</h3><p class="jr-answer" id="mc-ans" aria-live="polite"></p></div>
+          <p>As trained, the model answers <q>{greedy}</q> Swap the two blocks and it writes <q>{swapped.answer.slice(0, 48)}…</q> With block 0 alone it says <q>{one.answer.slice(0, 44)}…</q></p>
+          <h3>The same plan, bigger</h3>
+          <div class="seg wrap" role="group" aria-label="Real model shapes" id="mc-real"><span class="seg-l">Shape of</span></div>
+          <div class="jr-sky" id="mc-sky" role="img" aria-labelledby="mc-sky-cap"></div>
+          <p class="status" id="mc-sky-cap"></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="jr-st" data-st="4" aria-labelledby="h-4" hidden>
+      <div class="jr-st-head"><p class="jr-n">Station 5 of {ST.length}</p><h2 id="h-4">Look inside a block</h2><p class="jr-links">{links(ST[4].stages).map(l => <a href={l.h}>{l.t}</a>)}</p></div>
+      <div class="jr-st-body jr-wide">
+        <div class="jr-vis">
+          <div class="seg wrap" role="group" aria-label="Which block in the stack" id="in-blk"><span class="seg-l">Zoom into</span></div>
+          <h3 class="pic-h">Attention: who each token reads ({c.n_heads} heads)</h3>
+          <div class="jr-maps" id="in-maps"></div>
+          <h3 class="pic-h">MLP: the {c.d_ff} neurons at the last token</h3>
+          <canvas id="in-mlp" width="640" height="90" role="img" aria-labelledby="in-mlp-cap"></canvas><p class="status" id="in-mlp-cap"></p>
+        </div>
+        <div class="jr-say">
+          <p>Inside each block, <strong>attention</strong> lets every token read the tokens before it. Each head makes its own {T} × {T} map: a row is one token, and the darker a cell, the more that token reads the one in that column. Nothing reads ahead, so the top right half stays empty.</p>
+          <p>Then the <strong>MLP</strong> (multi-layer perceptron) widens each token's {c.d_model} numbers to {c.d_ff} neurons, bends them, and narrows them back. Both results are <em>added</em> to the stream.</p>
+          <p class="status" id="in-cap" aria-live="polite"></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="jr-st" data-st="5" aria-labelledby="h-5" hidden>
+      <div class="jr-st-head"><p class="jr-n">Station 6 of {ST.length} · where the weights came from, 1 of 3</p><h2 id="h-5">Pretraining: guess the next token</h2><p class="jr-links">{links(ST[5].stages).map(l => <a href={l.h}>{l.t}</a>)}</p></div>
+      <div class="jr-st-body">
+        <div class="jr-vis"><canvas id="pt-curve" width="640" height="280" role="img" aria-labelledby="pt-cap"></canvas><p class="status" id="pt-cap" aria-live="polite"></p><p class="jr-sample" id="pt-sample"></p></div>
+        <div class="jr-say">
+          <p>Those weights started as random numbers. Pretraining showed the model text and asked it to guess each next token: {n(log.steps.length)} steps of {BATCH} × {c.context_length} tokens, {n(guesses)} guesses. The loss starts near ln {c.vocab_size} = {Math.log(c.vocab_size).toFixed(2)}, a blind guess, and ends at {lastVal.toFixed(2)} on held-out text. <span class="tag">recorded run</span></p>
+          <p>The result is a <strong>base model</strong>. Asked your question, it carries on writing text: <q>{vers.base.text.replace(/\n/g, " ").slice(0, 80)}…</q></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="jr-st" data-st="6" aria-labelledby="h-6" hidden>
+      <div class="jr-st-head"><p class="jr-n">Station 7 of {ST.length} · where the weights came from, 2 of 3</p><h2 id="h-6">Backpropagation: every weight gets a slope</h2><p class="jr-links">{links(ST[6].stages).map(l => <a href={l.h}>{l.t}</a>)}<a href="net-steps.html" class="tiny">Every slope, by hand</a></p></div>
+      <div class="jr-st-body">
+        <div class="jr-vis">
+          <div class="jr-grad" id="bp-grad" role="img" aria-labelledby="bp-cap"></div>
+          <ol class="jr-log" id="bp-log" aria-label="Each step: loss and what the model says"></ol>
+          <p class="status" id="bp-cap" aria-live="polite"></p>
+        </div>
+        <div class="jr-say">
+          <p>How does a model learn? Score its answer with a loss, then run the chain rule backwards from the loss to every one of the {n(P.params)} weights. Each gets a slope: which way to move to lower the loss.</p>
+          <p>Here the base model is taught the aligned model's answer, live, with plain gradient descent (step size {teach.lr}). The bars show the gradient arriving at each point of the stream, from the end back to the embedding. By step {teach.hit} it says the answer word for word.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="jr-st" data-st="7" aria-labelledby="h-7" hidden>
+      <div class="jr-st-head"><p class="jr-n">Station 8 of {ST.length} · where the weights came from, 3 of 3</p><h2 id="h-7">Alignment: from text continuer to assistant</h2><p class="jr-links">{links(ST[7].stages).map(l => <a href={l.h}>{l.t}</a>)}</p></div>
+      <div class="jr-st-body jr-wide">
+        <div class="jr-vis"><ol class="jr-vers" id="al-vers"></ol></div>
+        <div class="jr-say">
+          <p>The real course model was not taught one answer. After pretraining it had supervised fine-tuning (SFT) on conversations, which taught it the turn-taking but also to state a temperature it cannot know. Then direct preference optimization (DPO) trained it on pairs of answers: for this question, <q>{LA.chosen}</q> over <q>{LA.rejected}</q> Two more rounds, self-improvement and distillation, came after.</p>
+          <p>Same {n(P.params)} numbers each time, three different answers. From here on, the ride uses the aligned weights.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="jr-st" data-st="8" aria-labelledby="h-8" hidden>
+      <div class="jr-st-head"><p class="jr-n">Station 9 of {ST.length}</p><h2 id="h-8">Sampling: choosing each next token</h2><p class="jr-links">{links(ST[8].stages).map(l => <a href={l.h}>{l.t}</a>)}</p></div>
+      <div class="jr-st-body">
+        <div class="jr-vis">
+          <label class="lbl" for="sa-tau">Temperature <output id="sa-tau-v">1.0</output></label>
+          <input type="range" id="sa-tau" min="0.1" max="2" step="0.1" value="1">
+          <div class="bars" id="sa-top"></div>
+          <div class="row-btns"><button type="button" class="btn press" id="sa-draw">Draw 4 answers</button></div>
+          <ol class="jr-draws" id="sa-draws" aria-live="polite"></ol>
+        </div>
+        <div class="jr-say">
+          <p>The aligned model's last step gives a score to each of its {n(c.vocab_size)} tokens. Softmax turns the scores into chances. For the first word of the answer, <q>{vers.aligned.first[0].piece.trim()}</q> gets {pct(vers.aligned.first[0].p)}.</p>
+          <p>Temperature divides the scores before softmax: below 1 the top guess takes over, above 1 the long tail gets a turn. Each draw uses a fixed seed, so the same seed gives the same answer.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="jr-st" data-st="9" aria-labelledby="h-9" hidden>
+      <div class="jr-st-head"><p class="jr-n">Station 10 of {ST.length}</p><h2 id="h-9">Final output: the model inside a harness</h2><p class="jr-links">{links(ST[9].stages).map(l => <a href={l.h}>{l.t}</a>)}</p></div>
+      <div class="jr-st-body">
+        <div class="jr-vis"><ol class="jr-turn" id="ou-turn"></ol><p class="jr-final" id="ou-final" aria-live="polite"></p></div>
+        <div class="jr-say">
+          <p>A model alone cannot know today's weather. The course's tool-use model runs inside a harness. It writes <code>{tool.reply}</code>, the harness runs the tool and hands back <q>{tool.result}</q>, and the model writes the answer from that.</p>
+          <p>Your question went in as {inp.bytes.length} bytes and comes out as <q>{turn.answer}</q></p>
+          <div class="row-btns"><button type="button" class="btn press" id="ou-again">Ride again</button><a class="btn" href="input.html">Start Track D, stage 1</a></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <p class="tb-foot">Every station runs the lesson model's real weights in your browser (<code>js/journey-core.js</code>, the same code the build checks). The pretraining curve is the recorded run, and real model shapes are shapes only: their weights are not in this page.</p>
+</main>
+
+<script type="application/json" id="jr-data" set:html={JSON.stringify(data).replace(/</g, "\\u003c")}></script>
+<script is:inline src="../concepts/notation.js"></script>
+<script is:inline defer src="../model.js"></script>
+<script is:inline defer src="../engine.js"></script>
+<script is:inline defer src="../concepts/trace.js"></script>
+<script is:inline defer src="../trainer.js"></script>
+<script is:inline defer src="../agent.js"></script>
+<script is:inline defer src="../agent_harness.js"></script>
+<script is:inline defer src="js/progress.js"></script>
+<script is:inline defer src="js/shell.js"></script>
+<script is:inline defer src="js/tb.js"></script>
+<script is:inline defer src="js/count.js"></script>
+<script is:inline defer src="../vendor/anime/anime.umd.min.js"></script>
+<script is:inline defer src="js/motion.js"></script>
+<script is:inline defer src="js/journey-core.js"></script>
+<script is:inline defer src="js/journey.js"></script>
+</body>
+</html>

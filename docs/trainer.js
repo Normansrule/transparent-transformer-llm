@@ -238,6 +238,7 @@
       const dh = mmABt(dlogits, tr(tok, V, D), N, D, V);          // weight tying: the output layer is the embedding table,
       mmABt(tr(dlogits, N, V), tr(h, N, D), V, D, N, gtok, true); // so it receives dlogitsᵀ·h on top of the embedding gradient
       let dx = lnB(dh, lnf, N, D, P["ln_f.g"], G["ln_f.g"], G["ln_f.b"]);
+      const gs = this.keepStreamGrads ? [dx] : null;            // optional: dLoss/dstream at every residual point, last first
       for (let l = c.n_layers - 1; l >= 0; l--) {               // walk the blocks in reverse
         const p = `block${l}.`, k = blocks[l];
         const dg = linB(dx, k.gelu.y, N, F, D, P[p + "mlp.down.W"], G[p + "mlp.down.W"], G[p + "mlp.down.b"]);
@@ -250,10 +251,12 @@
         const dl1 = linB(dqkv, k.ln1.y, N, D, 3 * D, P[p + "attn.qkv.W"], G[p + "attn.qkv.W"], G[p + "attn.qkv.b"]);
         const dx0 = lnB(dl1, k.ln1, N, D, P[p + "ln1.g"], G[p + "ln1.g"], G[p + "ln1.b"]);
         for (let i = 0; i < dx0.length; i++) dx0[i] += dx1[i];
+        if (gs) gs.push(dx1, dx0);
         dx = dx0;
       }
       const gpos = G["embed.pos"];                              // embedding: scatter-add into the rows that were looked up
       for (let n = 0; n < N; n++) { const io = ids[n] * D, po = (n % T) * D, o = n * D; for (let i = 0; i < D; i++) { gtok[io + i] += dx[o + i]; gpos[po + i] += dx[o + i]; } }
+      if (gs) this.streamGrads = gs.reverse();                  // [embedding, after attention 0, after MLP 0, ...] like the forward stream
       return G;
     }
 

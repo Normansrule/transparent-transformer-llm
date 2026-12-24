@@ -1,0 +1,87 @@
+---
+// Track D, stage 2: tokenization. Byte-pair encoding replayed merge by merge on the reader's sentence, with the
+// lesson model's own 509 merges (docs/model.js); the worked step comes from steps.js.
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Sym from "../components/Sym.astro";
+import Quiz from "../components/Quiz.astro";
+import { pyMethod } from "../lib/data.js";
+
+const S = "What is the weather in Los Angeles?";
+const code = pyMethod("transparent_transformer/tokenizer.py", "BPETokenizer", "train");
+const quiz = [
+  { q: "Which pair does byte-pair encoding merge at each training step?", options: ["The neighbouring pair that occurs most often in the training text", "A random pair", "The two longest tokens", "The pair that makes the shortest word"], answer: 0,
+    why: "Count every neighbouring pair of tokens over the whole corpus, glue the most frequent one into a new token, and repeat. The lesson model's first merge was a space followed by i (seen 6,487 times)." },
+  { q: "The lesson model has 256 byte tokens, 509 merges and 3 special tokens. What is its vocabulary size?", options: ["768", "509", "256", "65,536"], answer: 0,
+    why: "256 + 509 + 3 = 768, the vocabulary size in the model's config. Each merge adds exactly one token." },
+  { q: "Why is the space part of the token \" weather\"?", options: ["Words are cut so a leading space stays attached, so \" weather\" and \"weather\" are different tokens", "Spaces are deleted before tokenizing", "Every token must start with a space", "It is a mistake in the tokenizer"], answer: 0,
+    why: "The word pattern keeps the space in front of the word it precedes. Merges never cross a word boundary, so a frequent word with its space becomes one token." },
+  { q: "When encoding, which merges are applied first?", options: ["The ones learned earliest (lowest rank), the same order as training", "The longest ones", "Left to right in the text", "The ones that save the most bytes"], answer: 0,
+    why: "Replaying merges in the order they were learned reproduces exactly how training would have cut the word. That is why the slider in the Picture angle walks merges in rank order." },
+];
+---
+<Textbook id="tokens" hl="Tokenization:" rest="gluing bytes into tokens" description="Track D, stage 2: byte-pair encoding replayed merge by merge on the real lesson model's 509 merges, with your own sentence." minutes={14} needs="stage 1" syms={["b_i", "t_i", "T", "vocab"]} scripts={["js/play.js", "js/d-tokens.js"]}>
+  <TbAngle k="intuition">
+    <p>Stage 1 turned our sentence into 35 bytes. The model could read bytes one at a time, but then every word would cost five to ten steps of work, and each step would carry very little meaning. Whole words are no better: there are too many of them, and a new one would be unreadable.</p>
+    <p><strong class="hl">Byte-pair encoding</strong> (BPE) sits in between. It starts from the 256 bytes and learns, from the training text, which neighbours appear together most often, then glues that pair into a new token. Repeat that 509 times and frequent words like <code>&nbsp;weather</code> become a single token, while rare ones are still spelled out in smaller pieces. Nothing is ever unknown, because the 256 bytes are always there to fall back on.</p>
+    <p>For our sentence, the 509 merges cut 35 bytes down to 9 tokens; with the two template markers the model reads <Sym k="T" t="T = 11" />.</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <p>Drag the slider to replay training: with 0 merges every byte is its own token, and each merge you add is applied to the sentence. The newest merge is outlined.</p>
+    <div class="explorer">
+      <form class="own" id="own" autocomplete="off"><label for="own-in" class="sr-only">Your own sentence</label><input id="own-in" value={S} maxlength="120" spellcheck="false"><button type="submit">Use my sentence</button><p class="own-status" id="own-status" aria-live="polite"></p></form>
+      <label class="lbl" for="k"><span>Merges learned so far: <b id="k-v">509</b></span><input type="range" id="k" min="0" max="509" step="1" value="509" aria-describedby="k-rule"></label>
+      <div class="row-btns"><button type="button" class="btn primary press" id="k-play">Play the merges</button></div>
+      <div class="row-btns" id="k-jump" role="group" aria-label="Jump to a number of merges"></div>
+      <p class="status" id="k-rule"></p>
+      <div class="tiles" id="toks"></div>
+      <p class="status" id="k-count" aria-live="polite"></p>
+      <h3 class="pic-h">Tokens left after each merge</h3>
+      <canvas id="k-curve" width="720" height="120" role="img" aria-labelledby="k-fired"></canvas>
+      <p class="status" id="k-fired"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>Training. Split the corpus into words (a leading space stays with its word) and write each word as bytes. Then, for step <Eq inline t="s = 1, \dots, 509" />:</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`(a, b)^{*} = \arg\max_{(a, b)} \; \mathrm{count}(a, b)`} label="the best pair is the one with the highest count" /><p>Count every neighbouring pair in every word, weighted by how often the word occurs, and pick the most frequent.</p></li>
+      <li><Eq t={String.raw`\text{new token } 255 + s \;:=\; a \,\Vert\, b`} label="the new token 255 plus s is a joined with b" /><p>The new token's bytes are the two parts joined. Ids 256 to 764 are merges.</p></li>
+      <li><Eq t={String.raw`\text{replace every } (a, b) \text{ by } 255 + s`} label="replace every a b pair by the new token" /><p>Apply it to all words, and count again.</p></li>
+    </ol>
+    <p>Encoding a new text repeats the same merges in the order they were learned: while any pair in a word has a merge, apply the one with the lowest rank. The vocabulary size is</p>
+    <Eq t={String.raw`\lvert\mathcal{V}\rvert = 256 \;\text{bytes} + 509 \;\text{merges} + 3 \;\text{special} = 768`} label="vocabulary size 768" />
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>The worked step from Every step: the merges that build one word of this sentence, in rank order, and the token ids that come out.</p>
+    <div class="tb-steps" id="hand"></div>
+    <p class="ok-line" id="hand-ok"></p>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>Training, from <code>transparent_transformer/tokenizer.py</code>. The loop is the three equations above: count pairs, take the most frequent, merge it everywhere.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Type a word and watch it being merged, one step per line, with the rank of each merge. Rare words keep more pieces.</p>
+    <div class="try">
+      <div class="row-btns" id="w-pick" role="group" aria-label="Examples"></div>
+      <label class="lbl" for="w-in">A word (a leading space counts)<input id="w-in" class="word-in" maxlength="40" value=" Angeles" spellcheck="false"></label>
+      <ol class="merge-steps" id="w-out" aria-live="polite"></ol>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="tokens" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Sennrich, R., Haddow, B. and Birch, A. (2016). <cite>Neural Machine Translation of Rare Words with Subword Units</cite>. ACL. Byte-pair encoding for language models. <a href="https://arxiv.org/abs/1508.07909">arXiv:1508.07909</a></li>
+    <li>Gage, P. (1994). <cite>A New Algorithm for Data Compression</cite>. C Users Journal 12(2). The original byte-pair encoding.</li>
+    <li>Radford, A. et al. (2019). <cite>Language Models are Unsupervised Multitask Learners</cite> (GPT-2), section 2.2: byte-level BPE. <a href="https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf">openai.com</a></li>
+  </ol>
+</Textbook>

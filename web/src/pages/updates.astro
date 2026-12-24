@@ -1,0 +1,208 @@
+---
+// Track E: keys that change. tools/update_race.js trains the four-block stacks of the hybrid and delta races (same
+// sizes, steps, learning rate and seeds) on recall lists where a key comes back with a new value, so the right answer
+// is the latest value written. docs/update_record.js keeps every result and the seed-0 weights of four stacks. The
+// build reruns those four on every recorded test, checks web/public/js/hybrid.js token by token against grad.js's
+// parallel pass, recomputes the by-hand rewrite from the weights, and stops on any difference.
+import fs from "node:fs";
+import path from "node:path";
+import { createRequire } from "node:module";
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Quiz from "../components/Quiz.astro";
+import { ROOT } from "../lib/data.js";
+
+const load = (f: string) => fs.readFileSync(path.join(ROOT, f), "utf-8");
+const rec = (f: string) => { const s = load(f); return JSON.parse(s.slice(s.indexOf("{"), s.lastIndexOf("}") + 1)); };
+const R = rec("docs/update_record.js"), HR = rec("docs/hybrid_record.js");
+if (JSON.stringify(R.cfg) !== JSON.stringify(HR.cfg) || R.steps !== HR.steps || R.lr !== HR.lr || R.batch !== HR.batch) throw new Error("updates: the race's setup differs from the hybrid race");
+const G = new Function("return " + createRequire(import.meta.url)(path.join(ROOT, "docs/concepts/grad.js")).source)();
+Object.assign(G.SPECIES, R.stacks);
+const w: any = {};
+new Function("window", load("web/public/js/hybrid.js"))(w);
+new Function("window", load("web/public/js/updates.js"))(w);
+new Function("window", load("web/public/js/delta-toy.js"))(w);
+const HY = w.HYBRID, UP = w.UPDATES, TOY = w.DELTA_TOY, cfg = R.cfg, TESTS: number[][] = R.tests, Q = R.queries;
+const b64 = (s: string) => { const u = Buffer.from(s, "base64"); return new Float32Array(u.buffer, u.byteOffset, u.length / 4); };
+const runs = (k: string) => R.runs.filter((r: any) => r.kind === k), run0 = (k: string) => runs(k).find((r: any) => r.seed === 0);
+const shipped: string[] = R.ship.filter((k: string) => run0(k) && run0(k).weights);
+if (shipped.length !== R.ship.length) throw new Error("updates: a shipped stack has no weights");
+const nets: any = {};
+const netOf = (k: string) => { if (!nets[k]) { const n = new G.Net(k, Object.assign({ seed: 1 }, cfg)); run0(k).weights.map(b64).forEach((x: Float32Array, i: number) => n.params[i].data.set(x)); nets[k] = n; } return nets[k]; };
+for (const k of shipped) {
+  TESTS.forEach(([wr, nk], i) => {
+    const s = UP.score(netOf(k), G.rng(99 + wr * 100 + nk), 256, wr, nk, Q);
+    if (s.latest !== run0(k).latest[i] || s.stale !== run0(k).stale[i]) throw new Error(`updates: ${k} at ${wr}/${nk} gives ${s.latest}/${s.stale}, recorded ${run0(k).latest[i]}/${run0(k).stale[i]}`);
+  });
+  if (netOf(k).state(64).join() !== run0(k).state.join()) throw new Error(`updates: ${k} memory differs from the record`);
+}
+
+// the lists the picture plays: every key new, then 8 keys written again and again
+const EX = [[24, 24], [24, 8], [48, 8]];
+const examples = EX.map(([wr, nk]) => {
+  const b = UP.updateBatch(G.rng(2024 + wr * 100 + nk), 1, wr, nk, Q, cfg.K, cfg.V);
+  return { writes: wr, keys: nk, k: Array.from(b.keys), v: Array.from(b.vals), tgt: Array.from(b.tgt), old: Array.from({ length: b.T }, (_, i) => b.old[i] || null) };
+});
+let worst = 0;
+for (const k of shipped) for (const e of examples) {
+  const T = e.k.length, lg = netOf(k).forward(Int32Array.from(e.k), Int32Array.from(e.v), 1, T).data, Rn = HY.runner(netOf(k), G);
+  e.k.forEach((key, t) => Rn.feed(key, e.v[t]).forEach((v: number, j: number) => { worst = Math.max(worst, Math.abs(v - lg[t * cfg.V + j])); }));
+}
+if (worst > 1e-4) throw new Error(`updates: token-by-token logits differ from the parallel pass by ${worst}`);
+
+// the race: mean over seeds per stack and test
+const pc = (v: number) => Math.round(100 * v) + "%", fmt = (v: number) => Math.round(v).toLocaleString("en");
+const mean = (k: string, f: string) => TESTS.map((_, i) => runs(k).reduce((a: number, r: any) => a + r[f][i], 0) / runs(k).length);
+const ORDER = ["ssm4", "lin4", "delta4", "gdn4", "gdn_last", "att4"].filter(k => R.stacks[k]);
+const COLOUR: any = { ssm4: "--rc-ssm", lin4: "--rc-linear", delta4: "--rc-window", gdn4: "--rc-hybrid", gdn_last: "--pos", att4: "--rc-attention" };
+const SHORT: any = { ssm4: "state space (fades)", lin4: "linear attention (adds)", delta4: "DeltaNet (overwrites)", gdn4: "Gated DeltaNet", gdn_last: "3 Gated DeltaNet + attention", att4: "attention only" };
+const bars = ORDER.map(k => ({ kind: k, short: SHORT[k], colour: COLOUR[k], latest: mean(k, "latest"), stale: mean(k, "stale") }));
+const tName = ([wr, nk]: number[]) => (wr === nk ? `${wr} writes, every key new` : `${wr} writes over ${nk} keys`);
+const at = (k: string, f: string, i: number) => mean(k, f)[i];
+const iNew = TESTS.findIndex(([wr, nk]) => wr === nk), iHard = TESTS.length - 1, hard = TESTS[iHard];
+const { d, N, H } = cfg, dh = d / H;
+const memAt = (k: string) => run0(k).state.reduce((a: number, b: number) => a + b, 0);
+const winsUpdate = TESTS.map((t, i) => i === iNew || at("delta4", "latest", i) > at("lin4", "latest", i)).every(Boolean);
+const gap = (i: number) => Math.round(100 * (at("delta4", "latest", i) - at("lin4", "latest", i)));
+
+// does the model write harder when a key comes back? mean write strength beta at first writes and at rewrites
+const betaStats = (k: string) => {
+  const net = netOf(k), r = G.rng(5), acc = net.blocks.map(() => ({ first: [0, 0], again: [0, 0] }));
+  for (let n = 0; n < 64; n++) {
+    const b = UP.updateBatch(r, 1, hard[0], hard[1], Q, cfg.K, cfg.V), Rn = HY.runner(net, G), seen = new Set();
+    for (let t = 0; t < hard[0]; t++) {
+      Rn.feed(b.keys[t], b.vals[t]); const kind = seen.has(b.keys[t]) ? "again" : "first"; seen.add(b.keys[t]);
+      Rn.mem.forEach((m: any, l: number) => { if (!m.b) return; const be = m.b[t]; acc[l][kind][0] += be.reduce((a: number, v: number) => a + v, 0) / be.length; acc[l][kind][1]++; });
+    }
+  }
+  return acc.map((a: any) => ({ first: a.first[0] / a.first[1], again: a.again[0] / a.again[1] }));
+};
+const beta = betaStats("delta4");
+
+// by hand: block 1, head 1 of DeltaNet, at the first token of the 24-over-8 list that writes a key again
+const he = examples[1], hnet = netOf("delta4"), hb = hnet.blocks[0];
+const ht = he.k.findIndex((key, t) => t < he.writes && he.k.slice(0, t).includes(key)), hprev = he.k.lastIndexOf(he.k[ht], ht - 1);
+const kv = (t: number) => {     // block 1 reads the embeddings directly, so its key, value and beta come from the weights
+  const P = hnet.p, x = new Float64Array(d); for (let j = 0; j < d; j++) x[j] = P.E.data[he.k[t] * d + j] + P.Ev.data[he.v[t] * d + j] + P.P.data[t * d + j];
+  let s2 = 0; for (const v of x) s2 += v * v; const inv = 1 / Math.sqrt(s2 / d + 1e-5), xn = Array.from(x, (v, j) => hb.g1.data[j] * v * inv);
+  const col = (c: number) => xn.reduce((a, v, p) => a + v * hb.in.data[p * hb.in.shape[1] + c], 0);
+  const kr = Array.from({ length: dh }, (_, c) => col(d + c)), kn = Math.sqrt(kr.reduce((a, v) => a + v * v, 0) + 1e-6);
+  return { k: kr.map(v => v / kn), v: Array.from({ length: dh }, (_, c) => col(2 * d + c)), beta: 1 / (1 + Math.exp(-col(4 * d))) };
+};
+const Rh = HY.runner(hnet, G); let Sb: number[] = [], Sa: number[] = [];
+for (let t = 0; t <= ht; t++) { if (t === ht) Sb = Array.from(Rh.mem[0].S.slice(0, dh * dh)); Rh.feed(he.k[t], he.v[t]); }
+Sa = Array.from(Rh.mem[0].S.slice(0, dh * dh));
+const nowT = kv(ht), oldT = kv(hprev), read = (S: number[], k: number[]) => Array.from({ length: dh }, (_, i) => k.reduce((a, kj, j) => a + S[i * dh + j] * kj, 0));
+const dist = (a: number[], b: number[]) => Math.sqrt(a.reduce((s, v, i) => s + (v - b[i]) ** 2, 0)), len = (a: number[]) => Math.sqrt(a.reduce((s, v) => s + v * v, 0));
+const before = read(Sb, nowT.k), after = read(Sa, nowT.k), errV = nowT.v.map((v, i) => v - before[i]);
+const want = before.map((p, i) => p + nowT.beta * errV[i]);             // the delta rule: S k moves a share beta of the way to v
+if (dist(want, after) > 1e-6) throw new Error(`updates: by-hand rewrite misses the runner by ${dist(want, after)}`);
+const hand = { t: ht, prev: hprev, key: he.k[ht], vNew: he.v[ht], vOld: he.v[hprev], beta: nowT.beta, kk: nowT.k.reduce((a, v, i) => a + v * oldT.k[i], 0),
+  dOldB: dist(before, oldT.v), dNewB: dist(before, nowT.v), dOldA: dist(after, oldT.v), dNewA: dist(after, nowT.v), err: len(errV) };
+
+// the toy: one key written twice, and linear attention's normalised read, exact
+const tw = TOY.twice();
+if (tw.add.join() !== "8,3" || tw.delta.join() !== "5,2") throw new Error("updates: the two-write toy changed");
+const half = (b: number) => [3 + b * 2, 1 + b * 1];
+const toyReuse = TOY.race(24, 8, 200, 31);
+const data = { examples, picture: shipped, bars, tests: TESTS.map(tName), Q };
+const quiz = [
+  { q: "A key is written with the value 9, then again with 14. What is the right answer when the key is asked for?", options: ["14, the latest value", "9, the first value", "A blend of 9 and 14", "Either one"], answer: 0,
+    why: "In this race the right answer is always the value written last for that key. An earlier value counts as stale." },
+  { q: "Linear attention reads a key that was written three times with the same key vector. Ignoring every other key, what comes back?", options: ["The average of the three values", "The latest value", "The first value", "The sum of the three values"], answer: 0,
+    why: "Each write adds v φ(k)ᵀ, and the read divides by the summed weights, which are equal for the three writes, so the answer is their average: the latest value has only a third of the weight." },
+  { q: `With ${hard[0]} writes over ${hard[1]} keys, what share of answers did linear attention give that were an older value of the same key?`, options: [pc(at("lin4", "stale", iHard)), pc(at("delta4", "stale", iHard)), "0%", "100%"], answer: 0,
+    why: `Mean of two seeds: linear attention ${pc(at("lin4", "stale", iHard))} stale, DeltaNet ${pc(at("delta4", "stale", iHard))}. Adding keeps every old value in the memory; overwriting takes it out.` },
+  { q: `The DeltaNet model's write strength β in block 1 averaged ${beta[0].first.toFixed(2)} on a key's first write. What was it when the key came back?`, options: [beta[0].again.toFixed(2), "1.00", "0.00", (beta[0].first * 2).toFixed(2)], answer: 0,
+    why: `About the same: ${beta[0].again.toFixed(2)}. The model does not need to notice that a key is back. The delta rule reads what the memory already holds for the key and writes only the difference, so an old value is replaced either way.` },
+];
+---
+<Textbook id="updates" hl="Keys that change:" rest="where overwriting wins" model={false} description="Track E: recall where a key comes back with a new value. Adding keeps every old value in the memory; the delta rule replaces it. Small models race, and two read the same list side by side in your browser." minutes={12} needs="lesson Gated DeltaNet" syms={[]} foot={`Every model runs in your browser on <code>grad.js</code>, read one token at a time by <code>js/hybrid.js</code>. The build reran the ${shipped.length} shipped models on all ${TESTS.length} recorded tests and checked the token-by-token run against the full pass (largest difference ${worst.toExponential(1)}).`} scripts={["../concepts/grad.js", "../update_record.js", "js/hybrid.js", "js/updates.js", "js/delta-toy.js", "js/play.js", "js/e-updates.js"]}>
+  <TbAngle k="intuition">
+    <p>The Gated DeltaNet lesson raced four ways of writing into a fixed memory on lists where every key was new. Overwriting did not beat adding there. This lesson asks the question the delta rule was built for: what happens when a key comes back with a new value? A phone book where people move house, a variable a program sets twice, a fact that changes in a long chat.</p>
+    <p>Each list holds some writes, a key and its value, over fewer keys than writes, so most keys are written more than once. Then come questions, a key alone. The right answer is the <strong class="hl">latest</strong> value written for that key. A wrong answer that is an older value of the same key is <strong class="hl">stale</strong>.</p>
+    <p>The models are the same four-block stacks as in the last two lessons, with every fixed-memory block holding about {fmt(H * dh * dh)} numbers, trained the same way ({fmt(R.steps)} steps, two seeds) on lists of {R.train_writes.join(", ")} writes. Right answers with {tName(hard)}, mean of two seeds:</p>
+    <ul>
+      {ORDER.map(k => <li><strong class="hl">{SHORT[k]}:</strong> {pc(at(k, "latest", iHard))} latest, {pc(at(k, "stale", iHard))} stale.</li>)}
+    </ul>
+    <p>With every key new ({tName(TESTS[iNew])}), DeltaNet and linear attention are close: {pc(at("delta4", "latest", iNew))} against {pc(at("lin4", "latest", iNew))}. {winsUpdate ? <>As soon as keys come back, overwriting pulls ahead, by {TESTS.map((t, i) => (i === iNew ? null : `${gap(i)} points with ${tName(t)}`)).filter(Boolean).join(", ")}.</> : <>When keys come back, the gap is mixed: {TESTS.map((t, i) => `${pc(at("delta4", "latest", i))} against ${pc(at("lin4", "latest", i))} with ${tName(t)}`).join("; ")}.</>} Adding keeps every old value in the memory, so linear attention often answers with one of them. The attention-only stack, which keeps every token, stays ahead of all fixed memories. {(() => { const g = runs("gdn_last").map((r: any) => r.latest[iNew]); return Math.abs(g[0] - g[1]) > 0.2 ? <>With one attention block last, the two seeds split: with every key new, one is right {pc(Math.max(...g))} of the time and the other {pc(Math.min(...g))}, so only one learned to use its attention block for that.</> : null; })()}</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <div class="explorer">
+      <h3 class="pic-h">Two memories read the same list</h3>
+      <p class="pic-sub">Each row is one key. Its values appear as they are written; an older value is struck through when a newer one arrives. Then the questions: each shows what model A and model B answered. Pink underline: the latest value. Amber dots: a stale value of the same key. Struck through: anything else.</p>
+      <div class="seg wrap" role="group" aria-label="Model A" id="up-a"><span class="seg-l">A</span>{shipped.map(k => <button type="button" data-k={k} aria-pressed={String(k === "lin4")}>{SHORT[k]}</button>)}</div>
+      <div class="seg wrap" role="group" aria-label="Model B" id="up-b"><span class="seg-l">B</span>{shipped.map(k => <button type="button" data-k={k} aria-pressed={String(k === "delta4")}>{SHORT[k]}</button>)}</div>
+      <div class="seg wrap" role="group" aria-label="List" id="up-ex"><span class="seg-l">List</span>{examples.map((e, i) => <button type="button" data-i={i} aria-pressed={String(i === 2)}>{tName([e.writes, e.keys])}</button>)}</div>
+      <div class="row-btns"><button type="button" class="btn primary press" id="up-play">Play the list</button></div>
+      <div class="up-ledger" id="up-ledger"></div>
+      <p class="up-qs" id="up-qs"></p>
+      <div class="up-mems" id="up-mems"></div>
+      <p class="status" id="up-cap" aria-live="polite"></p>
+      <h3 class="pic-h">Latest and stale answers (recorded)</h3>
+      <p class="pic-sub">Share of questions answered with the latest value (solid) and with a stale value of the same key (pale, on top), 256 new lists per test, mean of two seeds. Chance is {pc(1 / cfg.V)}.</p>
+      <canvas id="up-acc" width="720" height="300" role="img" aria-label={TESTS.map((t, i) => `${tName(t)}: ${bars.map(b => `${b.short} ${pc(b.latest[i])} latest, ${pc(b.stale[i])} stale`).join("; ")}`).join(". ")}></canvas>
+      <table class="tk-tab"><thead><tr><th scope="col">Stack</th><th scope="col">Numbers held</th>{TESTS.map(t => <th scope="col">{tName(t)}</th>)}</tr></thead><tbody>
+        {ORDER.map(k => <tr><td>{R.stacks[k].name}</td><td>{fmt(memAt(k))}</td>{TESTS.map((_, i) => <td>{pc(at(k, "latest", i))} <span class="up-st">({pc(at(k, "stale", i))} stale)</span></td>)}</tr>)}
+      </tbody></table>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>Write a key <Eq inline t="k" /> (length 1) first with the value <Eq inline t="v_1" />, later with <Eq inline t="v_2" />, and ask for it. Leave every other key out.</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`S k = (v_1 k^{\top} + v_2 k^{\top})\, k = v_1 + v_2`} label="S k equals v 1 k transpose plus v 2 k transpose, times k, which is v 1 plus v 2" /><p>Adding, without normalising: the two values pile up.</p></li>
+      <li><Eq t={String.raw`\frac{\sum_j v_j\, \phi(k_j)^{\top}\phi(q)}{\sum_j \phi(k_j)^{\top}\phi(q)} = \frac{v_1 + v_2}{2}`} label="the sum of v j times phi k j dot phi q, over the sum of phi k j dot phi q, equals v 1 plus v 2 over 2" /><p>Linear attention as trained here divides by the summed weights. Both writes used the same key, so they weigh the same: the read is the average. With <Eq inline t="n" /> writes of one key, the latest value has weight <Eq inline t={String.raw`1/n`} />.</p></li>
+      <li><Eq t={String.raw`S_2 k = S_1 k + \beta\,(v_2 - S_1 k) = (1-\beta)\, v_1 + \beta\, v_2`} label="S 2 k equals S 1 k plus beta times v 2 minus S 1 k, which is 1 minus beta times v 1 plus beta v 2" /><p>The delta rule, when the first write was full (<Eq inline t={String.raw`S_1 k = v_1`} />): the read moves a share <Eq inline t={String.raw`\beta`} /> of the way from the old value to the new one. With <Eq inline t={String.raw`\beta = 1`} /> the old value is gone.</p></li>
+      <li><Eq t={String.raw`S_t k_t - v_t = (1-\beta_t)\,(S_{t-1} k_t - v_t)`} label="S t k t minus v t equals 1 minus beta t, times S t minus 1 k t minus v t" /><p>In general (no fade, <Eq inline t="k_t" /> of length 1), whatever the memory held: each write shrinks the error for its own key by the factor <Eq inline t={String.raw`1-\beta_t`} />, whatever was stored before. That is the step the Gated DeltaNet lesson called gradient descent on <Eq inline t={String.raw`\tfrac12\lVert S k_t - v_t\rVert^2`} />.</p></li>
+    </ol>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>First the 2 × 2 toy: the key (1, 0), written with (3, 1), then with (5, 2).</p>
+    <ol class="walk">
+      <li><b>Adding.</b> The memory gives (3, 1) + (5, 2) = ({tw.add.join(", ")}). Normalised as linear attention does, it gives the average, ({half(0.5).join(", ")}): halfway between the old and the new.</li>
+      <li><b>The delta rule, β = 1.</b> It reads (3, 1), the error is (2, 1), and the key now gives ({tw.delta.join(", ")}).</li>
+      <li><b>The delta rule, β = 0.8.</b> (3, 1) + 0.8 × (2, 1) = ({half(0.8).map(v => +v.toFixed(2)).join(", ")}): most of the way to the new value, and the next write of the key would close most of the rest.</li>
+    </ol>
+    <p>Then the trained DeltaNet model, block 1, head 1, on the list of {tName([he.writes, he.keys])}. Token {ht + 1} writes key {hand.key} again: it held {hand.vOld} since token {hprev + 1} and now gets {hand.vNew}. Inside the block, each token's key and value are vectors of {dh} numbers, computed from its embedding.</p>
+    <ol class="walk">
+      <li><b>Before the write.</b> The memory's read for this key lies {hand.dNewB.toFixed(2)} from the new token's value vector, and {hand.dOldB.toFixed(2)} from the old token's. The two tokens' key vectors are not identical (dot product {hand.kk.toFixed(3)}, where 1 would be the same direction), because block 1 sees the value and the position as well as the key.</li>
+      <li><b>The write.</b> The block chose β = {hand.beta.toFixed(4)} and wrote β times the error.</li>
+      <li><b>After.</b> The read now lies {hand.dNewA.toFixed(2)} from the new value: {hand.dNewB.toFixed(2)} × (1 − {hand.beta.toFixed(4)}) = {(hand.dNewB * (1 - hand.beta)).toFixed(2)}, the error shrunk by exactly 1 − β. The build recomputes this from the weights and checks it against the runner. One write this soft moves only part of the way: the read is still {hand.dOldA.toFixed(2)} from the old value.</li>
+      <li><b>Does the model try harder on a returning key?</b> Over 64 lists of {tName(hard)}, the mean β in each block on a key's first write and on a rewrite: {beta.map((b, l) => `block ${l + 1} ${b.first.toFixed(2)} and ${b.again.toFixed(2)}`).join("; ")}. Nearly the same. The rule itself does the replacing; the model need not notice the key is back.</li>
+    </ol>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>The lists, from <code>web/public/js/updates.js</code>, used both to train the models (in <code>tools/update_race.js</code>) and on this page. A key written again always gets a different value, and each question remembers the key's older values, so a wrong answer can be scored as stale.</p>
+    <pre class="code" tabindex="0"><code>{load("web/public/js/updates.js").split("\n").slice(8, 28).join("\n").replace(/^ {2}/gm, "")}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Make new lists and ask the shipped models. Fewer keys means each key comes back more often.</p>
+    <div class="try">
+      <div class="sliders">
+        <label class="lbl" for="ty-w"><span>writes = <b id="v-w">48</b></span><input type="range" id="ty-w" min="8" max="48" step="8" value="48"></label>
+        <label class="lbl" for="ty-k"><span>keys = <b id="v-k">8</b></span><input type="range" id="ty-k" min="2" max="48" step="2" value="8"></label>
+      </div>
+      <div class="bars" id="ty-bars"></div>
+      <p class="note" id="ty-note" aria-live="polite"></p>
+    </div>
+    <p>The same in one untrained 16 × 16 memory, with random keys and values: 24 writes using 8 keys, ask each key for its latest value. Adding gets {pc(toyReuse.add)}; the delta rule gets {pc(toyReuse.delta)}. The Gated DeltaNet lesson has the full toy to play with.</p>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="updates" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Schlag, I., Irie, K. and Schmidhuber, J. (2021). <cite>Linear Transformers Are Secretly Fast Weight Programmers</cite>. <a href="https://arxiv.org/abs/2102.11174">arXiv:2102.11174</a></li>
+    <li>Yang, S. et al. (2024). <cite>Parallelizing Linear Transformers with the Delta Rule over Sequence Length</cite>. <a href="https://arxiv.org/abs/2406.06484">arXiv:2406.06484</a></li>
+    <li>Yang, S., Kautz, J. and Hatamizadeh, A. (2025). <cite>Gated Delta Networks: Improving Mamba2 with Delta Rule</cite>. ICLR. <a href="https://arxiv.org/abs/2412.06464">arXiv:2412.06464</a></li>
+    <li>Katharopoulos, A. et al. (2020). <cite>Transformers are RNNs: Fast Autoregressive Transformers with Linear Attention</cite>. <a href="https://arxiv.org/abs/2006.16236">arXiv:2006.16236</a></li>
+  </ol>
+  <script type="application/json" id="up-data" set:html={JSON.stringify(data)} />
+</Textbook>

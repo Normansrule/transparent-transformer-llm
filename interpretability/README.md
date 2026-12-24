@@ -2,7 +2,7 @@
 
 > **The question:** the model says *"In summer Los Angeles is usually hot and dry."* Where, among 153,344 numbers, is "Los Angeles → hot" stored, and how does it reach the answer?
 
-Two standard interpretability techniques, run on the real aligned model, with every gradient written by hand. **[Explore both live →](https://Normansrule.github.io/transparent-transformer-llm/inside.html)**
+Two standard interpretability techniques, run on the real aligned model, with every gradient written by hand. **[Explore both live →](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/inside.html)**
 
 ## 1 · Causal tracing (activation patching)
 

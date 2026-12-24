@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Field Guide · Model Species</title>
+<meta name="description" content="A field guide to the designs behind AI agents: transformers, linear attention, state space models, hybrids, mixtures of experts, diffusion language models, memory, and the alternatives to language models, with equations, costs, citations and a recall race you can rerun in your browser.">
+<meta name="color-scheme" content="light">
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="concepts.css">
+<link rel="stylesheet" href="species.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="bar">
+  <a class="mark" href="index.html" aria-label="Transparent Transformer concepts">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 11h12M16 11v11" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+    <span>Transparent Transformer</span>
+  </a>
+  <nav aria-label="Concepts"><a href="../learn/index.html">Course map</a><a href="assembly.html">A · Assembly line</a><a href="glass.html">B · Glass</a><a href="textbook.html">C · Textbook</a><a href="steps.html">Every step</a><a href="scale.html">Scale</a><a href="workshop.html">Workshop</a><a href="species.html" aria-current="page">Field guide</a></nav>
+</header>
+
+<main id="main" class="wrap">
+  <section class="hero" aria-labelledby="h">
+    <h1 id="h">The species behind <em>agents</em>, and how to tell them apart.</h1>
+    <p class="lede">The transformer is one design among several. Some keep a fixed-size memory instead of rereading everything, some write a whole answer at once, some are not language models at all. For each one: what it computes, what it costs, what it is good and bad at as the brain of an agent, where you meet it, and what we measured ourselves.</p>
+  </section>
+
+  <section aria-labelledby="jobs-h">
+    <h2 id="jobs-h">What an agent asks of its model</h2>
+    <p class="sub">An agent reads, decides, calls tools and reads the results, in a loop. That puts five demands on the model inside it. No design is best at all five.</p>
+    <div class="jobs" id="jobs"></div>
+  </section>
+
+  <section aria-labelledby="race-h">
+    <h2 id="race-h">A race you can rerun: look up what you just read</h2>
+    <p class="sub">The first job, tested. Each model reads a list of key–value pairs (think: a tool result), then gets keys back and must name their values. This is multi-query associative recall, the test that separates these designs most clearly (Arora et al., 2023). Same width, same training, five kinds of mixer.</p>
+    <div class="race" id="race">
+      <div class="race-top">
+        <div class="seg" role="group" aria-label="Which results"><button type="button" aria-pressed="true" data-results="recorded">Recorded results</button><button type="button" aria-pressed="false" data-results="live">Train them in this browser</button></div>
+        <div><button class="btn go" type="button" id="race-go">Train all five</button> <button class="btn" type="button" id="race-stop" disabled>Stop</button></div>
+      </div>
+      <div class="lanes" id="lanes" role="table" aria-label="Recall accuracy by model and number of pairs"></div>
+      <p class="status" id="race-status" aria-live="polite"></p>
+      <p class="race-note" id="race-note"></p>
+      <div class="probe" id="probe" hidden><h3>Try one list</h3><div class="seq" id="seq"></div><div class="answers" id="answers"></div><button class="btn" type="button" id="probe-new" style="margin-top: 10px">Another list</button></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="guide-h">
+    <h2 id="guide-h">The species</h2>
+    <p class="sub">Grouped by family. Equations use the notation of the original papers, simplified where noted; <span class="k" data-tex="t"></span> is the position in the text, <span class="k" data-tex="d"></span> the width, <span class="k" data-tex="T"></span> the number of tokens read so far.</p>
+    <div id="guide"></div>
+  </section>
+
+  <section aria-labelledby="pick-h">
+    <h2 id="pick-h">Which one would you reach for?</h2>
+    <p class="sub">What published systems use for each kind of agent, as of mid-2026. A starting point, not a rule: most real agents combine several.</p>
+    <div class="pick tbl" tabindex="0"><table><thead><tr><th scope="col">The agent has to…</th><th scope="col">What researchers reach for</th><th scope="col">Why</th></tr></thead><tbody id="pick"></tbody></table></div>
+  </section>
+
+  <footer class="foot">
+    <p>The race runs <code>grad.js</code>: automatic differentiation written for this course, with every backward pass checked against finite differences in double precision by <code>tests/js/check_grad.js</code>. Recorded results come from <code>tools/record_race.js</code> on the build machine, with the same code and seeds the button uses here. Measurements marked "measured here" come from the files in <code>artifacts/</code> and the chapter <code>advanced/08-other-model-families.md</code>.</p>
+    <p id="refs"></p>
+  </footer>
+</main>
+
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="grad.js"></script>
+<script defer src="race_record.js"></script>
+<script defer src="../advanced_data.js"></script>
+<script defer src="species.js"></script>
+</body>
+</html>

@@ -45,7 +45,7 @@ input[type=range]{accent-color:var(--amber)}
 .idx{font:600 12px var(--mono);color:var(--muted)}
 </style></head><body><div class="wrap">
 <h1>🔭 One idea, many angles</h1>
-<p class="sub">Every idea in the model, seen through physics, statistics, information theory, economics, neuroscience, linguistics, hardware, history and its critics, with numbers measured on the real model. Read by idea, follow one lens across all twelve, or start from the map. Source: <a href="https://github.com/Normansrule/transparent-transformer-llm/tree/main/angles">angles/ on GitHub</a> · <a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/angles/REFERENCES.md">all references</a> · <a href="math.html">📐 math lab</a> · <a href="3d.html">🧊 3D lab</a> &middot; <a href="train.html">🏋️ train your own</a> · <a href="app.html">studio</a> · <a href="index.html">classroom</a></p>
+<p class="sub">Every idea in the model, seen through physics, statistics, information theory, economics, neuroscience, linguistics, hardware, history and its critics, with numbers measured on the real model. Read by idea, follow one lens across all twelve, or start from the map. Source: <a href="https://github.com/YOUR_GITHUB_USERNAME/transparent-transformer-llm/tree/main/angles">angles/ on GitHub</a> · <a href="https://github.com/YOUR_GITHUB_USERNAME/transparent-transformer-llm/blob/main/angles/REFERENCES.md">all references</a> · <a href="math.html">📐 math lab</a> · <a href="3d.html">🧊 3D lab</a> &middot; <a href="train.html">🏋️ train your own</a> · <a href="app.html">studio</a> · <a href="index.html">classroom</a></p>
 <div class="tabs"><a href="#map" data-m="map">🗺️ Map</a><a href="#tokens" data-m="idea">💡 By idea</a><a href="#lens-physics" data-m="lens">🔭 By lens</a></div>
 <div id="view"></div>
 </div>
@@ -98,7 +98,7 @@ function viewIdea(id, focus) {
     <div class="glance">${p.glance.map(g => { const l = L[g.lens] || { color: "#7FA3C7", name: g.label };
       const i = p.sections.findIndex(s => s.lens === g.lens); return `<div class="gl" style="--c:${l.color}" ${i >= 0 ? `onclick="document.getElementById('s-${p.id}-${i}').scrollIntoView({behavior:'smooth'})"` : ""}><em>${g.lens ? VS(g.lens) : ""} ${g.label}</em>${g.html}</div>`; }).join("")}</div>
     <div class="chips" id="chips">${lensesHere.map(e => `<button class="chip ${hidden.has(e) ? "off" : ""}" style="--c:${L[e].color}" data-e="${e}">${VS(e)} ${L[e].name}</button>`).join("")}<button class="chip" style="--c:#7FA3C7" id="allon">show all</button></div>
-    <p class="note">Open on GitHub: <a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/angles/${p.file}" target="_blank" rel="noopener">angles/${p.file}</a>${p.num > 1 ? ` · <a href="#${A.pages[p.num - 2].id}">← ${A.pages[p.num - 2].name.split(":")[0]}</a>` : ""}${p.num < 12 ? ` · <a href="#${A.pages[p.num].id}">${A.pages[p.num].name.split(":")[0]} →</a>` : ""}</p></div>`;
+    <p class="note">Open on GitHub: <a href="https://github.com/YOUR_GITHUB_USERNAME/transparent-transformer-llm/blob/main/angles/${p.file}" target="_blank" rel="noopener">angles/${p.file}</a>${p.num > 1 ? ` · <a href="#${A.pages[p.num - 2].id}">← ${A.pages[p.num - 2].name.split(":")[0]}</a>` : ""}${p.num < 12 ? ` · <a href="#${A.pages[p.num].id}">${A.pages[p.num].name.split(":")[0]} →</a>` : ""}</p></div>`;
   h += experiment(p.id);
   p.sections.forEach((s, i) => { if (!(L[s.lens] && hidden.has(s.lens))) h += sectionAny(p, s, i); });
   h += `</main></div>`;

@@ -1,0 +1,206 @@
+---
+// Track E: routing and evaluation. Four checkpoints of the lesson model (base, SFT, aligned, tools) answer 240
+// requests in six kinds; a router of four logistic regressions reads the base model's final vector and picks one;
+// the router is scored on a test set (the training wordings with new cities) and a shifted set (new wordings), with
+// Wilson intervals, McNemar's exact test, calibration and the quality-cost curve.
+// The record comes from transparent_transformer/routing.py (artifacts/routing.json, web/public/data/routing.js).
+// This build reruns, in the browser's own code (web/public/js/routing.js on docs/engine.js and docs/agent.js): the
+// router's training and every statistic (bit for bit), the features of every request, and all 96 held-out requests
+// down all four routes (token for token). Any disagreement stops the build.
+import vm from "node:vm";
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Quiz from "../components/Quiz.astro";
+import { read, pySource, model } from "../lib/data.js";
+
+const fail = (m: string) => { throw new Error("routing: " + m); };
+const M: any = model();
+vm.runInContext(read("web/public/js/routing.js"), M, { filename: "routing.js" });
+vm.runInContext(read("web/public/data/routing.js"), M, { filename: "data/routing.js" });
+const E = M.Engine, A = M.ToolAgent, R = M.ROUTING, WEB = M.ROUTING_REC, REC = JSON.parse(read("artifacts/routing.json"));
+const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
+const reqs = R.unpack(WEB);
+reqs.forEach((r: any, i: number) => { if (!same(r.x, REC.requests[i].x)) fail(`features of request ${i} lost in the page record`); });
+
+// 1. the router and every statistic, recomputed from the features: bit for bit
+const res = R.analyse(reqs);
+if (!same(res.W, REC.W) || !same(res.b, REC.b) || !same(res.mu, REC.mu) || !same(res.sd, REC.sd)) fail("the router's weights differ from Python");
+for (const sp of R.SPLITS) {
+  if (!same(res.P[sp], REC.P[sp])) fail(`probabilities on ${sp}`);
+  for (const k of Object.keys(REC.strategies[sp])) { const a = res.strategies[sp][k], b = REC.strategies[sp][k]; if (a.pass !== b.pass || !same(a.chosen, b.chosen) || Math.abs(a.cost - b.cost) > 1e-12) fail(`${k} on ${sp}`); }
+  if (Math.abs(res.calibration[sp].ece - REC.calibration[sp].ece) > 1e-12) fail(`calibration on ${sp}`);
+}
+for (const sp of R.EVAL) {
+  for (const k of Object.keys(REC.mcnemar[sp])) if (Math.abs(res.mcnemar[sp][k].p - REC.mcnemar[sp][k].p) > 1e-15) fail(`McNemar ${k} on ${sp}`);
+  res.cost_curve[sp].forEach((c: any, i: number) => { if (c.pass !== REC.cost_curve[sp][i].pass || !same(c.share, REC.cost_curve[sp][i].share)) fail(`cost curve ${sp}`); });
+}
+// 2. the held-out requests, run again in the browser's code: features and all four routes
+let featDiff = 0, reran = 0;
+for (const r of reqs.filter((q: any) => q.split !== "train")) {
+  const f = R.features(E, r.text);
+  f.h.forEach((v: number, j: number) => { featDiff = Math.max(featDiff, Math.abs(v - r.x[j])); });
+  if (R.ROUTES[R.rules(r.text).route] !== r.rules) fail(`rules on ${r.text}`);
+  for (const q of R.ROUTES) {
+    const g = R.runRoute(E, A, q, r.text), rec = REC.requests[r.i].routes[q];
+    if (g.answer !== rec.answer || g.cost !== rec.cost || !same(g.calls.map((c: any) => c.out), rec.calls.map((c: any) => c.out))) fail(`${q} on "${r.text}" differs from Python`);
+    if (R.passed(r.kind, r.need, g.answer) !== rec.pass) fail(`checker on "${r.text}"`);
+    reran++;
+  }
+}
+if (featDiff > 1e-5) fail(`features differ by ${featDiff}`);
+
+// numbers for the prose
+const S = REC.strategies, T = S.test, H = S.shift, N = { train: S.train.router.n, test: T.router.n, shift: H.router.n };
+const pc = (v: number) => Math.round(100 * v) + "%", f = (v: number, d = 2) => v.toFixed(d), fr = (s: any) => `${s.pass}/${s.n}`;
+const ci = (s: any) => `${pc(s.wilson.lo)}–${pc(s.wilson.hi)}`;
+const bestT = REC.best_single.test, bestH = REC.best_single.shift;
+const mT = REC.mcnemar.test, mH = REC.mcnemar.shift, cal = REC.calibration;
+const pv = (p: number) => (p < 0.001 ? "below 0.001" : p.toFixed(p < 0.01 ? 4 : 3));
+const WALK = reqs.find((r: any) => r.text === "What is the weather in Lisbon right now?");
+if (!WALK) fail("walk request");
+const nTrain = N.train, d = REC.mu.length;
+const lastCurve = REC.curve[REC.curve.length - 1];
+const code = ["# transparent_transformer/routing.py", pySource("transparent_transformer/routing.py", "features"), "", "", pySource("transparent_transformer/routing.py", "train_router"), "", "", pySource("transparent_transformer/routing.py", "choose"), "", "", pySource("transparent_transformer/routing.py", "wilson"), "", "", pySource("transparent_transformer/routing.py", "mcnemar"), "", "", pySource("transparent_transformer/routing.py", "calibration")].join("\n");
+const data = { walk: WALK.i, reran, featDiff };
+const quiz = [
+  { q: `On the test set the router passes ${fr(T.router)} and the tools model alone ${fr(T.tools)}. McNemar's test gives p = ${f(mT.tools.p, 2)}. What does that mean?`, options: [`The two disagree on only ${mT.tools.m} requests (${mT.tools.b10} for the router, ${mT.tools.b01} against), too few to rule out a tie: the win may be luck`, "The router is certainly better", "The tools model is certainly better", "The test set is broken"], answer: 0,
+    why: `Only requests where exactly one of the two passes carry information. With ${mT.tools.m} such requests, a ${mT.tools.b10}–${mT.tools.b01} split happens ${pc(mT.tools.p)} of the time when both are equally good. A bigger test set would settle it.` },
+  { q: `The router scores ${fr(T.router)} on the test set but ${fr(H.router)} on the shifted set, where the keyword rules score ${fr(H.rules)}. Why does the router fall behind?`, options: ["Its 64 features describe how the request is worded; new wordings land where it has never been trained, and it is confidently wrong", "The shifted requests are harder for every model, so the router cannot help", "It was trained on the shifted set", "Keyword rules always beat learned routers"], answer: 0,
+    why: `Its calibration error grows from ${f(cal.test.ece, 3)} to ${f(cal.shift.ece, 3)}: on new wordings it gives high chances to routes that fail. Rules match words like "threat" or "F" wherever they appear in the sentence.` },
+  { q: "The router's output for one route is σ(z) with binary cross-entropy. What is the slope of the loss with respect to z?", options: ["p − y: the chance it gave minus what happened", "y − p", "p(1 − p)", "−log p"], answer: 0,
+    why: "∂L/∂z = (−y/p + (1 − y)/(1 − p)) · p(1 − p) = p − y. That is why the whole gradient of the weights is Xᵀ(P − Y)/n." },
+  { q: `The oracle (the cheapest route that passes, chosen with hindsight) passes ${fr(T.oracle)} on the test set. Why is it not 48/48?`, options: ["On some requests no route passes at all, so no router can do better than the oracle", "The oracle makes mistakes", "The oracle is cheaper", "It only uses the base model"], answer: 0,
+    why: `The oracle is the ceiling for any router over these four models: ${T.oracle.n - T.oracle.pass} test requests fail on every route. Raising it needs a better model, not a better router.` },
+  { q: "Why are the test and shifted requests never used to train the router?", options: ["A score on requests the router learned from measures memory, not how it will do on new traffic", "They are too long", "It would make training slower", "They have no labels"], answer: 0,
+    why: `The router passes ${fr(S.train.router)} of its own training requests (${pc(S.train.router.pass / S.train.router.n)}), more than on either held-out set. Only held-out data tells you what users will see.` },
+];
+// the right answer is written first above; put it at a different place in each question
+const POS = [2, 0, 3, 1, 2];
+quiz.forEach((q: any, i: number) => { const o = q.options.slice(), right = o.splice(q.answer, 1)[0]; o.splice(POS[i], 0, right); q.options = o; q.answer = POS[i]; });
+---
+<Textbook id="routing" hl="Routing and evaluation:" rest="which model should answer?" description="Track E: four versions of the lesson model (base, fine-tuned, aligned, tool-using) answer 240 requests; a router of four logistic regressions reads each request and picks one; and we measure it properly: held-out and shifted test sets, confidence intervals, a paired significance test, calibration and the quality-cost curve. Every number is recomputed in your browser." minutes={30} needs="The whole agent, every equation; Alignment (D11); Every step of a harness" syms={["sigma", "loss", "eta", "grad", "yhat", "y", "pi"]} foot={"Every number on this page is computed in your browser by <code>js/routing.js</code> on the course's four real models (<code>docs/engine.js</code>). The build checks it against the Python reference <code>routing.py</code>: the router bit for bit, every held-out answer token for token."} scripts={["../agent.js", "data/routing.js", "js/routing.js", "js/mathui.js", "js/why.js", "js/e-routing.js", "js/e-routing-math.js"]}>
+  <script type="application/json" id="rt-data" set:html={JSON.stringify(data)} />
+  <TbAngle k="intuition">
+    <p>Big AI services rarely send every question to one model. A <strong class="hl">router</strong> reads the request first and sends it to the model most likely to answer it well, or most cheaply. Our course has four versions of the same {(153344).toLocaleString("en")}-weight model, each trained for a different job:</p>
+    <ul class="rt-models">
+      <li><b class="rt-name" data-r="base">base</b> only pretrained: it continues plain text (<q>Los Angeles is a city in</q> → <q>California</q>).</li>
+      <li><b class="rt-name" data-r="sft">sft</b> fine-tuned on chats: it answers in the chat format.</li>
+      <li><b class="rt-name" data-r="aligned">aligned</b> trained on preferences: honest about what it cannot see, and it refuses harmful requests.</li>
+      <li><b class="rt-name" data-r="tools">tools</b> fine-tuned to write <code>&lt;tool&gt;weather Lisbon&lt;/tool&gt;</code>: the harness runs the tool and the model answers with the result.</li>
+    </ul>
+    <p>We sent all {reqs.length} requests down all four routes and marked every answer pass or fail with a checker. Then a router, four tiny logistic regressions on the base model's last vector, learned from {nTrain} of them which route passes. On {N.test} <b>new</b> requests worded like the training ones it passes <strong class="hl">{fr(T.router)}</strong>, against {fr(T[bestT])} for the best single model ({bestT}) and {fr(T.rules)} for hand-written keyword rules. On {N.shift} requests with <b>new wordings</b> it drops to {fr(H.router)}, below the rules ({fr(H.rules)}).</p>
+    <p>That is the second half of this page: <strong class="hl">evaluation</strong>. How sure can we be about {T.router.pass} out of {T.router.n}? Is a {T.router.pass - T[bestT].pass}-request lead real? Does the router know when it is guessing? Every question gets an equation and is answered with the numbers from these runs.</p>
+    <p>Jump to <a href="#picture">the system view</a>, <a href="#math">all the math at once</a>, <a href="#by-hand">step by step</a> or <a href="#try">route your own request</a>.</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <h3 class="ag-h3">1 · The whole system, one request at a time</h3>
+    <p>Pick a request and press <b>Next</b>: the base model reads it, the router turns its last vector into four chances, the chosen model answers (with the tool, if it calls one), the checker marks it, and the cost is counted. Each step shows its equation and the numbers from this very request.</p>
+    <div class="explorer rt-sys-wrap">
+      <label class="lbl rt-pick-l" for="rt-pick"><span>Request</span><select id="rt-pick"></select></label>
+      <div class="rt-sys-scroll" tabindex="0" role="group" aria-label="System picture; scrolls sideways on small screens">
+        <svg id="rt-sys" viewBox="0 0 1000 470" role="group" aria-label="The routing system: the request, the base model reading it, the router's four logistic heads, the four models, the checker and the score"></svg>
+      </div>
+      <div id="rt-swalk" class="wk"></div>
+      <div id="rt-sstep" class="ns-step" aria-live="polite"></div>
+    </div>
+
+    <h3 class="ag-h3">2 · Every request down every route</h3>
+    <p>Rows are the six kinds of request, columns the four models; each cell counts the answers that passed the checker. Press a cell to read every answer behind it.</p>
+    <div class="seg wrap" role="group" aria-label="Which requests"><span class="seg-l">Set</span><button type="button" data-sp="train" aria-pressed="false">train ({N.train})</button><button type="button" data-sp="test" aria-pressed="true">test ({N.test})</button><button type="button" data-sp="shift" aria-pressed="false">shifted ({N.shift})</button></div>
+    <div class="tbl-wrap" tabindex="0" role="group" aria-label="Pass counts, kind by route; scroll sideways if it is cut off"><table class="tbl rt-mx" id="rt-mx"></table></div>
+    <div id="rt-cell" class="rt-cell" aria-live="polite"></div>
+
+    <h3 class="ag-h3">3 · Where the requests sit, as the base model sees them</h3>
+    <p>Each dot is a request's 64-number vector, flattened onto the two directions along which the training vectors spread most (principal components). Colour is the kind, shape the set. The router sees all 64 numbers; this picture shows why new wordings are hard: they land away from the training dots of their kind.</p>
+    <figure class="cd-fig rt-fig"><svg id="rt-map" viewBox="0 0 640 400" role="img" aria-label="Scatter of every request's vector on the first two principal components, coloured by kind"></svg><figcaption class="small" id="rt-map-cap"></figcaption></figure>
+    <p class="legend" id="rt-map-legend"></p>
+
+    <h3 class="ag-h3">4 · The scoreboard, with honest error bars</h3>
+    <p>Pass rate of every strategy, with its 95% Wilson interval: the range of true pass rates that could easily have produced this count.</p>
+    <div class="seg wrap" role="group" aria-label="Which test set"><span class="seg-l">Set</span><button type="button" data-sb="test" aria-pressed="true">test</button><button type="button" data-sb="shift" aria-pressed="false">shifted</button></div>
+    <figure class="cd-fig rt-fig"><svg id="rt-board" viewBox="0 0 640 300" role="img" aria-label="Pass rate of each strategy with its 95% interval"></svg><figcaption class="small" id="rt-board-cap"></figcaption></figure>
+
+    <h3 class="ag-h3">5 · Quality against cost</h3>
+    <p>Cost is tokens read plus tokens written, as model APIs bill. Raise the price per token μ and the router trades passes for cheaper routes: it picks <span class="nowrap">argmax (p − μ · cost)</span>.</p>
+    <label class="lbl" for="rt-mu"><span>Price per token μ = <b id="rt-mu-v"></b></span><input type="range" id="rt-mu" min="0" max={REC.mus.length - 1} step="1" value="0"></label>
+    <figure class="cd-fig rt-fig"><svg id="rt-cost" viewBox="0 0 640 330" role="img" aria-label="Passes against mean cost for the router at each price, the four single models, the rules and the oracle"></svg><figcaption class="small" id="rt-cost-cap"></figcaption></figure>
+
+    <h3 class="ag-h3">6 · Does the router know when it is guessing?</h3>
+    <p>Every chance the router gives is a forecast. Group them in bins and compare the forecast with how often the route really passed: a calibrated router sits on the diagonal.</p>
+    <figure class="cd-fig rt-fig"><svg id="rt-cal" viewBox="0 0 640 320" role="img" aria-label="Reliability diagram: forecast chance against observed pass rate, for the test and shifted sets"></svg><figcaption class="small" id="rt-cal-cap"></figcaption></figure>
+
+    <h3 class="ag-h3">7 · Training: the router learns its wordings</h3>
+    <figure class="cd-fig rt-fig"><canvas id="rt-loss" role="img" aria-label="Loss during training on the training, test and shifted sets"></canvas><figcaption class="small" id="rt-loss-cap"></figcaption></figure>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>All the math at once. Each card gives the equation in symbols and then with the real numbers. Requests are rows: <Eq inline t={String.raw`X \in \mathbb{R}^{n \times ${d}}`} />, one row per request, and four routes are four columns.</p>
+    <div class="ag-tabs" id="rt-tabs" role="tablist" aria-label="Part of the system">
+      <button type="button" role="tab" aria-selected="true" aria-controls="rt-p-feat">1 · Features</button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="rt-p-route">2 · Router</button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="rt-p-learn">3 · Learning</button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="rt-p-run">4 · Routes and checkers</button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="rt-p-eval">5 · Evaluation</button>
+    </div>
+    <div class="ag-pane" id="rt-p-feat" role="tabpanel"><div id="rt-all-feat"></div></div>
+    <div class="ag-pane" id="rt-p-route" role="tabpanel" hidden><div id="rt-all-route"></div></div>
+    <div class="ag-pane" id="rt-p-learn" role="tabpanel" hidden><div id="rt-all-learn"></div></div>
+    <div class="ag-pane" id="rt-p-run" role="tabpanel" hidden><div id="rt-all-run"></div></div>
+    <div class="ag-pane" id="rt-p-eval" role="tabpanel" hidden><div id="rt-all-eval"></div></div>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>Section by section: one equation at a time, each worked out on real numbers. Jump to a part:</p>
+    <div class="row-btns ag-jumps"><button type="button" class="btn press rt-jump" data-group="Read">Read</button><button type="button" class="btn press rt-jump" data-group="Route">Route</button><button type="button" class="btn press rt-jump" data-group="Answer">Answer</button><button type="button" class="btn press rt-jump" data-group="Learn">Learn</button><button type="button" class="btn press rt-jump" data-group="Evaluate">Evaluate</button></div>
+    <div class="explorer">
+      <div id="rt-hwalk" class="wk"></div>
+      <div id="rt-hstep" class="ns-step" aria-live="polite"></div>
+    </div>
+    <p class="note">Checked at build time: the router's weights, chances and every statistic on this page equal the Python reference bit for bit; the browser's features of the {N.test + N.shift} held-out requests match Python's to {featDiff.toExponential(1)}; and all {reran} held-out answers (every request down every route) are the same tokens as Python's.</p>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>From <code>transparent_transformer/routing.py</code>. <code>js/routing.js</code> repeats every function; sums run in the same order and the exponential is written out, so training gives the same bits in Python and in your browser.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <h3 class="ag-h3">Route your own request</h3>
+    <p>Type anything. The base model reads it, the router gives four chances, and the chosen model answers, live, in your browser.</p>
+    <div class="try">
+      <label class="lbl" for="rt-q">Request<input id="rt-q" class="try-in cd-own" value="Is it raining in Rome right now?" maxlength="80" spellcheck="false"></label>
+      <div class="row-btns"><button type="button" class="btn primary press" id="rt-go">Route it</button><button type="button" class="btn press" id="rt-all4">Run all four</button></div>
+      <div id="rt-out" aria-live="polite"></div>
+    </div>
+    <h3 class="ag-h3">Train the router again</h3>
+    <p>Change the penalty λ, the step size η or the number of steps and retrain on the {nTrain} training requests. With λ = {REC.lam}, η = {REC.lr} and {REC.epochs} steps you get the recorded router, bit for bit.</p>
+    <div class="try">
+      <div class="rt-knobs">
+        <label class="lbl" for="rt-lam"><span>penalty λ = <b id="rt-lam-v"></b></span><input type="range" id="rt-lam" min="0" max="6" step="1" value="2"></label>
+        <label class="lbl" for="rt-lr"><span>step η = <b id="rt-lr-v"></b></span><input type="range" id="rt-lr" min="0" max="4" step="1" value="2"></label>
+        <label class="lbl" for="rt-ep"><span>steps = <b id="rt-ep-v"></b></span><input type="range" id="rt-ep" min="0" max="6" step="1" value="3"></label>
+      </div>
+      <div class="row-btns"><button type="button" class="btn primary press" id="rt-train">Train</button></div>
+      <canvas id="rt-tloss" role="img" aria-label="Loss while the router trains"></canvas>
+      <div id="rt-tout" aria-live="polite"></div>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="routing" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Ong, I. et al. (2024). <cite>RouteLLM: learning to route LLMs with preference data</cite>. Routers trained to choose between a strong and a weak model, scored on quality against cost. <a href="https://arxiv.org/abs/2406.18665">arXiv:2406.18665</a></li>
+    <li>Chen, L., Zaharia, M. and Zou, J. (2023). <cite>FrugalGPT: how to use large language models while reducing cost and improving performance</cite>. Cascades and routing across priced models. <a href="https://arxiv.org/abs/2305.05176">arXiv:2305.05176</a></li>
+    <li>Shazeer, N. et al. (2017). <cite>Outrageously large neural networks: the sparsely-gated mixture-of-experts layer</cite>. A learned router inside a network, the same softmax-of-a-linear-map idea per token. <a href="https://arxiv.org/abs/1701.06538">arXiv:1701.06538</a></li>
+    <li>Wilson, E. B. (1927). <cite>Probable inference, the law of succession, and statistical inference</cite>. Journal of the American Statistical Association 22, 209–212. The score interval.</li>
+    <li>McNemar, Q. (1947). <cite>Note on the sampling error of the difference between correlated proportions or percentages</cite>. Psychometrika 12, 153–157. The paired test; the exact binomial form is used here.</li>
+    <li>Dietterich, T. G. (1998). <cite>Approximate statistical tests for comparing supervised classification learning algorithms</cite>. Neural Computation 10, 1895–1923. Why McNemar's test suits two classifiers on one test set.</li>
+    <li>Guo, C., Pleiss, G., Sun, Y. and Weinberger, K. (2017). <cite>On calibration of modern neural networks</cite>. ICML. Reliability diagrams and expected calibration error. <a href="https://arxiv.org/abs/1706.04599">arXiv:1706.04599</a></li>
+    <li>Brier, G. W. (1950). <cite>Verification of forecasts expressed in terms of probability</cite>. Monthly Weather Review 78, 1–3.</li>
+    <li>Hastie, T., Tibshirani, R. and Friedman, J. (2009). <cite>The Elements of Statistical Learning</cite>, 2nd edition, sections 4.4 (logistic regression), 7.2 (test error) and 14.5 (principal components). <a href="https://hastie.su.domains/ElemStatLearn/">hastie.su.domains</a></li>
+  </ol>
+</Textbook>

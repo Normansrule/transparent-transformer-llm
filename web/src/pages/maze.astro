@@ -1,0 +1,116 @@
+---
+// Track F (classic AI), lesson 1: search. A robot of our own finds its way through a maze of our own with depth-first,
+// breadth-first, uniform-cost and A* search (web/public/js/search.js, the twin of transparent_transformer/classic_search.py;
+// tests/test_classic_ai.py checks them cell for cell). Every number below is computed here at build time.
+import fs from "node:fs";
+import path from "node:path";
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Quiz from "../components/Quiz.astro";
+import { ROOT } from "../lib/data.js";
+import { twins, MAZE } from "../lib/classicai.js";
+
+const S = twins("search.js").SEARCH;
+const KINDS = ["dfs", "bfs", "ucs", "astar"];
+const NAME: any = { dfs: "Depth-first", bfs: "Breadth-first", ucs: "Uniform cost", astar: "A*" };
+const FRONT: any = { dfs: "a stack: the newest cell first", bfs: "a queue: the oldest cell first", ucs: "the lowest path cost g first", astar: "the lowest g + h first" };
+const res: any = Object.fromEntries(KINDS.map(k => [k, S.search(MAZE, k)]));
+const row = (k: string) => ({ kind: k, name: NAME[k], expanded: res[k].expanded.length, moves: res[k].path.length - 1, cost: res[k].cost });
+const table = KINDS.map(row);
+const best = Math.min(...table.map(t => t.cost)), fewest = Math.min(...table.map(t => t.moves));
+if (res.ucs.cost !== best || res.astar.cost !== best) throw new Error("maze: uniform cost and A* must find the cheapest path");
+if (res.bfs.path.length - 1 !== fewest) throw new Error("maze: breadth-first must find the fewest moves");
+if (!(res.astar.expanded.length < res.ucs.expanded.length)) throw new Error("maze: A* should expand fewer cells than uniform cost here");
+const mudOn = (k: string) => res[k].path.filter(([r, c]: number[]) => MAZE[r][c] === "~").length;
+const open = MAZE.reduce((a: number, r: string) => a + [...r].filter(x => x !== "#").length, 0);
+const mudCells = MAZE.reduce((a: number, r: string) => a + [...r].filter(x => x === "~").length, 0);
+// by hand: A*'s first expansions, with g, h and f
+const goal = S.find(MAZE, "G"), h = (c: number[]) => S.manhattan(c, goal);
+const walk = res.astar.steps.slice(0, 6).map((s: any) => ({ cell: s.cell, g: s.g, h: h(s.cell), f: s.g + h(s.cell) }));
+const startH = h(S.find(MAZE, "S"));
+// the loop itself, for the Code angle
+const src = fs.readFileSync(path.join(ROOT, "web/public/js/search.js"), "utf-8");
+const a0 = src.indexOf("  function search("), a1 = src.indexOf("  root.SEARCH");
+const code = src.slice(a0, a1).replace(/^ {2}/gm, "").trim();
+const data = { maze: MAZE, kinds: KINDS, names: NAME };
+const pc = (n: number) => n.toLocaleString("en");
+const quiz = [
+  { q: "Breadth-first search found the path with the fewest moves. Why is it not the cheapest?", options: ["It counts moves, not cost, so it walks straight through mud", "It gives up too early", "It uses a stack", "It cannot see mud at all"], answer: 0,
+    why: `Breadth-first takes cells in the order they were found, so it finds the fewest moves (${res.bfs.path.length - 1}). ${mudOn("bfs")} of those moves are through mud, at 4 each, so the path costs ${res.bfs.cost}. Uniform cost pays attention to cost and finds ${best}.` },
+  { q: "What does A* add to uniform-cost search?", options: ["A guess h of the cost still to go, added to the cost so far", "A second robot", "A random tie-breaker", "Walls"], answer: 0,
+    why: `It orders the frontier by f = g + h. Here h is the Manhattan distance to the goal, which never overestimates, so A* still finds the cheapest path (${best}) but expands ${res.astar.expanded.length} cells instead of ${res.ucs.expanded.length}.` },
+  { q: "Why is the Manhattan distance a safe guess here?", options: ["Every move goes one cell and costs at least 1, so the real cost is never smaller", "It is always exactly right", "Mud is ignored", "The maze is small"], answer: 0,
+    why: "A heuristic that never overestimates is called admissible. With it, A* never passes over the cheapest path." },
+  { q: `Depth-first search expanded only ${res.dfs.expanded.length} cells. What did that cost?`, options: [`A path of ${res.dfs.path.length - 1} moves costing ${res.dfs.cost}`, "Nothing: it is the best", "It found no path", "It used more memory"], answer: 0,
+    why: "Depth-first dives down one corridor until it hits the goal or a dead end. It can be quick, but the path it finds is whatever it stumbled on first." },
+];
+---
+<Textbook id="maze" hl="Search:" rest="a robot in a maze" model={false} description="Track F: a robot finds its way through a maze with depth-first, breadth-first, uniform-cost and A* search. Watch each one spread through the maze, then change the maze." minutes={12} needs="nothing" syms={[]} foot={`Every search runs in your browser in <code>js/search.js</code>, cell for cell the same as <code>transparent_transformer/classic_search.py</code> (checked by the tests). The robot, the maze and the drawings are this course's own.`} scripts={["js/robotworld.js", "js/search.js", "js/play.js", "js/f-maze.js"]}>
+  <TbAngle k="intuition">
+    <p>Before any learning, artificial intelligence was search: a problem written as places you can be and moves between them, and a plan for which place to look at next. A robot stands in a maze. Each move takes it to a neighbouring cell and costs 1, or 4 if it steps into mud. It wants the goal, the battery in the corner.</p>
+    <p>All four searches below run the same loop. They keep a <strong class="hl">frontier</strong>: cells the robot knows how to reach but has not looked past yet. Each turn they take one cell out, and if it is not the goal, put its neighbours in. Only the rule for which cell comes out next differs:</p>
+    <ul>
+      {table.map(t => <li><strong class="hl">{t.name}</strong> takes {FRONT[t.kind]}. Here it looked at {t.expanded} cells and found a path of {t.moves} moves costing {t.cost}.</li>)}
+    </ul>
+    <p>Breadth-first finds the fewest moves but walks {mudOn("bfs")} of them through mud. Uniform cost and A* find the cheapest path, {best}. A* also guesses how far each cell still is from the goal, so it looks at {res.ucs.expanded.length - res.astar.expanded.length} fewer cells than uniform cost to find the same path.</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <div class="explorer">
+      <h3 class="pic-h">The search spreading through the maze</h3>
+      <p class="pic-sub">Shaded cells have been looked at, darker first; dashed outlines are the frontier. When the goal comes out of the frontier, the path appears and the robot walks it. Wavy cells are mud (cost 4). The maze has {open} open cells, {mudCells} of them mud.</p>
+      <div class="seg wrap" role="group" aria-label="Search" id="mz-kind"><span class="seg-l">Search</span>{KINDS.map((k, i) => <button type="button" data-k={k} aria-pressed={String(i === 3)}>{NAME[k]}</button>)}</div>
+      <div class="row-btns"><button type="button" class="btn primary press" id="mz-play">Play the search</button></div>
+      <div class="rw-wrap"><canvas id="mz-cv" role="img" aria-label="The maze, with the cells the search has looked at shaded and the path drawn"></canvas></div>
+      <p class="status" id="mz-cap" aria-live="polite"></p>
+      <table class="tk-tab"><thead><tr><th scope="col">Search</th><th scope="col">Cells looked at</th><th scope="col">Moves</th><th scope="col">Cost</th></tr></thead><tbody>
+        {table.map(t => <tr><td>{t.name}</td><td>{t.expanded}</td><td>{t.moves}</td><td>{t.cost}</td></tr>)}
+      </tbody></table>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>Write <Eq inline t="g(n)" /> for the cost of the path found so far to cell <Eq inline t="n" />, and <Eq inline t="h(n)" /> for a guess of the cost still to go. Each search takes from the frontier the cell with the lowest priority:</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`\text{uniform cost:}\quad f(n) = g(n)`} label="uniform cost: f of n equals g of n" /><p>Cells come out cheapest first, so when the goal comes out, no cheaper path to it is left.</p></li>
+      <li><Eq t={String.raw`\text{A*:}\quad f(n) = g(n) + h(n), \qquad h(n) = |r_n - r_G| + |c_n - c_G|`} label="A star: f of n equals g of n plus h of n, with h the Manhattan distance to the goal" /><p>Here <Eq inline t="h" /> is the Manhattan distance: rows plus columns to the goal, as if there were no walls and no mud.</p></li>
+      <li><Eq t={String.raw`h(n) \le h^*(n)`} label="h of n is at most h star of n, the true cheapest cost to the goal" /><p>A guess that never overestimates the true cost <Eq inline t="h^*" /> is <strong>admissible</strong>, and with it A* returns a cheapest path. Each move costs at least 1 and changes the Manhattan distance by exactly 1, so this one is admissible.</p></li>
+      <li><Eq t={String.raw`h(n) \le c(n, n') + h(n')`} label="h of n is at most the cost of the move from n to n prime plus h of n prime" /><p>It is also <strong>consistent</strong>: the guess never drops by more than the cost of a move. That is why the loop may skip a cell it has already looked at.</p></li>
+    </ol>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>A*'s first turns. The robot starts at row {walk[0].cell[0]}, column {walk[0].cell[1]}, with <Eq inline t="g = 0" /> and <Eq inline t={String.raw`h = ${startH}`} />. Rows and columns count from 0 at the top left.</p>
+    <ol class="walk">
+      {walk.map((w: any, i: number) => <li><b>Turn {i + 1}.</b> Out comes row {w.cell[0]}, column {w.cell[1]}: <Eq inline t={String.raw`f = g + h = ${w.g} + ${w.h} = ${w.f}`} />.{i === 0 ? " Its open neighbours go into the frontier, each with g = 1." : ""}</li>)}
+    </ol>
+    <p>The guess never rises above the true cost, so f never falls as the search goes on. The goal comes out at f = {best}: there h = 0, so f is the true cost of the path.</p>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>The whole search, from <code>web/public/js/search.js</code>. The frontier is a list for depth-first and breadth-first search and a heap for the other two.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Change the maze. Click or tap a cell to cycle it from floor to mud to wall, then compare the four searches. With the keyboard, the arrow keys move the outlined cell and Enter changes it. A wall across every way to the goal leaves the robot stuck.</p>
+    <div class="try">
+      <div class="rw-wrap"><canvas id="ty-cv" tabindex="0" role="img" aria-label="Your maze. Click a cell to change it, or use the arrow keys to move the outlined cell and Enter to change it"></canvas></div>
+      <div class="row-btns"><button type="button" class="btn press" id="ty-reset">Put the maze back</button></div>
+      <div class="bars" id="ty-bars"></div>
+      <p class="note" id="ty-note" aria-live="polite"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="maze" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Russell, S. and Norvig, P. (2021). <cite>Artificial Intelligence: A Modern Approach</cite>, 4th edition, chapter 3. Pearson.</li>
+    <li>Hart, P. E., Nilsson, N. J. and Raphael, B. (1968). <cite>A Formal Basis for the Heuristic Determination of Minimum Cost Paths</cite>. IEEE Transactions on Systems Science and Cybernetics 4(2). <a href="https://doi.org/10.1109/TSSC.1968.300136">doi:10.1109/TSSC.1968.300136</a></li>
+    <li>Dijkstra, E. W. (1959). <cite>A note on two problems in connexion with graphs</cite>. Numerische Mathematik 1. <a href="https://doi.org/10.1007/BF01386390">doi:10.1007/BF01386390</a></li>
+  </ol>
+  <script type="application/json" id="mz-data" set:html={JSON.stringify(data)} />
+</Textbook>

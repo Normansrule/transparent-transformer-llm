@@ -6,10 +6,10 @@
 
 <!-- DO -->
 <p align="center">
-<a href="https://Normansrule.github.io/transparent-transformer-llm/#7"><img src="https://img.shields.io/badge/🧪%20try%20it%20live-in%20your%20browser-FFB238?style=for-the-badge" alt="🧪 try it live: in your browser"></a>
+<a href="https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/#7"><img src="https://img.shields.io/badge/🧪%20try%20it%20live-in%20your%20browser-FFB238?style=for-the-badge" alt="🧪 try it live: in your browser"></a>
 <a href="../../classroom/exercises/ex07.py"><img src="https://img.shields.io/badge/✍️%20build%20it-exercise%2007-6FE3B4?style=for-the-badge" alt="✍️ build it: exercise 07"></a>
 <a href="../../notebooks/07_backpropagation.ipynb"><img src="https://img.shields.io/badge/📓%20the%20code,%20run-notebook-5CC8FF?style=for-the-badge" alt="📓 the code, run: notebook"></a>
-<br><sub>go deeper: <a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/math/04-backprop-through-the-transformer.md">📐 the math</a> &middot; <a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/angles/09-backpropagation.md">🔭 other angles</a> &middot; <a href="https://Normansrule.github.io/transparent-transformer-llm/math.html#backprop">🧮 by hand, step by step</a> &middot; <a href="https://Normansrule.github.io/transparent-transformer-llm/3d.html#descent">🧊 in 3D</a> &middot; <a href="https://Normansrule.github.io/transparent-transformer-llm/train.html">🏋️ train your own</a> &middot; <a href="https://Normansrule.github.io/transparent-transformer-llm/flashcards.html#training">📇 flashcards</a> &middot; <a href="https://colab.research.google.com/github/Normansrule/transparent-transformer-llm/blob/main/notebooks/07_backpropagation.ipynb">▶ Colab</a></sub>
+<br><sub>go deeper: <a href="https://github.com/YOUR_GITHUB_USERNAME/transparent-transformer-llm/blob/main/math/04-backprop-through-the-transformer.md">📐 the math</a> &middot; <a href="https://github.com/YOUR_GITHUB_USERNAME/transparent-transformer-llm/blob/main/angles/09-backpropagation.md">🔭 other angles</a> &middot; <a href="https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/math.html#backprop">🧮 by hand, step by step</a> &middot; <a href="https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/3d.html#descent">🧊 in 3D</a> &middot; <a href="https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/train.html">🏋️ train your own</a> &middot; <a href="https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/flashcards.html#training">📇 flashcards</a> &middot; <a href="https://colab.research.google.com/github/YOUR_GITHUB_USERNAME/transparent-transformer-llm/blob/main/notebooks/07_backpropagation.ipynb">▶ Colab</a></sub>
 </p>
 <!-- /DO -->
 
@@ -93,7 +93,7 @@ IBM also makes the cost argument: testing a model with a million weights one wei
 
 ## Step by step: a network small enough to check by hand
 
-Before 153,344 numbers, try 6. You can also step through it in the [math lab](https://Normansrule.github.io/transparent-transformer-llm/math.html#backprop), changing any number. This is the worked example from GeeksforGeeks' article *Backpropagation in Neural Network*: 2 inputs, 2 hidden units, 1 output, a sigmoid in every unit, no biases.
+Before 153,344 numbers, try 6. You can also step through it in the [math lab](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/math.html#backprop), changing any number. This is the worked example from GeeksforGeeks' article *Backpropagation in Neural Network*: 2 inputs, 2 hidden units, 1 output, a sigmoid in every unit, no biases.
 
 ```text
 inputs  x1 = 0.35, x2 = 0.7        target 0.5        learning rate 1

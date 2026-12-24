@@ -2,8 +2,8 @@
 
 The twelve stages build a whole chat model with 153,344 parameters. These nine chapters show what changes on the way to models like ChatGPT. Each one is tested on models in this repository. Every gradient is still written by hand.
 
-<p align="center"><a href="https://Normansrule.github.io/transparent-transformer-llm/advanced.html"><img src="https://img.shields.io/badge/📈%20advanced%20lab-in%20your%20browser-FFB238?style=for-the-badge" alt="advanced lab: in your browser"></a>
-<a href="https://Normansrule.github.io/transparent-transformer-llm/parameters.html"><img src="https://img.shields.io/badge/📏%20parameters-GPT--2%20to%20Mixtral-5CC8FF?style=for-the-badge" alt="parameters explorer"></a></p>
+<p align="center"><a href="https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/advanced.html"><img src="https://img.shields.io/badge/📈%20advanced%20lab-in%20your%20browser-FFB238?style=for-the-badge" alt="advanced lab: in your browser"></a>
+<a href="https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/parameters.html"><img src="https://img.shields.io/badge/📏%20parameters-GPT--2%20to%20Mixtral-5CC8FF?style=for-the-badge" alt="parameters explorer"></a></p>
 
 | | chapter | the question | what we test |
 |:-:|---|---|---|

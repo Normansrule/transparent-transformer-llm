@@ -1,0 +1,206 @@
+---
+// Track E: gated attention. tools/gate_race.js trains attention whose output passes through a sigmoid gate (Qiu et al.,
+// 2025; the attention layers of Qwen3-Next) on the update task of tools/update_race.js, with the same sizes, steps and
+// seeds; it also retrains plain attention, which must reproduce the update race's record exactly. docs/gate_record.js
+// keeps every result and the seed-0 weights of three stacks. The build reruns them on every test, checks
+// web/public/js/hybrid.js token by token against grad.js, measures the gates, and stops on any difference.
+import fs from "node:fs";
+import path from "node:path";
+import { createRequire } from "node:module";
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Quiz from "../components/Quiz.astro";
+import { ROOT } from "../lib/data.js";
+
+const load = (f: string) => fs.readFileSync(path.join(ROOT, f), "utf-8");
+const rec = (f: string) => { const s = load(f); return JSON.parse(s.slice(s.indexOf("{"), s.lastIndexOf("}") + 1)); };
+const R = rec("docs/gate_record.js"), U = rec("docs/update_record.js");
+for (const k of ["cfg", "steps", "lr", "batch", "tests", "queries", "seeds", "train_writes", "train_reps"]) if (JSON.stringify(R[k]) !== JSON.stringify(U[k])) throw new Error(`gated: the race's ${k} differs from the update race`);
+for (const s of R.seeds) {   // plain attention retrained here must match the update race draw for draw
+  const a = R.runs.find((r: any) => r.kind === "att4" && r.seed === s), b = U.runs.find((r: any) => r.kind === "att4" && r.seed === s);
+  if (JSON.stringify([a.latest, a.stale, a.curve]) !== JSON.stringify([b.latest, b.stale, b.curve])) throw new Error(`gated: attention seed ${s} does not reproduce the update race`);
+}
+const G = new Function("return " + createRequire(import.meta.url)(path.join(ROOT, "docs/concepts/grad.js")).source)();
+Object.assign(G.SPECIES, U.stacks, R.stacks);
+const w: any = {};
+new Function("window", load("web/public/js/hybrid.js"))(w);
+new Function("window", load("web/public/js/updates.js"))(w);
+const HY = w.HYBRID, UP = w.UPDATES, cfg = R.cfg, TESTS: number[][] = R.tests, Q = R.queries, { d, H } = cfg, dh = d / H;
+const b64 = (s: string) => { const u = Buffer.from(s, "base64"); return new Float32Array(u.buffer, u.byteOffset, u.length / 4); };
+const runsOf = (k: string) => (R.stacks[k] ? R.runs : U.runs).filter((r: any) => r.kind === k);
+const run0 = (k: string) => R.runs.find((r: any) => r.kind === k && r.seed === 0);
+const netOf = (k: string) => { const n = new G.Net(k, Object.assign({ seed: 1 }, cfg)); run0(k).weights.map(b64).forEach((x: Float32Array, i: number) => n.params[i].data.set(x)); return n; };
+const nets: any = Object.fromEntries(R.ship.map((k: string) => [k, netOf(k)]));
+for (const k of R.ship) TESTS.forEach(([wr, nk], i) => {
+  const s = UP.score(nets[k], G.rng(99 + wr * 100 + nk), 256, wr, nk, Q);
+  if (s.latest !== run0(k).latest[i] || s.stale !== run0(k).stale[i]) throw new Error(`gated: ${k} at ${wr}/${nk} gives ${s.latest}, recorded ${run0(k).latest[i]}`);
+});
+
+// the lists the picture plays
+const EX = [[48, 8], [24, 8], [24, 24]];
+const examples = EX.map(([wr, nk]) => {
+  const b = UP.updateBatch(G.rng(2024 + wr * 100 + nk), 1, wr, nk, Q, cfg.K, cfg.V);
+  return { writes: wr, keys: nk, k: Array.from(b.keys), v: Array.from(b.vals), tgt: Array.from(b.tgt), old: Array.from({ length: b.T }, (_, i) => b.old[i] || null) };
+});
+let worst = 0;
+for (const k of R.ship) for (const e of examples) {
+  const T = e.k.length, lg = nets[k].forward(Int32Array.from(e.k), Int32Array.from(e.v), 1, T).data, Rn = HY.runner(nets[k], G);
+  e.k.forEach((key, t) => Rn.feed(key, e.v[t]).forEach((v: number, j: number) => { worst = Math.max(worst, Math.abs(v - lg[t * cfg.V + j])); }));
+}
+if (worst > 1e-4) throw new Error(`gated: token-by-token logits differ from the parallel pass by ${worst}`);
+
+// the race: mean over seeds
+const pc = (v: number) => Math.round(100 * v) + "%", fmt = (v: number) => Math.round(v).toLocaleString("en");
+const mean = (k: string, f: string) => TESTS.map((_, i) => runsOf(k).reduce((a: number, r: any) => a + r[f][i], 0) / runsOf(k).length);
+const ORDER = ["att4", "gatt4", "gdn_last", "gdn_gatt"];
+const COLOUR: any = { att4: "--rc-attention", gatt4: "--pos", gdn_last: "--rc-hybrid", gdn_gatt: "--rc-ssm" };
+const SHORT: any = { att4: "attention", gatt4: "gated attention", gdn_last: "3 Gated DeltaNet + attention", gdn_gatt: "3 Gated DeltaNet + gated attention" };
+const NAME: any = { att4: "Attention only", gatt4: "Gated attention only", gdn_last: U.stacks.gdn_last.name, gdn_gatt: R.stacks.gdn_gatt.name };
+const bars = ORDER.map(k => ({ kind: k, short: SHORT[k], colour: COLOUR[k], latest: mean(k, "latest"), stale: mean(k, "stale"), seeds: runsOf(k).map((r: any) => r.latest) }));
+const tName = ([wr, nk]: number[]) => (wr === nk ? `${wr} writes, every key new` : `${wr} writes over ${nk} keys`);
+const iHard = TESTS.length - 1, iNew = TESTS.findIndex(([a, b]) => a === b), at = (k: string, f: string, i: number) => mean(k, f)[i];
+const params = (k: string) => runsOf(k)[0].params, held = (k: string) => runsOf(k)[0].state.reduce((a: number, b: number) => a + b, 0);
+const gateCost = params("gatt4") - params("att4");
+if (gateCost !== 4 * d * d) throw new Error("gated: each gate should add d x d numbers per block");
+const diffs = TESTS.map((_, i) => Math.round(100 * (at("gatt4", "latest", i) - at("att4", "latest", i))));
+const seedSpread = Math.round(100 * Math.abs(runsOf("att4")[0].latest[iHard] - runsOf("att4")[1].latest[iHard]));
+const failNew = ["gdn_last", "gdn_gatt"].map(k => runsOf(k).map((r: any) => r.latest[iNew]));
+
+// inside the gates: every gate value and where attention looks, over 32 lists of the hardest test
+const hard = TESTS[iHard];
+function inside(k: string) {
+  const net = nets[k], L = net.blocks.length, r = G.rng(5), hist = Array.from({ length: L }, () => new Array(20).fill(0));
+  const S = Array.from({ length: L }, () => ({ first: 0, peak: 0, n: 0, g: 0, gn: 0, lo: 0, tiny: 0 }));
+  for (let n = 0; n < 32; n++) {
+    const b = UP.updateBatch(r, 1, hard[0], hard[1], Q, cfg.K, cfg.V), Rn = HY.runner(net, G);
+    for (let t = 0; t < b.T; t++) {
+      Rn.feed(b.keys[t], b.vals[t]); if (t < hard[0]) continue;
+      Rn.mem.forEach((m: any, l: number) => {
+        if (!m.last) return;
+        for (const a of m.last) { S[l].first += a[0]; S[l].peak += Math.max(...a); S[l].n++; }
+        if (m.gate) for (const g of m.gate) { S[l].g += g; S[l].gn++; S[l].lo += g < 0.5 ? 1 : 0; S[l].tiny += g < 0.1 ? 1 : 0; hist[l][Math.min(19, Math.floor(g * 20))]++; }
+      });
+    }
+  }
+  return S.map((s, l) => ({ first: s.first / s.n, peak: s.peak / s.n, gate: s.gn ? s.g / s.gn : null, lo: s.gn ? s.lo / s.gn : null, tiny: s.gn ? s.tiny / s.gn : null, hist: hist[l] }));
+}
+const inG = inside("gatt4"), inA = inside("att4");
+const gAll = inG.reduce((a, b) => a + (b.gate as number), 0) / inG.length, firstMax = Math.max(...inG.map(b => b.first), ...inA.map(b => b.first));
+// close the gates: set every gate's weights to 0, so sigmoid(0) = 0.5 everywhere, and score again
+const shut = netOf("gatt4");
+for (const b of shut.blocks) for (let i = 0; i < d; i++) for (let j = 3 * d; j < 4 * d; j++) b.qkv.data[i * 4 * d + j] = 0;
+const half = TESTS.map(([wr, nk]) => UP.score(shut, G.rng(99 + wr * 100 + nk), 256, wr, nk, Q).latest);
+const withGate = run0("gatt4").latest;
+if (!(half[iHard] < withGate[iHard])) throw new Error("gated: fixing every gate at 0.5 should hurt the hardest test");
+
+// by hand: block 4, head 1, at the first question of the 48-over-8 list
+const he = examples[0], Rh = HY.runner(nets.gatt4, G), tq = he.writes;
+let lgq: number[] = [];
+for (let t = 0; t <= tq; t++) lgq = Rh.feed(he.k[t], he.v[t]);
+const mb = Rh.mem[3], att0 = mb.last[0], topJ = att0.indexOf(Math.max(...att0));
+const zg = Array.from(mb.gate as Float64Array, (g: number) => Math.log(g / (1 - g)));
+const hand = Array.from({ length: 4 }, (_, c) => ({ y: mb.ungated[c], z: zg[c], g: mb.gate[c], out: mb.ungated[c] * mb.gate[c] }));
+for (const h of hand) if (Math.abs(h.g - 1 / (1 + Math.exp(-h.z))) > 1e-9) throw new Error("gated: the hand gate disagrees");
+const predQ = lgq.indexOf(Math.max(...lgq));
+const headG = [0, 1].map(h => Array.from(mb.gate as Float64Array).slice(h * dh, (h + 1) * dh).reduce((a: number, b: number) => a + b, 0) / dh);
+// Qwen3-Next 80B-A3B (transformers' Qwen3NextConfig defaults): 48 layers, a full attention layer every 4th, 16 heads of 256, hidden 2048
+const QN = { layers: 48, every: 4, heads: 16, hd: 256, hidden: 2048 }, qnAtt = QN.layers / QN.every, qnGate = QN.hidden * QN.heads * QN.hd;
+const src = load("docs/concepts/grad.js"), cg0 = src.indexOf("          const y = mix(cols(z, 0, d)"), cg1 = src.indexOf("        x = add(x, m);");
+const code = src.slice(cg0, cg1).replace(/^ {10}/gm, "").replace(/\n\s*}\s*$/, "").trim();
+const data = { examples, ship: R.ship, bars, tests: TESTS.map(tName), Q, inG: inG.map(b => b.hist), gateMean: inG.map(b => b.gate) };
+const f2 = (v: number) => v.toFixed(2).replace("-", "−"), f3 = (v: number) => v.toFixed(3).replace("-", "−");
+const quiz = [
+  { q: "Where does gated attention put its gate?", options: ["On each head's output, number by number, before the output map", "On the attention scores, before softmax", "On the input embedding", "On the final logits"], answer: 0,
+    why: "The best place in Qiu et al.'s experiments, and the one Qwen3-Next uses: Y ⊙ σ(X W_g) right after attention, then W_o. Each of the head's numbers gets its own gate between 0 and 1." },
+  { q: "Why can't plain attention say \"nothing\" for one token?", options: ["Softmax weights always add up to 1, so the head must output some mix of values", "It has no values", "It only looks at the first token", "Its keys are fixed"], answer: 0,
+    why: "In large models, heads with nothing to add learn to put their weight on a harmless token, often the first: an attention sink. A gate near 0 lets the head output almost nothing instead. In the paper, the share of attention on the first token fell from 46.7% to 4.8%." },
+  { q: `In this race, gated attention ×4 against attention ×4 with ${tName(hard)}: what happened?`, options: [`Nearly the same: ${pc(at("gatt4", "latest", iHard))} against ${pc(at("att4", "latest", iHard))}`, "Gated attention doubled the score", "Gated attention failed", "Attention failed"], answer: 0,
+    why: `The two seeds of plain attention alone differ by ${seedSpread} points on this test. A 4-block model with ${fmt(params("att4"))} numbers learning one small task doesn't show the gains, which the paper found in models of 1.7 to 15 billion numbers trained on hundreds of billions of tokens.` },
+  { q: "Fix every gate at 0.5 in the trained gated model. What happens?", options: [`It gets worse: ${pc(withGate[iHard])} falls to ${pc(half[iHard])} on the hardest test`, "Nothing", "It gets better", "It stops working entirely"], answer: 0,
+    why: "Its gates average about 0.5, so the size of the output barely changes. What is lost is the choice: which numbers to let through for this token. The model learned to use its gates." },
+];
+---
+<Textbook id="gated" hl="Gated attention:" rest="a gate on every head" model={false} description="Track E: gated attention multiplies each head's output by a sigmoid gate before the output map, as in Qwen3-Next. Small models race on keys that change, and you can watch the gates open and close token by token." minutes={12} needs="lesson Keys that change" syms={[]} foot={`Every model runs in your browser on <code>grad.js</code>, read one token at a time by <code>js/hybrid.js</code>. The build reran the ${R.ship.length} shipped models on all ${TESTS.length} recorded tests and checked the token-by-token run against the full pass (largest difference ${worst.toExponential(1)}).`} scripts={["../concepts/grad.js", "../update_record.js", "../gate_record.js", "js/hybrid.js", "js/updates.js", "js/play.js", "js/e-gated.js"]}>
+  <TbAngle k="intuition">
+    <p>Qwen3-Next mixes two kinds of block: three Gated DeltaNet blocks, then one attention block, repeated. But its attention isn't plain attention. After each head has made its weighted mix of values, every one of the head's numbers is multiplied by a <strong class="hl">gate</strong>: a number between 0 and 1 that the block works out from the token itself. Then comes the usual output map. This is <strong class="hl">gated attention</strong>, from Qiu and colleagues at the Qwen team (2025).</p>
+    <p>Why would attention need a gate? Softmax weights always add up to 1, so a head must always output some mix of values, even when it has nothing useful to say. Large models work round this by parking the weight on a harmless token, often the first one: an <strong class="hl">attention sink</strong>. A gate lets the head say "nothing" by closing. The gate also adds a bend between the value map and the output map, which would otherwise multiply into a single linear map.</p>
+    <p>Here the gate is added to the four-block models of the last lesson and trained on the same task: keys that come back with new values, {fmt(R.steps)} steps, two seeds. Plain attention was retrained too, and matched the last lesson's results exactly. Right answers with {tName(hard)}, mean of two seeds:</p>
+    <ul>
+      {ORDER.map(k => <li><strong class="hl">{SHORT[k]}:</strong> {pc(at(k, "latest", iHard))} latest, {pc(at(k, "stale", iHard))} stale.</li>)}
+    </ul>
+    <p>At this size the gate makes no clear difference: {diffs.map((x, i) => `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(x)} points with ${tName(TESTS[i])}`).join(", ")}, while plain attention's two seeds alone differ by {seedSpread} points on the hardest test. That is an honest result, not a failure of the idea. The paper's gains (steadier training, no attention sink, better long text) came from models with billions of numbers trained on hundreds of billions of tokens. What we can see here is the model using its gates: fix them all at 0.5 and it drops from {pc(withGate[iHard])} to {pc(half[iHard])}.</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <div class="explorer">
+      <h3 class="pic-h">The gates, token by token</h3>
+      <p class="pic-sub">The trained gated model reads a list. For the chosen block, the top rows show where each head looks (one bar per earlier token). The strip below is the head's output, number by number, before the gate (left) and after it (right); the middle strip is the gate itself, pale where it is closed and full colour where it is open.</p>
+      <div class="seg wrap" role="group" aria-label="Block" id="ga-block"><span class="seg-l">Block</span>{[1, 2, 3, 4].map(l => <button type="button" data-v={l - 1} aria-pressed={String(l === 4)}>{l}</button>)}</div>
+      <div class="seg wrap" role="group" aria-label="List" id="ga-ex"><span class="seg-l">List</span>{examples.map((e, i) => <button type="button" data-v={i} aria-pressed={String(i === 0)}>{tName([e.writes, e.keys])}</button>)}</div>
+      <div class="row-btns"><button type="button" class="btn primary press" id="ga-play">Play the list</button></div>
+      <p class="up-qs" id="ga-text"></p>
+      <div class="rw-wrap"><canvas id="ga-cv" role="img" aria-label="Attention weights for each head over earlier tokens, and the head's output before the gate, the gate, and the output after the gate"></canvas></div>
+      <p class="status" id="ga-cap" aria-live="polite"></p>
+      <h3 class="pic-h">How open the gates are</h3>
+      <p class="pic-sub">Every gate value of each block over 32 lists of {tName(hard)}, at the questions, from closed (0) to open (1). The line marks the mean.</p>
+      <div class="rw-wrap"><canvas id="ga-hist" role="img" aria-label={`Gate values per block: means ${inG.map((b, l) => `block ${l + 1} ${f2(b.gate as number)}`).join(", ")}`}></canvas></div>
+      <h3 class="pic-h">The race (recorded)</h3>
+      <p class="pic-sub">Share of questions answered with the latest value, 256 new lists per test. Bars: mean of two seeds; dots: each seed.</p>
+      <div class="rw-wrap"><canvas id="ga-acc" role="img" aria-label={TESTS.map((t, i) => `${tName(t)}: ${bars.map(b => `${b.short} ${pc(b.latest[i])}`).join(", ")}`).join(". ")}></canvas></div>
+      <ul class="rw-key" id="ga-key" aria-label="Stacks"></ul>
+      <table class="tk-tab"><thead><tr><th scope="col">Stack</th><th scope="col">Weights</th><th scope="col">Numbers held after 64 tokens</th>{TESTS.map(t => <th scope="col">{tName(t)}</th>)}</tr></thead><tbody>
+        {ORDER.map(k => <tr><td>{NAME[k]}</td><td>{fmt(params(k))}</td><td>{fmt(held(k))}</td>{TESTS.map((_, i) => <td>{pc(at(k, "latest", i))}</td>)}</tr>)}
+      </tbody></table>
+      <p class="small">Both hybrids' seed 0 failed on lists where every key is new ({failNew.map((x, j) => `${SHORT[["gdn_last", "gdn_gatt"][j]]}: ${x.map(pc).join(" and ")}`).join("; ")}), with or without the gate. Seed 1 learned them.</p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>For one head, with <Eq inline t="X" /> the block's normalised input, one row per token:</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`Y = \operatorname{softmax}\!\Big(\frac{QK^{\top}}{\sqrt{d_h}} + M\Big) V`} label="Y equals softmax of Q K transpose over root d h plus the mask, times V" /><p>Plain attention. Each row of weights adds up to 1, so <Eq inline t="Y" /> is always a mix of values.</p></li>
+      <li><Eq t={String.raw`G = \sigma(X W_g), \qquad \sigma(z) = \frac{1}{1 + e^{-z}}`} label="G equals sigma of X W g; sigma of z is 1 over 1 plus e to the minus z" /><p>The gate: one number between 0 and 1 for each of the head's <Eq inline t="d_h" /> numbers, for each token. It depends on the token reading, not on the tokens it looks at.</p></li>
+      <li><Eq t={String.raw`\text{out} = (Y \odot G)\, W_o`} label="out equals Y times G, number by number, then times W o" /><p><Eq inline t="\odot" /> multiplies number by number. Without the gate, <Eq inline t="V" /> and <Eq inline t="W_o" /> are two linear maps in a row, <Eq inline t="X W_v W_o" />; the gate puts a bend between them.</p></li>
+      <li><Eq t={String.raw`\frac{\partial\,\text{out}}{\partial z} = Y\,\sigma(z)\,(1 - \sigma(z))\,W_o`} label="the derivative of out with respect to the gate score z is Y times sigma z times 1 minus sigma z, times W o" /><p>The gate learns by gradient descent like every other weight. The page's <code>sigmoid</code> step in <code>grad.js</code> is checked against finite differences.</p></li>
+      <li><Eq t={String.raw`d \times (h \cdot d_h) \text{ extra weights per attention layer}`} label="d times h times d h extra weights per attention layer" /><p>Here {d} × {d} = {fmt(d * d)} per block. In Qwen3-Next 80B-A3B (hidden size {fmt(QN.hidden)}, {QN.heads} heads of {QN.hd}), {fmt(qnGate)} per attention layer, and {fmt(qnGate * qnAtt)} for its {qnAtt} attention layers: about 0.1% of its 80 billion.</p></li>
+    </ol>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>The trained gated model reads the list of {tName([he.writes, he.keys])}. At token {tq + 1}, the first question, it is asked for key {he.k[tq]}. In block 4, head 1 puts {pc(att0[topJ])} of its weight on token {topJ + 1} ({topJ < he.writes ? `key ${he.k[topJ]} written with ${he.v[topJ]}` : "a question"}). Here are the head's first four numbers:</p>
+    <table class="tk-tab"><thead><tr><th scope="col">Number</th><th scope="col">Attention output y</th><th scope="col">Gate score z</th><th scope="col">Gate σ(z)</th><th scope="col">Passed on, y × σ(z)</th></tr></thead><tbody>
+      {hand.map((h, c) => <tr><td>{c + 1}</td><td>{f3(h.y)}</td><td>{f3(h.z)}</td><td>{f3(h.g)}</td><td>{f3(h.out)}</td></tr>)}
+    </tbody></table>
+    <p>For example, <Eq inline t={String.raw`\sigma(${f3(hand[0].z)}) = 1 / (1 + e^{${f3(-hand[0].z)}}) = ${f3(hand[0].g)}`} />, so the first number passes on {pc(hand[0].g)} of itself. Over all {dh} of its numbers, head 1's gate averages {f2(headG[0])} at this token and head 2's {f2(headG[1])}. The model answers {predQ + 1}; the latest value of key {he.k[tq]} is {he.tgt[tq] + 1}.</p>
+    <p>Over 32 lists of {tName(hard)}, the gates average {inG.map((b, l) => `${f2(b.gate as number)} in block ${l + 1}`).join(", ")}. The share of gates below 0.1 is at most {pc(Math.max(...inG.map(b => b.tiny as number)))} in any block. So these gates are not sparse like the paper's (mean 0.116, most below 0.5). They trim, rather than shut. Neither model has an attention sink here either: no block of either model puts more than {pc(firstMax)} of its weight on the first token on average. On this task no token is special, and the models are tiny.</p>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>The attention block in <code>docs/concepts/grad.js</code>. A gated block's projection makes {4} × {d} columns instead of 3 × {d}: queries, keys, values and the gate scores, as Qwen3-Next's query projection makes twice the columns and splits them into queries and gate.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Make new lists and ask the shipped models. The last bar is the gated model with every gate fixed at 0.5.</p>
+    <div class="try">
+      <div class="sliders">
+        <label class="lbl" for="ty-w"><span>writes = <b id="v-w">48</b></span><input type="range" id="ty-w" min="8" max="48" step="8" value="48"></label>
+        <label class="lbl" for="ty-k"><span>keys = <b id="v-k">8</b></span><input type="range" id="ty-k" min="2" max="48" step="2" value="8"></label>
+      </div>
+      <div class="bars" id="ty-bars"></div>
+      <p class="note" id="ty-note" aria-live="polite"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="gated" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Qiu, Z., Wang, Z., Zheng, B., Huang, Z., Wen, K., Yang, S., Men, R., Yu, L., Huang, F., Huang, S., Liu, D., Zhou, J. and Lin, J. (2025). <cite>Gated Attention for Large Language Models: Non-linearity, Sparsity, and Attention-Sink-Free</cite>. NeurIPS 2025. <a href="https://arxiv.org/abs/2505.06708">arXiv:2505.06708</a></li>
+    <li>Qwen Team (2025). Qwen3-Next, in Hugging Face Transformers: <code>modular_qwen3_next.py</code> (the gate) and <code>configuration_qwen3_next.py</code> (the sizes). <a href="https://github.com/huggingface/transformers/tree/main/src/transformers/models/qwen3_next">github.com/huggingface/transformers</a></li>
+    <li>Xiao, G., Tian, Y., Chen, B., Han, S. and Lewis, M. (2024). <cite>Efficient Streaming Language Models with Attention Sinks</cite>. ICLR. <a href="https://arxiv.org/abs/2309.17453">arXiv:2309.17453</a></li>
+  </ol>
+  <script type="application/json" id="ga-data" set:html={JSON.stringify(data)} />
+</Textbook>

@@ -1,0 +1,95 @@
+---
+// Track D, stage 1: input text. Characters become bytes (UTF-8), and the chat template marks who is speaking.
+// Every byte on the page is computed in the browser from the reader's text; the worked steps come from steps.js.
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Sym from "../components/Sym.astro";
+import Quiz from "../components/Quiz.astro";
+import { pySource, pyMethod } from "../lib/data.js";
+
+const S = "What is the weather in Los Angeles?";
+const bytes = new TextEncoder().encode(S).length;
+const code = [pySource("transparent_transformer/alignment.py", "format_prompt"), "", "",
+  "# BPETokenizer (transparent_transformer/tokenizer.py)", pyMethod("transparent_transformer/tokenizer.py", "BPETokenizer", "encode"), "",
+  pyMethod("transparent_transformer/tokenizer.py", "BPETokenizer", "_encode_word")].join("\n");
+const quiz = [
+  { q: `The lesson sentence has ${S.length} characters. How many bytes does UTF-8 turn it into?`, options: [`${bytes}`, `${S.length * 2}`, `${S.length * 4}`, "It depends on the font"], answer: 0,
+    why: "Every character in it is plain ASCII (a code point below 128), and UTF-8 stores each of those in exactly one byte." },
+  { q: "How many bytes does UTF-8 use for the emoji 🙂 (code point U+1F642)?", options: ["1", "2", "3", "4"], answer: 3,
+    why: "Code points from U+10000 up need four bytes: 11110xxx 10xxxxxx 10xxxxxx 10xxxxxx. Try it below." },
+  { q: "Why does the chat template add <|user|> and <|assistant|>?", options: ["To mark who is speaking, so the model knows when to start its answer", "To make the text longer", "To encrypt the question", "UTF-8 needs them"], answer: 0,
+    why: "They are special tokens, not bytes. The model learned during alignment that the words after <|assistant|> are its reply, and that the reply ends with <|end|>." },
+  { q: "Can the tokenizer meet a character it has never seen?", options: ["No: every character is some bytes, and all 256 bytes are in the vocabulary", "Yes, and it then outputs <|unknown|>", "Yes, and it skips the character", "Only for emoji"], answer: 0,
+    why: "Byte-level tokenizers start from the 256 possible byte values, so any text at all can be written down. Rare characters just cost more tokens." },
+];
+---
+<Textbook id="input" hl="Input text:" rest="from letters to numbers" description="Track D, stage 1: how text becomes bytes with UTF-8, and how the chat template marks who is speaking, on the real lesson model's input." minutes={10} needs="nothing" syms={["b_i", "t_i", "T"]} scripts={["js/play.js", "js/d-input.js"]}>
+  <TbAngle k="intuition">
+    <p>Our sentence is <q>{S}</q>. To you it is words. To the computer it is a row of whole numbers, because numbers are all a computer can store and all a neural network can calculate with.</p>
+    <p>The agreement that turns characters into numbers is called <strong class="hl">UTF-8</strong> (Unicode Transformation Format, 8-bit). Every character in Unicode has a number, its code point, and UTF-8 writes that number as one to four <strong class="hl">bytes</strong>: whole numbers from 0 to 255. English letters, digits and punctuation take one byte each; <q>é</q> takes two, <q>東</q> three and <q>🙂</q> four.</p>
+    <p>One more thing happens before the model sees anything. A chat model needs to know who is talking, so the question is wrapped in a <strong class="hl">chat template</strong>: <code>&lt;|user|&gt;</code> before it and <code>&lt;|assistant|&gt;</code> after it. Those two markers are not made of bytes. Each is a single special token, and the model learned what they mean during alignment.</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <p>Each tile is one character with the byte, or bytes, UTF-8 writes for it. Type your own text to see it change; try an accent or an emoji.</p>
+    <div class="explorer">
+      <form class="own" id="own" autocomplete="off"><label for="own-in" class="sr-only">Your own sentence</label><input id="own-in" value={S} maxlength="120" spellcheck="false"><button type="submit">Use my sentence</button><p class="own-status" id="own-status" aria-live="polite"></p></form>
+      <h3 class="pic-h">The characters and their bytes</h3>
+      <div class="tiles" id="chars"></div>
+      <p class="legend"><span><i style="background:var(--bg)"></i>1 byte</span><span><i class="b2-i"></i>2 bytes</span><span><i class="b3-i"></i>3 bytes</span><span><i class="b4-i"></i>4 bytes</span></p>
+      <h3 class="pic-h">What the model receives</h3>
+      <p class="pic-sub">Press Play to write it one byte at a time. The character each byte comes from is ringed above.</p>
+      <div class="row-btns"><button type="button" class="btn primary press" id="in-play">Play the encoding</button></div>
+      <div class="tiles" id="templ"></div>
+      <p class="status" id="templ-cap"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>Write the text as characters <Eq inline t={String.raw`c_1, \dots, c_m`} />. UTF-8 is a fixed function from each code point to its bytes, so the text becomes <Sym k="b_i" t={String.raw`b_1, \dots, b_n`} /> with <Eq inline t={String.raw`n \ge m`} />:</p>
+    <Eq t={String.raw`b_{1:n} = \mathrm{UTF8}(c_1) \,\Vert\, \mathrm{UTF8}(c_2) \,\Vert\, \cdots \,\Vert\, \mathrm{UTF8}(c_m), \qquad b_i \in \{0, 1, \dots, 255\}`} label="b 1 to n is UTF-8 of c 1, joined with UTF-8 of c 2, and so on; each b i is between 0 and 255" />
+    <p>How many bytes a character takes depends only on its code point. The leading bits say how long the sequence is, so a reader can always find where a character starts:</p>
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Code points</th><th>Bytes</th><th>Bit pattern</th><th>Example</th></tr></thead>
+      <tbody>
+        <tr><td>U+0000 to U+007F</td><td>1</td><td>0xxxxxxx</td><td>W = 87</td></tr>
+        <tr><td>U+0080 to U+07FF</td><td>2</td><td>110xxxxx 10xxxxxx</td><td>é = 195 169</td></tr>
+        <tr><td>U+0800 to U+FFFF</td><td>3</td><td>1110xxxx 10xxxxxx 10xxxxxx</td><td>東 = 230 157 177</td></tr>
+        <tr><td>U+10000 to U+10FFFF</td><td>4</td><td>11110xxx 10xxxxxx ×3</td><td>🙂 = 240 159 153 130</td></tr>
+      </tbody>
+    </table></div>
+    <p>The chat template is plain string joining, then the tokenizer (stage 2) turns everything into token ids <Sym k="t_i" />, with each marker as one id:</p>
+    <Eq t={String.raw`\text{text}' = \langle\texttt{|user|}\rangle \,\Vert\, \text{text} \,\Vert\, \langle\texttt{|assistant|}\rangle`} label="the templated text is the user marker, the text, then the assistant marker" />
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>The same two steps as on the Every step page, with this sentence's numbers. The first character's bytes, then the template. Open any tensor in the Tensor Inspector.</p>
+    <div class="tb-steps" id="hand"></div>
+    <p class="ok-line" id="hand-ok"></p>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>The template and the tokenizer's encode, from the course's own Python package (<code>transparent_transformer/alignment.py</code> and <code>tokenizer.py</code>). <code>word.encode("utf-8")</code> is the whole of UTF-8; the special markers are split off first so they never become bytes.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Pick a character and see its bits. The bits that only say <q>this is byte 1 of 3</q> are greyed; the rest are the code point itself.</p>
+    <div class="try">
+      <div class="row-btns" id="try-pick" role="group" aria-label="Examples"></div>
+      <label class="lbl" for="try-in">Or type one character<input id="try-in" class="try-in" maxlength="4" value="東" spellcheck="false"></label>
+      <div id="try-out" class="try-bits" aria-live="polite"></div>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="input" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>The Unicode Consortium. <cite>The Unicode Standard</cite>, chapter 3, section 3.9 (Unicode encoding forms), table 3-6 (UTF-8 bit distribution). <a href="https://www.unicode.org/versions/latest/">unicode.org</a></li>
+    <li>Yergeau, F. (2003). <cite>UTF-8, a transformation format of ISO 10646</cite>. RFC 3629. <a href="https://www.rfc-editor.org/rfc/rfc3629">rfc-editor.org</a></li>
+    <li>Ouyang, L. et al. (2022). <cite>Training language models to follow instructions with human feedback</cite>. NeurIPS. Chat-formatted prompts and the assistant turn. <a href="https://arxiv.org/abs/2203.02155">arXiv:2203.02155</a></li>
+  </ol>
+</Textbook>

@@ -1,0 +1,125 @@
+---
+// Track D, stage 9: pretraining. The recorded run that made the lesson model's base weights (artifacts/pretrain_log.json,
+// written by transparent_transformer/pretrain.py) drawn as it happened, the next-token game scored by the real base
+// model against an untrained one, and a fresh model trained live in the browser (docs/trainer.js, Trainer.Run).
+import fs from "node:fs";
+import path from "node:path";
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Sym from "../components/Sym.astro";
+import Quiz from "../components/Quiz.astro";
+import { model } from "../lib/data.js";
+
+const ROOT = path.resolve(process.cwd(), "..");
+const read = (f: string) => fs.readFileSync(path.join(ROOT, f), "utf8");
+const M = model(), E = M.Engine, Tr = M.Trainer, cfg = Object.assign({}, E.config), V = cfg.vocab_size;
+const log = JSON.parse(read("artifacts/pretrain_log.json"));
+const corpus = read("data/pretrain.txt"), nChars = corpus.length, nTokens = E.encode(corpus).length;
+const steps = log.steps.length, batch = 16, T = cfg.context_length, seen = steps * batch * T;
+const lnV = Math.log(V), first = log.train_loss[0], lastVal = log.val_loss[log.val_loss.length - 1], lastTrain = log.train_loss[log.train_loss.length - 1];
+const val100 = log.val_loss[log.val_steps.indexOf(100)], val300 = log.val_loss[log.val_steps.indexOf(300)];
+const vis = (t: string) => t.replace(/[\x00-\x08\x0b-\x1f\x7f]/g, c => String.fromCharCode(c.charCodeAt(0) === 127 ? 0x2421 : 0x2400 + c.charCodeAt(0)));
+const samples = (log.samples as { step: number; text: string }[]).map(s => ({ step: s.step, text: vis(s.text) }));
+const PROBE = "The weather in Los Angeles is";
+// the game, scored: one corpus sentence under the real base model and an untrained one
+const SENT = "Los Angeles is usually sunny and warm. A normal day in Los Angeles is about 75 degrees.";
+if (!corpus.includes(SENT)) throw new Error("the sentence is no longer in data/pretrain.txt");
+const ids = E.encode(SENT), n = ids.length - 1;
+function probs(m: any) { const lg = m.forward(Int32Array.from(ids.slice(0, n)), 1, n); const out: number[] = [];
+  for (let t = 0; t < n; t++) { const r = lg.subarray(t * V, (t + 1) * V); let mx = -Infinity; for (const v of r) mx = Math.max(mx, v); let z = 0; for (const v of r) z += Math.exp(v - mx); out.push(Math.exp(r[ids[t + 1]] - mx) / z); }
+  return out; }
+const pBase = probs(new Tr.Model(cfg, E.weights("base"))), pFresh = probs(new Tr.Model(Object.assign({}, cfg, { seed: 1337 })));
+const lossOf = (p: number[]) => -p.reduce((s, v) => s + Math.log(v), 0) / p.length;
+const LB = lossOf(pBase), LF = lossOf(pFresh);
+const kNorm = SENT.indexOf("75"), k75 = ids.findIndex((_, i) => E.decode(ids.slice(0, i + 1)).length > kNorm) - 1;
+const p75 = pBase[k75], ctx75 = E.decode(ids.slice(0, k75 + 1));
+const baseAnswer = vis(E.textOf(E.generate("base", E.encode(E.formatPrompt("What is the weather in Los Angeles?")), { temperature: 0 })));
+const lr = (s: number, total = 1500, peak = 3e-3, warm = 50, floor = 0.1) => s < warm ? peak * (s + 1) / warm : peak * (floor + (1 - floor) * 0.5 * (1 + Math.cos(Math.PI * (s - warm) / Math.max(1, total - warm))));
+const pct = (p: number) => (p * 100).toFixed(1) + "%";
+const f = (v: number, d = 2) => v.toFixed(d);
+const src = read("transparent_transformer/pretrain.py"), a = src.indexOf("        x, y = get_batch(train"), b = src.indexOf("        log[\"steps\"].append(step)");
+const loop = ["def get_batch(data, batch_size, T, rng):" + src.slice(src.indexOf("def get_batch"), src.indexOf("\n\n\ndef train_tokenizer")).split("\n").slice(1).join("\n"), "", "# the training loop (main)", "for step in range(start, args.steps + 1):", "    ...", src.slice(a, b).trimEnd().split("\n").map(l => l.slice(4)).join("\n")].join("\n");
+const thin = { steps: log.steps.filter((_: number, i: number) => i % 5 === 0 || i === steps - 1), train: log.train_loss.filter((_: number, i: number) => i % 5 === 0 || i === steps - 1), vsteps: log.val_steps, val: log.val_loss, samples };
+const quiz = [
+  { q: `An untrained model's loss starts near ${f(lnV)}. Why that number?`, options: [`It gives every one of the ${V} tokens about the same chance, and −ln(1/${V}) = ln ${V} = ${f(lnV)}`, "It is a constant chosen by the code", "The first batch happens to be hard", "Because the learning rate is 0.003"], answer: 0,
+    why: `The recorded run's first loss is ${f(first, 3)}, within a few hundredths of ln ${V}.` },
+  { q: "Where do the training targets come from?", options: ["The same text, shifted by one token: every position predicts the next", "People write an answer for each question", "A bigger model labels the text", "The tokenizer"], answer: 0,
+    why: "No labels are needed. That is why pretraining can use any text there is." },
+  { q: `After pretraining, the base model is asked "What is the weather in Los Angeles?" What does it do?`, options: [`It continues text the way the corpus does: "${baseAnswer.slice(0, 60)}${baseAnswer.length > 60 ? "…" : ""}"`, "It answers like an assistant", "It refuses", "It asks a question back"], answer: 0,
+    why: "It learned to continue documents, not to follow a chat. Alignment (stage 11) teaches the answer format." },
+  { q: `The recorded run ends with training loss ${f(lastTrain)} and validation loss ${f(lastVal)}. What does the gap mean?`, options: ["The model fits the text it trained on a little better than held-out text: the start of memorising", "The validation set is broken", "Training should have been longer", "Nothing; they are the same"], answer: 0,
+    why: `The corpus is ${nChars.toLocaleString("en")} characters and many sentences repeat, so a ${(153344).toLocaleString("en")}-parameter model can learn some of it by heart.` },
+];
+---
+<Textbook id="pretrain" hl="Pretraining:" rest="guess the next token, a million times" description="Track D, stage 9: how the lesson model learned from text: the recorded training run, the next-token game scored by the real base model, and a fresh model trained live in your browser." minutes={15} needs="stage 10 (backpropagation) helps" syms={["loss", "theta", "eta", "vocab", "T"]} scripts={["../corpus.js", "../trainer.js", "js/d-pretrain.js"]}>
+  <TbAngle k="intuition">
+    <p>Before it could answer anything, the lesson model played one game: read some text, guess the next token, see the right one, adjust. That is <strong class="hl">pretraining</strong>. The text is the corpus <code>data/pretrain.txt</code>, {nChars.toLocaleString("en")} characters about weather and cities, {nTokens.toLocaleString("en")} tokens. The answers come free: the target is the same text shifted by one token.</p>
+    <p>The recorded run took {steps.toLocaleString("en")} steps, each on {batch} windows of {T} tokens, so {seen.toLocaleString("en")} guesses. Untrained, the model gives every token about the same chance, a loss of <Eq inline t={`\\ln ${V} = ${f(lnV)}`} />; the first recorded loss was {f(first)}. After 100 steps the loss on held-out text was {f(val100)}, after 300 it was {f(val300)}, and at the end {f(lastVal)}.</p>
+    <p>What it writes after <q>{PROBE}</q>, at {samples.length} moments of the run (recorded, sampled at temperature 0.7):</p>
+    <ul class="samples">{samples.map(s => <li><span class="n">step {s.step}</span><span class="a">{s.text}</span></li>)}</ul>
+    <p>The result is a <strong class="hl">base model</strong>: it continues text, it does not answer. Asked the lesson's question, it writes <q>{baseAnswer}</q></p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <p>The recorded run, step by step. Drag through it: the loss on the training batch (thin), on held-out text (dots), and what the model wrote at the nearest recorded sample.</p>
+    <div class="explorer">
+      <canvas id="curve" width="760" height="260" role="img" aria-label="Recorded training and validation loss over 1,500 steps"></canvas>
+      <label class="lbl" for="scrub"><span>Step <b id="scrub-v">0</b></span><input type="range" id="scrub" min="0" max={steps - 1} step="1" value="0"></label>
+      <p class="status" id="scrub-cap"></p>
+      <h3 class="pic-h">The game, scored</h3>
+      <p class="small">One sentence from the corpus. Each token's bar is the chance the model gave it before seeing it. Pick a model.</p>
+      <div class="controls"><div class="seg" role="group" aria-label="Which model"><span class="seg-l">Model</span><button type="button" data-m="base" aria-pressed="true">pretrained</button><button type="button" data-m="fresh" aria-pressed="false">untrained</button></div></div>
+      <div class="game" id="game" aria-live="polite"></div>
+      <p class="status" id="game-cap"></p>
+    </div>
+    <script type="application/json" id="log-data" set:html={JSON.stringify(thin)}></script>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>A batch of <Eq inline t="B" /> windows, each <Sym k="T" t="T" /> tokens <Eq inline t={String.raw`t_1 \dots t_T`} /> with one more token <Eq inline t={String.raw`t_{T+1}`} /> after it:</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`\mathcal{L}(\theta) = -\frac{1}{B\,T} \sum_{b=1}^{B} \sum_{i=1}^{T} \log p_\theta\big(t_{i+1} \mid t_1, \dots, t_i\big)`} label="the loss is minus the average log probability of every next token in every window" /><p>Every position of every window is a guess. One step of the recorded run averages {(batch * T).toLocaleString("en")} of them.</p></li>
+      <li><Eq t={String.raw`p = \tfrac{1}{\lvert\mathcal{V}\rvert} \;\Rightarrow\; \mathcal{L} = \ln \lvert\mathcal{V}\rvert = ${f(lnV)}, \qquad e^{\mathcal{L}} = \text{perplexity}`} label="a uniform guess gives loss ln of the vocabulary size; e to the loss is the perplexity" /><p>The starting point, and a way to read any loss: <Eq inline t={`e^{${f(lastVal)}} = ${f(Math.exp(lastVal))}`} /> means the trained model is, on average, as unsure as a choice between {f(Math.exp(lastVal))} tokens.</p></li>
+      <li><Eq t={String.raw`m \leftarrow \beta_1 m + (1-\beta_1)\, g, \quad v \leftarrow \beta_2 v + (1-\beta_2)\, g^2, \quad \theta \leftarrow \theta - \eta_s \frac{\hat m}{\sqrt{\hat v} + \epsilon} - \eta_s \lambda \theta`} label="AdamW keeps a running mean m and a running square v of each gradient, and steps by m over the square root of v, with weight decay" /><p>AdamW, as in <code>optimizer.py</code>: <Eq inline t={String.raw`\beta_1 = 0.9,\ \beta_2 = 0.95,\ \lambda = 0.01`} />, the gradient <Eq inline t="g" /> from backpropagation (stage 10), clipped to length 1. Each number gets its own step size.</p></li>
+      <li><Eq t={String.raw`\eta_s = \eta_{\max}\Big(0.1 + 0.9 \cdot \tfrac{1}{2}\big(1 + \cos \pi \tfrac{s - 50}{1450}\big)\Big), \quad s \ge 50`} label="the learning rate glides from its peak to a tenth of it along a cosine, after 50 warm-up steps" /><p>With <Sym k="eta" t={String.raw`\eta_{\max} = 0.003`} /> after a 50-step ramp: {lr(49).toExponential(1)} at step 49, {lr(750).toExponential(2)} at step 750, {lr(1499).toExponential(2)} at the last step.</p></li>
+    </ol>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>The sentence from the picture, by hand, with the pretrained model:</p>
+    <ol class="walk">
+      <li><b>One guess.</b> After <q>{ctx75}</q> the next token is <code>{E.piece(ids[k75 + 1])}</code>. The model gave it {pct(p75)}, so this guess costs <Eq inline t={`-\\ln ${p75.toFixed(4)} = ${(-Math.log(p75)).toFixed(3)}`} />.</li>
+      <li><b>The whole sentence.</b> {n} guesses, average cost <Eq inline t={`${LB.toFixed(3)}`} />, perplexity <Eq inline t={`e^{${LB.toFixed(3)}} = ${Math.exp(LB).toFixed(2)}`} />.</li>
+      <li><b>Untrained.</b> The same sentence through the same architecture with random weights: average cost {LF.toFixed(3)}, close to <Eq inline t={`\\ln ${V} = ${f(lnV, 3)}`} />, perplexity {Math.exp(LF).toFixed(0)}.</li>
+      <li><b>What learning bought.</b> <Eq inline t={`${LF.toFixed(3)} - ${LB.toFixed(3)} = ${(LF - LB).toFixed(3)}`} /> per token: the base model finds this sentence <Eq inline t={`e^{${(LF - LB).toFixed(3)}} \\approx ${Math.exp(LF - LB).toFixed(0)}`} /> times less surprising per token.</li>
+    </ol>
+    <p class="ok-line" id="hand-ok"></p>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>From <code>transparent_transformer/pretrain.py</code>: a batch, then forward, loss, backward, clip and update. The browser's <code>Trainer.Run</code> in <code>docs/trainer.js</code> does the same steps.</p>
+    <pre class="code" tabindex="0"><code>{loop}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Train a new model from random weights on the same corpus, here, with the recorded run's settings except a batch of 8 windows. Each step runs forward and backward on 512 tokens; on the machine that built this page each step took about 0.4 seconds. Early samples can show � where the untrained model puts out bytes that do not form a character. The grey line is the recorded run.</p>
+    <div class="try">
+      <div class="row-btns"><button type="button" class="btn primary press" id="go">Start training</button><button type="button" class="btn press" id="stop" disabled>Pause</button><button type="button" class="btn press" id="again">New random start</button></div>
+      <canvas id="live" width="760" height="200" role="img" aria-label="Your run's training loss next to the recorded run"></canvas>
+      <p class="status" id="live-cap" aria-live="polite">Not started. Step 0 of 300.</p>
+      <ul class="samples" id="live-samples"></ul>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="pretrain" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Radford, A. et al. (2018). <cite>Improving Language Understanding by Generative Pre-Training</cite>. OpenAI.</li>
+    <li>Kaplan, J. et al. (2020). <cite>Scaling Laws for Neural Language Models</cite>. <a href="https://arxiv.org/abs/2001.08361">arXiv:2001.08361</a></li>
+    <li>Loshchilov, I. and Hutter, F. (2019). <cite>Decoupled Weight Decay Regularization</cite>. ICLR. AdamW. <a href="https://arxiv.org/abs/1711.05101">arXiv:1711.05101</a></li>
+    <li>Loshchilov, I. and Hutter, F. (2017). <cite>SGDR: Stochastic Gradient Descent with Warm Restarts</cite>. ICLR. The cosine schedule. <a href="https://arxiv.org/abs/1608.03983">arXiv:1608.03983</a></li>
+  </ol>
+</Textbook>

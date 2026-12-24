@@ -1,0 +1,19 @@
+---
+// Check your understanding: graded in the browser by shell.js; all right = the lesson's quiz is passed.
+interface Q { q: string; options: string[]; answer: number; why: string }
+interface Props { id: string; questions: Q[] }
+const { id, questions } = Astro.props;
+---
+<form class="quiz" novalidate>
+  {questions.map((q, i) => (
+    <fieldset data-answer={String(q.answer)}>
+      <legend>{i + 1}. {q.q}</legend>
+      {q.options.map((o, j) => (
+        <label><input type="radio" name={`${id}-q${i}`} value={String(j)} /> <span>{o}</span></label>
+      ))}
+      <p class="q-why" hidden><span class="q-verdict"></span> {q.why}</p>
+    </fieldset>
+  ))}
+  <div><button class="btn primary press" type="submit">Check my answers</button></div>
+  <p class="quiz-out" aria-live="polite"></p>
+</form>

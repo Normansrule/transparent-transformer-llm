@@ -6,7 +6,7 @@
 
 | year | milestone | where you meet it here |
 |:-:|---|---|
-| 1943 | McCulloch and Pitts describe an artificial neuron: a weighted sum and a threshold | [the perceptron](https://Normansrule.github.io/transparent-transformer-llm/perceptron.html) |
+| 1943 | McCulloch and Pitts describe an artificial neuron: a weighted sum and a threshold | [the perceptron](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/perceptron.html) |
 | 1950 | Turing asks "Can machines think?" and proposes the imitation game | frame 1 |
 | 1956 | The Dartmouth workshop names the field "artificial intelligence" | |
 | 1958 | Rosenblatt's perceptron learns its weights from examples | the perceptron |
@@ -21,7 +21,7 @@
 | 2004 | Tononi proposes Integrated Information Theory | frame 5 |
 | 2012 | A deep convolutional network (AlexNet) wins the ImageNet contest by a wide margin | |
 | 2017 | *Attention Is All You Need*: the transformer | stages 4 and 5 |
-| 2019 | GPT-2, 124 million to 1.5 billion parameters | frame 3, the [parameters explorer](https://Normansrule.github.io/transparent-transformer-llm/parameters.html) |
+| 2019 | GPT-2, 124 million to 1.5 billion parameters | frame 3, the [parameters explorer](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/parameters.html) |
 | 2020 | GPT-3, 175 billion parameters | the parameters explorer |
 | 2022 | ChatGPT brings aligned chat assistants to the public | stage 8 |
 | 2024 | Faggin publishes *Irreducible*, arguing consciousness is not computation | frame 5 |
@@ -35,4 +35,4 @@
 
 
 > [!TIP]
-> **Test yourself:** the [history flashcards](https://Normansrule.github.io/transparent-transformer-llm/flashcards.html#history) take about five minutes. They are also readable [right here on GitHub](../flashcards/README.md#history).
+> **Test yourself:** the [history flashcards](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/flashcards.html#history) take about five minutes. They are also readable [right here on GitHub](../flashcards/README.md#history).

@@ -1,4 +1,4 @@
-<sub>[🔭 All angles](README.md) · lesson: [6 Pretraining](../stages/06_pretraining/) · math: [chapter 3](../math/03-softmax-and-cross-entropy.md) · try it: [angles explorer](https://Normansrule.github.io/transparent-transformer-llm/angles.html#prediction) · [← 2 Embeddings](02-embeddings.md) · [next: 4 Softmax and temperature →](04-softmax-and-temperature.md)</sub>
+<sub>[🔭 All angles](README.md) · lesson: [6 Pretraining](../stages/06_pretraining/) · math: [chapter 3](../math/03-softmax-and-cross-entropy.md) · try it: [angles explorer](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/angles.html#prediction) · [← 2 Embeddings](02-embeddings.md) · [next: 4 Softmax and temperature →](04-softmax-and-temperature.md)</sub>
 
 # 🔭 3 · Predicting the next token
 

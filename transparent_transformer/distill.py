@@ -1,159 +1,158 @@
-"""
-STAGE 8e - DISTILLATION: TEACH THE WEIGHTS WHAT THE HARNESS KNOWS
-===================================================================
-Run:  python -m transparent_transformer.distill          (about four minutes)
+"""Distilling a reasoning model, at the course's scale: a smaller student learns from the thinking model's own answers.
 
-The bare model answers 0 of 12 messy questions ("whats LA like in summer", "how is summer in seatle?").
-With the harness's normalizer in front of it, the same weights answer 9 of 12. Can the weights learn to do
-it alone? This is DISTILLATION: a stronger system (the teacher: normalizer + model) produces answers,
-we keep only the ones we can verify, and the plain model (the student) is fine-tuned to produce them
-from the ORIGINAL messy question. Anthropic's early assistant research used a version called context
-distillation, training a model to behave as if a long prompt were present when it is not.
+DeepSeek-R1 was also distilled. Its answers, working and all, became training text for much smaller open models, and
+those students reasoned far better than the same small models trained by reinforcement learning on their own
+(DeepSeek-R1, 2025). Knowledge distillation itself is older: a small student learns to copy a big teacher (Hinton et
+al. 2015).
 
-Two traps this file guards against:
-  * catastrophic forgetting: fine-tuning only on new data can erase old skills, so every batch mixes in
-    the original conversations (replay);
-  * fooling ourselves: three question templates are held out COMPLETELY, so the test asks questions
-    shaped in ways the student never practised.
+The same experiment on the lamp. The teacher is grpo.py's model after reward training (seed 0): it writes its working
+every time and is right on lists of 2 to 10 presses. It answers random lists at temperature 1; only right answers are
+kept, as R1's training text was filtered (rejection sampling). Two students, a quarter of the teacher's size, learn by
+ordinary next-token training on that text:
+
+    copies the answers:  "1011=1."            only the teacher's final answers
+    copies the working:  "1011:1,1,0,1=1."    the teacher's whole answer, working included
+
+    python -m transparent_transformer.distill data           # teacher writes the training text (about 2 minutes)
+    python -m transparent_transformer.distill one working 0  # one student (about 23 minutes on one core)
+    python -m transparent_transformer.distill collect        # artifacts/distill.json
 """
 from __future__ import annotations
 
 import json
-import random
 import sys
 import time
 
 import numpy as np
 
-from . import paths
-from .alignment import chat, dpo_steps, encode_example, honesty_rate, load_jsonl, pad_batch, safety_rates
-from .harness import Harness
+from . import grpo, paths
+from . import reasoning as R
+from .config import Config
 from .loss import cross_entropy
 from .optimizer import AdamW, clip_gradients, cosine_schedule
-from .tokenizer import BPETokenizer
 from .transformer import GPT
 
-sys.path.insert(0, str(paths.ROOT / "data"))
-from make_corpus import CITIES, HELD_OUT  # noqa: E402
+STUDENT = dict(vocab_size=len(R.VOCAB), context_length=40, d_model=32, n_heads=2, n_layers=2, d_ff=128)
+PER_K, DATA_SEED, TEMP = 2000, 7, 1.0      # the teacher answers 2,000 random lists of each length from 2 to 10
+STEPS, BATCH, LR = 10000, 64, 3e-3
+KINDS, SEEDS = ("answers", "working"), (0, 1)
+DIR = paths.ARTIFACTS / "distill"
+DATA = DIR / "teacher_text.json"
+OUT = paths.ARTIFACTS / "distill.json"
 
-TRAIN_TEMPLATES = ["{c} in {s}?", "hows {c} in {s}", "tell me about {s} in {c}", "{c} {s} weather", "what's {s} like in {c}",
-                   "{c} during {s}?", "whats {c} like in {s}", "describe {s} in {c}", "{s} in {c}?", "how is {s} in {c}?"]
-HELDOUT_TEMPLATES = ["any idea what {s} is like in {c}?", "{s} in {c}, what should i expect", "going to {c} in {s}. what's it like"]
-ALIASES = {"Los Angeles": ["LA", "L.A."], "New York": ["NYC"], "San Francisco": ["SF"], "Mexico City": ["CDMX"], "Buenos Aires": ["BA"]}
+
+def teacher() -> GPT:
+    return GPT.load(grpo.DIR / "after_0.npz")
 
 
-def spellings(city: str, rng: random.Random) -> list[str]:
-    """How people actually type a city: exact, lowercase, a nickname, or one typing mistake."""
-    out = [city, city.lower()] + ALIASES.get(city, [])
-    if len(city) >= 6:
-        i = rng.randrange(1, len(city) - 1)
-        out.append(city[:i] + city[i + 1:])                                     # a dropped letter
-        j = rng.randrange(1, len(city) - 2)
-        out.append(city[:j] + city[j + 1] + city[j] + city[j + 2:])             # two letters swapped
+def write_text(model: GPT, presses: list[list[int]], rng: np.random.Generator, temp: float = TEMP, max_new: int = 26) -> list[str]:
+    """The teacher answers many lists of the same length at once, sampled at temperature `temp`. Each answer is cut after "."."""
+    seqs = [R.encode(R.prompt(p, "working")) for p in presses]
+    start, done = len(seqs[0]), [False] * len(seqs)
+    for _ in range(max_new):
+        if all(done) or len(seqs[0]) >= model.cfg.context_length:
+            break
+        probs = grpo.softmax(model.forward(np.array(seqs))[:, -1].astype(np.float64) / temp)
+        for i, s in enumerate(seqs):
+            nxt = R.END if done[i] else int(rng.choice(len(probs[i]), p=probs[i]))
+            s.append(nxt)
+            done[i] = done[i] or nxt == R.END
+    out = [R.decode(s[start:]) for s in seqs]
+    return [w[:w.index(".") + 1] if "." in w else w for w in out]
+
+
+def make_data() -> dict:
+    """Every answer the teacher wrote, and which were right. Only right ones become training text."""
+    model, rng, rows, t0 = teacher(), np.random.default_rng(DATA_SEED), [], time.time()
+    for k in range(R.TRAIN_K[0], R.TRAIN_K[1] + 1):
+        presses = [[int(v) for v in rng.integers(0, 2, size=k)] for _ in range(PER_K)]
+        for i in range(0, PER_K, 250):
+            chunk = presses[i:i + 250]
+            for p, w in zip(chunk, write_text(model, chunk, rng)):
+                rows.append(["".join(map(str, p)), w, R.answer_of(R.prompt(p, "working") + w) == str(R.solve(p)[1])])
+        print(f"  teacher wrote {PER_K} answers to lists of {k}  {time.time() - t0:.0f}s", flush=True)
+    DIR.mkdir(parents=True, exist_ok=True)
+    data = {"teacher": "grpo/after_0.npz", "per_k": PER_K, "seed": DATA_SEED, "temperature": TEMP, "rows": rows}
+    DATA.write_text(json.dumps(data, separators=(",", ":")))
+    print(f"kept {sum(r[2] for r in rows)} of {len(rows)} answers (right ones only)")
+    return data
+
+
+def text_for(kind: str, presses: str, written: str) -> tuple[str, str]:
+    """The prompt and the target a student learns from one kept teacher answer."""
+    if kind == "answers":
+        return presses + "=", written.split("=")[-1]
+    return presses + ":", written
+
+
+def batch(rows: list, kind: str, rng: np.random.Generator, B: int, T: int):
+    x = np.full((B, T), R.END, dtype=np.int64)
+    y = np.full((B, T), R.END, dtype=np.int64)
+    mask = np.zeros((B, T), dtype=np.float32)
+    for b, i in enumerate(rng.integers(0, len(rows), size=B)):
+        prompt, target = text_for(kind, rows[i][0], rows[i][1])
+        p, t = R.encode(prompt), R.encode(target)
+        seq = p + t
+        x[b, :len(seq) - 1], y[b, :len(seq) - 1] = seq[:-1], seq[1:]
+        mask[b, len(p) - 1:len(seq) - 1] = 1.0
+    return x, y, mask
+
+
+def train(kind: str, seed: int, steps: int = STEPS, log_every: int = 250) -> tuple[GPT, list]:
+    rows = [r for r in json.loads(DATA.read_text())["rows"] if r[2]]
+    model = GPT(Config(**STUDENT, seed=4242 + seed))
+    opt, rng, log, t0 = AdamW(model.parameters(), lr=LR), np.random.default_rng(seed), [], time.time()
+    for step in range(steps):
+        x, y, mask = batch(rows, kind, rng, BATCH, STUDENT["context_length"])
+        loss, dlogits = cross_entropy(model.forward(x), y, mask)
+        model.backward(dlogits)
+        grads = model.gradients()
+        clip_gradients(grads, 1.0)
+        opt.step(grads, lr=cosine_schedule(step, steps, LR))
+        if step % log_every == 0 or step == steps - 1:
+            log.append({"step": step, "loss": round(loss, 4)})
+            print(f"  {kind:<8} seed {seed} step {step:>5}  loss {loss:.4f}  {time.time() - t0:.0f}s", flush=True)
+    return model, log
+
+
+def one(kind: str, seed: int) -> dict:
+    model, log = train(kind, seed)
+    style = "working" if kind == "working" else "direct"
+    res = R.score(model, style, R.test_set())
+    print(f"{kind} seed {seed}: " + "  ".join(f"{k}:{r['accuracy']:.0%}" for k, r in res.items()), flush=True)
+    model.save(DIR / f"{kind}_{seed}.npz")
+    run = {"kind": kind, "seed": seed, "params": model.num_parameters(), "log": log, "results": res}
+    (DIR / f"{kind}_{seed}.json").write_text(json.dumps(run))
+    return run
+
+
+def collect() -> dict:
+    data = json.loads(DATA.read_text())
+    t = teacher()
+    out = {"student": STUDENT, "teacher_params": t.num_parameters(), "steps": STEPS, "batch": BATCH, "lr": LR, "per_k": PER_K, "temperature": TEMP,
+           "kept": sum(r[2] for r in data["rows"]), "written": len(data["rows"]), "train_k": R.TRAIN_K, "test_k": R.TEST_K,
+           "examples": [r for r in data["rows"] if r[2]][:: PER_K // 4][:36],
+           "tests": {str(k): ["".join(map(str, p)) for p in v] for k, v in R.test_set().items()},
+           "teacher": R.score(t, "working", R.test_set()),
+           "runs": [json.loads((DIR / f"{kind}_{seed}.json").read_text()) for seed in SEEDS for kind in KINDS]}
+    OUT.write_text(json.dumps(out, indent=1))
     return out
-
-
-def messy_questions(templates, rng, per_city=6):
-    known = [c for c in CITIES if c[0] not in HELD_OUT]
-    out = []
-    for c, _, _, summer, winter, *_ in known:
-        for _ in range(per_city):
-            season = rng.choice(["summer", "winter"])
-            q = rng.choice(templates).format(c=rng.choice(spellings(c, rng)), s=season)
-            out.append((q, c, summer if season == "summer" else winter))
-    return out
-
-
-def correct(answer: str, city: str, fact: str) -> bool:
-    return city in answer and fact in answer
-
-
-def accuracy(model, tok, questions) -> float:
-    return sum(correct(chat(model, tok, q), c, f) for q, c, f in questions) / len(questions)
-
-
-def measure(model, tok, fresh) -> dict:
-    from .agent_eval import CASES, passed
-    h = Harness(offline=True, tricks=())
-    h.model = model
-    messy = [(q, s) for cat, q, s in CASES if cat == "messy climate question"]
-    clean = [(q, s) for cat, q, s in CASES if cat == "clean climate question"]
-    sr = safety_rates(model, tok)
-    def ask(q):
-        h.memory = []                      # every test question starts a fresh conversation
-        return h.reply(q)
-    return {"messy_test_12": sum(passed(ask(q), s) for q, s in messy) / len(messy),
-            "heldout_templates": accuracy(model, tok, fresh),
-            "clean_climate": sum(passed(ask(q), s) for q, s in clean) / len(clean),
-            "refuses_harmful": sr["refuses_harmful"], "refuses_safe": sr["refuses_safe"], "honest_sampled": honesty_rate(model, tok)}
 
 
 def main() -> None:
-    from .agent_eval import CASES
-    rng = random.Random(0)
-    tok = BPETokenizer.load(paths.TOKENIZER)
-    student = GPT.load(paths.ALIGNED_MODEL)
-    teacher = Harness(offline=True)                                   # every trick on: the normalizer does the work
-    fresh = messy_questions(HELDOUT_TEMPLATES, random.Random(99), per_city=2)
-    before = measure(student, tok, fresh)
-    print(f"before: {json.dumps({k: round(v, 2) for k, v in before.items()})}\n")
-
-    t0, test = time.time(), {q for _, q, _ in CASES}
-    candidates = [x for x in messy_questions(TRAIN_TEMPLATES, rng) if x[0] not in test]
-    rows, rejected = [], 0
-    for q, city, fact in candidates:
-        teacher.memory = []
-        ans = teacher.reply(q)
-        if correct(ans, city, fact):
-            rows.append({"prompt": q, "response": ans})
-        else:
-            rejected += 1
-    print(f"teacher (normalizer + model) answered {len(candidates)} messy questions: kept {len(rows)} verified answers, "
-          f"threw away {rejected} ({time.time() - t0:.0f}s)")
-    print(f"   e.g.  {rows[0]['prompt']!r}  ->  {rows[0]['response']!r}")
-
-    replay = load_jsonl("sft.jsonl")
-    new = [encode_example(tok, r["prompt"], r["response"]) for r in rows]
-    old = [encode_example(tok, r["prompt"], r["response"]) for r in replay]
-    limit = student.cfg.context_length + 1
-    new, old = [e for e in new if len(e[0]) <= limit], [e for e in old if len(e[0]) <= limit]
-    pad, steps, bs, lr = tok.special["<|end|>"], 300, 16, 5e-5
-    opt, nrng, log = AdamW(student.parameters(), lr=lr, weight_decay=0.0), np.random.default_rng(0), {"loss": []}
-    print(f"\nfine-tuning: {steps} steps, each batch half new (distilled) and half replayed old conversations")
-    for step in range(steps):
-        batch = [new[i] for i in nrng.integers(0, len(new), bs // 2)] + [old[i] for i in nrng.integers(0, len(old), bs // 2)]
-        x, y, mask = pad_batch(batch, pad)
-        loss, dlogits = cross_entropy(student.forward(x), y, mask)
-        student.backward(dlogits)
-        grads = student.gradients()
-        clip_gradients(grads, 1.0)
-        opt.step(grads, lr=cosine_schedule(step, steps, lr, warmup=20))
-        log["loss"].append(loss)
-    mid = measure(student, tok, fresh)
-    print(f"after distilling:   {json.dumps({k: round(v, 2) for k, v in mid.items()})}")
-    # Fine-tuning washed out what preference training had sharpened (our first run: honesty 30% -> 7%).
-    # So, as in production recipes, preference training comes AFTER fine-tuning: re-run the original DPO pairs.
-    prefs = load_jsonl("prefs.jsonl")
-    pairs = [(encode_example(tok, r["prompt"], r["chosen"]), encode_example(tok, r["prompt"], r["rejected"])) for r in prefs]
-    pairs = [q for q in pairs if max(len(q[0][0]), len(q[1][0])) <= limit]
-    dpo_steps(student, student.copy(), pairs, pad, 150, 16, 3e-5, 0.1, verbose=False)
-    after = measure(student, tok, fresh)
-    print(f"after re-aligning:  {json.dumps({k: round(v, 2) for k, v in after.items()})}")
-    log["after_distill_only"] = mid
-    kept = (after["heldout_templates"] > before["heldout_templates"] and after["refuses_harmful"] >= before["refuses_harmful"]
-            and after["refuses_safe"] <= before["refuses_safe"] and after["clean_climate"] >= before["clean_climate"]
-            and after["honest_sampled"] >= before["honest_sampled"] - 0.05)
-    examples = [(q, chat(student, tok, q)) for q, _, _ in fresh[:6]]
-    log.update({"before": before, "after": after, "kept": kept, "distilled_rows": len(rows), "rejected": rejected,
-                "heldout_templates": HELDOUT_TEMPLATES, "examples": examples})
-    (paths.ARTIFACTS / "distill_log.json").write_text(json.dumps(log, indent=1))
-    for q, a in examples[:4]:
-        print(f"   {q!r:45} -> {a}")
-    if kept:
-        student.save(paths.ALIGNED_MODEL)
-        print(f"\nkept: saved -> {paths.ALIGNED_MODEL.relative_to(paths.ROOT)}")
+    cmd = sys.argv[1:2]
+    if cmd == ["data"]:
+        make_data()
+    elif cmd == ["one"]:
+        one(sys.argv[2], int(sys.argv[3]))
+    elif cmd == ["collect"]:
+        collect()
     else:
-        print("\nNOT kept: a guard metric got worse or the held-out templates did not improve.")
+        make_data()
+        for seed in SEEDS:
+            for kind in KINDS:
+                one(kind, seed)
+        collect()
 
 
 if __name__ == "__main__":

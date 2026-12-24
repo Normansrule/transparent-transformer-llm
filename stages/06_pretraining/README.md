@@ -6,10 +6,10 @@
 
 <!-- DO -->
 <p align="center">
-<a href="https://Normansrule.github.io/transparent-transformer-llm/#6"><img src="https://img.shields.io/badge/🧪%20try%20it%20live-in%20your%20browser-FFB238?style=for-the-badge" alt="🧪 try it live: in your browser"></a>
+<a href="https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/#6"><img src="https://img.shields.io/badge/🧪%20try%20it%20live-in%20your%20browser-FFB238?style=for-the-badge" alt="🧪 try it live: in your browser"></a>
 <a href="../../classroom/exercises/ex06.py"><img src="https://img.shields.io/badge/✍️%20build%20it-exercise%2006-6FE3B4?style=for-the-badge" alt="✍️ build it: exercise 06"></a>
 <a href="../../notebooks/06_pretraining.ipynb"><img src="https://img.shields.io/badge/📓%20the%20code,%20run-notebook-5CC8FF?style=for-the-badge" alt="📓 the code, run: notebook"></a>
-<br><sub>go deeper: <a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/math/02-gradient-descent.md">📐 the math</a> &middot; <a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/angles/03-next-token-prediction.md">🔭 other angles</a> &middot; <a href="https://Normansrule.github.io/transparent-transformer-llm/3d.html#landscape">🧊 in 3D</a> &middot; <a href="https://Normansrule.github.io/transparent-transformer-llm/train.html">🏋️ train your own</a> &middot; <a href="https://Normansrule.github.io/transparent-transformer-llm/flashcards.html#training">📇 flashcards</a> &middot; <a href="https://colab.research.google.com/github/Normansrule/transparent-transformer-llm/blob/main/notebooks/06_pretraining.ipynb">▶ Colab</a></sub>
+<br><sub>go deeper: <a href="https://github.com/YOUR_GITHUB_USERNAME/transparent-transformer-llm/blob/main/math/02-gradient-descent.md">📐 the math</a> &middot; <a href="https://github.com/YOUR_GITHUB_USERNAME/transparent-transformer-llm/blob/main/angles/03-next-token-prediction.md">🔭 other angles</a> &middot; <a href="https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/3d.html#landscape">🧊 in 3D</a> &middot; <a href="https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/train.html">🏋️ train your own</a> &middot; <a href="https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/flashcards.html#training">📇 flashcards</a> &middot; <a href="https://colab.research.google.com/github/YOUR_GITHUB_USERNAME/transparent-transformer-llm/blob/main/notebooks/06_pretraining.ipynb">▶ Colab</a></sub>
 </p>
 <!-- /DO -->
 

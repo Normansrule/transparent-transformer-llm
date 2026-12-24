@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assembly Line · Concept A</title>
+<meta name="description" content="Concept A for Transparent Transformer: one sentence carried through a language model as real tensors on a conveyor belt.">
+<meta name="color-scheme" content="dark">
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="concepts.css">
+<link rel="stylesheet" href="assembly.css">
+</head>
+<body>
+<a class="skip" href="#line">Skip to the line</a>
+<header class="bar">
+  <a class="mark" href="index.html" aria-label="Transparent Transformer concepts">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 11h12M16 11v11" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+    <span>Transparent Transformer</span>
+  </a>
+  <nav aria-label="Concepts"><a href="../learn/index.html">Course map</a><a href="assembly.html" aria-current="page">A · Assembly line</a><a href="glass.html">B · Glass</a><a href="textbook.html">C · Textbook</a><a href="steps.html">Every step</a><a href="scale.html">Scale</a><a href="workshop.html">Workshop</a><a href="species.html">Field guide</a></nav>
+</header>
+
+<main>
+  <section class="hero" aria-labelledby="h">
+   <div class="hero-text">
+    <h1 id="h"><span class="h-a">One sentence.</span> <span class="h-b">Every number</span> <span class="h-c">it becomes.</span></h1>
+    <p class="lede">A real language model, taken apart like a factory line. Each crate on the belt is the actual tensor at that point: open any of them to see its shape, its equation and every value inside.</p>
+    <form class="ask" id="ask" autocomplete="off">
+      <label for="prompt" class="sr-only">Sentence to send down the line</label>
+      <input id="prompt" name="prompt" value="What is the weather in Los Angeles?" maxlength="120" spellcheck="false">
+      <button class="run press" type="submit"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l11 7-11 7z"/></svg><span>Run the line</span></button>
+    </form>
+    <p class="status" id="status" aria-live="polite">Loading the lesson model, 153,344 parameters…</p>
+   </div>
+   <figure class="tape" id="tape" aria-label="The sentence as tokens, each with its row of 64 numbers"></figure>
+  </section>
+
+  <section class="line-wrap" aria-labelledby="line-h">
+    <div class="sec-head">
+      <h2 id="line-h">The main line</h2>
+      <p>Left to right, the way the data moves. The return belt underneath is why answers come out one token at a time.</p>
+    </div>
+    <ol class="line" id="line" aria-label="Pipeline stations"></ol>
+    <div class="return" aria-hidden="true"><svg viewBox="0 0 1000 40" preserveAspectRatio="none"><path d="M990 4 V24 H10 V4" /></svg><span>New token appended · run again</span></div>
+  </section>
+
+  <section class="answer-wrap" aria-labelledby="ans-h">
+    <div class="sec-head">
+      <h2 id="ans-h">What came off the line</h2>
+      <p>Each token was the most likely next piece (greedy decoding, temperature 0). Pick one to see what it beat, and to load it into the sampler's dials below.</p>
+    </div>
+    <div class="answer" id="answer"></div>
+    <div class="cands" id="cands" aria-live="polite"></div>
+  </section>
+
+  <section class="dials" aria-labelledby="dials-h">
+    <div class="sec-head">
+      <h2 id="dials-h">The sampler's dials</h2>
+      <p>Greedy decoding always takes the top token. Chat models usually roll weighted dice instead. Turn the three dials and watch the real distribution reshape, then sample whole answers.</p>
+    </div>
+    <div class="dials-grid">
+      <div class="knobs">
+        <label class="knob" style="--c: var(--st-softmax)"><span>Temperature <span class="k" data-t="\tau"></span><output id="t-v" class="num">1.00</output></span><input type="range" id="temp" min="0" max="2" step="0.05" value="1"></label>
+        <label class="knob" style="--c: var(--st-head)"><span>Top-k<output id="k-v" class="num">off</output></span><input type="range" id="topk" min="0" max="40" step="1" value="0" aria-describedby="k-help"></label>
+        <p class="help" id="k-help">0 means off: every token stays in the draw.</p>
+        <label class="knob" style="--c: var(--st-block1)"><span>Top-p<output id="p-v" class="num">1.00</output></span><input type="range" id="topp" min="0.05" max="1" step="0.05" value="1"></label>
+        <div class="presets" role="group" aria-label="Presets"><button type="button" class="press" data-preset="0,0,1">Greedy</button><button type="button" class="press" data-preset="0.7,0,0.9">Careful</button><button type="button" class="press" data-preset="1,0,1">Plain sampling</button><button type="button" class="press" data-preset="1.6,0,1">Wild</button></div>
+        <div class="sample-row"><label class="seed">Seed <input type="number" id="seed" value="1" min="0" max="9999"></label><button type="button" class="run press" id="sample"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1.3"/><circle cx="15" cy="15" r="1.3"/><circle cx="15" cy="9" r="1.3"/><circle cx="9" cy="15" r="1.3"/></svg><span>Sample an answer</span></button></div>
+        <dl class="eqs">
+          <dt>Temperature</dt><dd><span class="k" data-t="p_v = \dfrac{e^{z_v/\tau}}{\sum_u e^{z_u/\tau}}"></span><br>Below 1 sharpens the odds, above 1 flattens them.</dd>
+          <dt>Top-k</dt><dd>Keep the <span class="k" data-t="k"></span> highest scores, set the rest to <span class="k" data-t="-\infty"></span>, softmax again (Fan et al. 2018).</dd>
+          <dt>Top-p</dt><dd>Keep the smallest set of top tokens whose probabilities add up to at least <span class="k" data-t="p"></span>, renormalise (nucleus sampling, Holtzman et al. 2020).</dd>
+        </dl>
+      </div>
+      <div class="dist" id="dist" aria-live="polite"></div>
+    </div>
+    <div class="sampled" id="sampled"></div>
+  </section>
+
+  <section class="close" aria-labelledby="close-h">
+    <div class="sec-head">
+      <h2 id="close-h">Inside <span id="close-name">block 0</span></h2>
+      <div class="seg" role="group" aria-label="Which block to open"><button type="button" class="press" data-block="0" aria-pressed="true">Block 0</button><button type="button" class="press" data-block="1" aria-pressed="false">Block 1</button></div>
+    </div>
+    <p class="sub">Attention lets each token pull information from earlier tokens; the multi-layer perceptron (MLP) then reworks each token on its own. Both <em>add</em> to the stream instead of replacing it. Crate sizes are to scale: the MLP really is four times wider.</p>
+    <ol class="cell" id="cell" aria-label="Operations inside the block"></ol>
+  </section>
+
+  <footer class="foot">
+    <p>References for the sampler: Fan, Lewis and Dauphin (2018), <cite>Hierarchical Neural Story Generation</cite>, <a href="https://arxiv.org/abs/1805.04833">arXiv:1805.04833</a> (top-k); Holtzman et al. (2020), <cite>The Curious Case of Neural Text Degeneration</cite>, <a href="https://arxiv.org/abs/1904.09751">arXiv:1904.09751</a> (top-p). Both are implemented in <code>engine.js</code> exactly as in <code>transparent_transformer/sampling.py</code>.</p>
+    <p>Concept A of three for Phase 0. Lesson model: 2 blocks, 4 heads, d<sub>model</sub> = 64, vocabulary of 768 byte-pair tokens, trained by <code>transparent_transformer</code> in NumPy. Every tensor is computed live in your browser by <code>engine.js</code> and re-derived by a second, independent implementation; the Inspector prints the difference.</p>
+  </footer>
+</main>
+
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../model.js"></script>
+<script defer src="../engine.js"></script>
+<script defer src="trace.js"></script>
+<script defer src="inspector.js"></script>
+<script defer src="assembly.js"></script>
+</body>
+</html>

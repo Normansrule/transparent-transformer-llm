@@ -1,0 +1,109 @@
+---
+// Track D, stage 7: the MLP block. 256 hidden neurons per token, GELU, and what happens when neurons, whole MLPs or
+// the bend itself are taken away (tb.js TB.forward). Numbers in the prose are computed at build time.
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Sym from "../components/Sym.astro";
+import Quiz from "../components/Quiz.astro";
+import { pyMethod, model } from "../lib/data.js";
+
+const S = "What is the weather in Los Angeles?";
+const M = model(), tr = M.Trace.run(S), T = tr.T, ids = tr.ids, FF = tr.FF;
+const pct = (p: number) => (p * 100).toFixed(1) + "%";
+const base = M.TB.forward(ids), top = base.top[0];
+const all = (l: number) => new Set(Array.from({ length: FF }, (_, k) => k));
+const noMlp = M.TB.forward(ids, { offNeurons: { 0: all(0), 1: all(1) } });
+const relu = M.TB.forward(ids, { act: "relu" }), lin = M.TB.forward(ids, { act: "none" });
+const u0 = Array.from(tr.byId["L0.mlp_pre"].data.slice((T - 1) * FF, T * FF)) as number[];
+const positive = u0.filter(v => v > 0).length;
+const g1 = Array.from(tr.byId["L1.mlp_act"].data.slice((T - 1) * FF, T * FF)) as number[];
+const order1 = g1.map((_, k) => k).sort((a, b) => g1[b] - g1[a]);
+const off10 = M.TB.forward(ids, { offNeurons: { 1: new Set(order1.slice(0, 10)) } });
+const tok = (s: string) => s.replace(/^ /, "␣");
+const code = ["# class MLP (transparent_transformer/layers.py)", pyMethod("transparent_transformer/layers.py", "MLP", "__init__"), "", pyMethod("transparent_transformer/layers.py", "MLP", "forward"), "", "",
+  "# class GELU", pyMethod("transparent_transformer/layers.py", "GELU", "forward")].join("\n");
+const quiz = [
+  { q: "What does the MLP block look at?", options: ["Each token on its own, one row at a time", "All tokens at once, like attention", "Only the last token", "The bytes of the text"], answer: 0,
+    why: "The same two matrices are applied to every row separately. Moving information between tokens is attention's job; the MLP transforms what each token already holds." },
+  { q: "Why is there a GELU between the two matrices?", options: ["Without a bend, two matrices in a row are just one matrix, so the block could only compute straight-line functions", "To make the numbers positive", "To normalise each row", "To pick the next token"], answer: 0,
+    why: `x W₁ W₂ = x (W₁ W₂): stacking linear maps adds nothing. In this model, removing the bend changes the next-token chance of "${tok(top.piece)}" from ${pct(top.p)} to ${pct(lin.probs[top.id])}.` },
+  { q: `Switching off the 10 most active neurons of block 1 moves "${tok(top.piece)}" from ${pct(top.p)} to ${pct(off10.probs[top.id])}. Switching off both MLPs entirely makes the top guess "${noMlp.top[0].piece}". What does that suggest?`, options: ["The knowledge is spread over many neurons; no single one is essential, but the layer as a whole is", "Neuron 0 holds the answer", "The MLP is not needed", "Attention does all the work"], answer: 0,
+    why: `Few neurons matter much on their own, yet without the MLPs the model gives up and ends its reply at once (${pct(noMlp.top[0].p)} on <|end|>).` },
+  { q: "How many parameters does one MLP block of the lesson model have?", options: ["64 × 256 + 256 + 256 × 64 + 64 = 33,088", "256", "64 × 64 = 4,096", "256 × 256 = 65,536"], answer: 0,
+    why: "Up: a 64 × 256 matrix and 256 biases. Down: a 256 × 64 matrix and 64 biases. Two blocks hold 66,176 of the model's 153,344 parameters." },
+];
+---
+<Textbook id="mlp" hl="The MLP block:" rest="widen, bend, narrow" description="Track D, stage 7: the multi-layer perceptron inside each block of the real lesson model, its 256 GELU neurons, and what happens when you take them away." minutes={13} needs="stage 6; lesson C1 helps" syms={["d", "d_ff", "mlp", "gelu", "xhat", "x"]} scripts={["js/play.js", "js/d-mlp.js"]}>
+  <TbAngle k="intuition">
+    <p>Attention moves information between tokens. The second half of each block, the <strong class="hl">MLP</strong> (multi-layer perceptron, the same kind of network as in lesson C1), then works on each token by itself. It widens the token's 64 numbers to <Sym k="d_ff" t={String.raw`d_{\text{ff}} = 256`} /> hidden neurons, bends each one with <strong class="hl">GELU</strong> (Gaussian Error Linear Unit), and mixes them back down to 64, which are added to the stream.</p>
+    <p>Each hidden neuron is a weighted sum of the token's numbers, like the neurons that learned AND and XOR. For <code>&lt;|assistant|&gt;</code> in block 0, {positive} of the 256 sums are positive. GELU lets those through nearly unchanged and squashes the negative ones close to zero, so each neuron acts like a soft switch.</p>
+    <p>No single neuron holds the answer: switching off the 10 strongest in block 1 only moves <code>{tok(top.piece)}</code> from {pct(top.p)} to {pct(off10.probs[top.id])}. But take both MLPs away and the model's best guess becomes <code>{noMlp.top[0].piece}</code> at {pct(noMlp.top[0].p)}: it stops before saying anything.</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <p>The 256 hidden neurons of one token, before GELU (outline) and after (filled), and the same 256 values placed on the GELU curve. Pick the block and the token.</p>
+    <div class="explorer">
+      <form class="own" id="own" autocomplete="off"><label for="own-in" class="sr-only">Your own sentence</label><input id="own-in" value={S} maxlength="120" spellcheck="false"><button type="submit">Use my sentence</button><p class="own-status" id="own-status" aria-live="polite"></p></form>
+      <div class="controls" role="group" aria-label="Which block"><div class="seg" role="group" aria-label="Block"><span class="seg-l">Block</span><button type="button" data-l="0" aria-pressed="true">0</button><button type="button" data-l="1" aria-pressed="false">1</button></div></div>
+      <div class="follow" id="toks" role="group" aria-label="Which token"></div>
+      <h3 class="pic-h">256 neurons</h3>
+      <canvas id="neurons" width="720" height="200" role="img" aria-label="256 hidden neuron values before and after GELU"></canvas>
+      <p class="status" id="n-cap"></p>
+      <div class="grid2">
+        <div><h3 class="pic-h">On the GELU curve</h3><canvas id="curve" width="340" height="240" role="img" aria-label="The GELU curve with this token's 256 neuron values marked on it"></canvas></div>
+        <div><h3 class="pic-h">Strongest neurons</h3><div class="bars" id="topn"></div></div>
+      </div>
+      <h3 class="pic-h">As the answer is written</h3>
+      <p class="pic-sub">Press Play: the lesson model writes its answer one token at a time. Each new row is that token's 256 neurons in the block above, left to right: deeper pink for a stronger output, pale blue for the small negative dip GELU allows (at most about −0.17). The rows above the grey line are the question. Watch which neurons light up for which words.</p>
+      <div class="row-btns"><button type="button" class="btn primary press" id="fire-play">Play the answer</button></div>
+      <canvas id="fire" width="720" height="260" role="img" aria-labelledby="fire-cap"></canvas>
+      <p class="status" id="fire-cap" aria-live="polite"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>For the layer-normalised stream <Sym k="xhat" t={String.raw`\hat{X}'`} /> <span class="num">(11 × 64)</span>:</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`U = \hat{X}' W_1 + b_1`} label="U equals X hat prime times W 1 plus b 1" /><p>Widen <span class="shape">64 → 256</span>. Each column of <Eq inline t="W_1" /> is one neuron.</p></li>
+      <li><Eq t={String.raw`G = \mathrm{GELU}(U), \qquad \mathrm{GELU}(u) \approx \tfrac{1}{2}\, u \left(1 + \tanh\!\left[\sqrt{2/\pi}\,\big(u + 0.044715\, u^{3}\big)\right]\right)`} label="G equals GELU of U, the tanh approximation" /><p>Number by number. Large positive <Eq inline t="u" /> pass almost unchanged; large negative ones become almost 0; the lowest value GELU can give is about −0.17.</p></li>
+      <li><Eq t={String.raw`m = G W_2 + b_2, \qquad x^{(\ell+1)} = x' + m`} label="m equals G times W 2 plus b 2; the stream becomes x prime plus m" /><p>Narrow <span class="shape">256 → 64</span> and add to the stream.</p></li>
+    </ol>
+    <p>Why the bend matters: without it, <Eq inline t={String.raw`(\hat{X} W_1) W_2 = \hat{X} (W_1 W_2)`} />, one matrix, which can only compute straight-line functions; XOR in lesson C1 needed exactly this kind of hidden layer.</p>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>From Every step: the most active hidden neuron of the last token, its GELU, the way back to 64 numbers, and the residual add.</p>
+    <div class="tb-steps" id="hand"></div>
+    <p class="ok-line" id="hand-ok"></p>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>From <code>transparent_transformer/layers.py</code>: two linear layers with a GELU between them.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Change the bend, switch whole MLPs off, or silence the most active neurons, and the model runs again. Grey bars are the real model.</p>
+    <div class="try">
+      <div class="head-toggles">
+        <label class="lbl" for="act">Bend<select id="act"><option value="gelu">GELU (the real model)</option><option value="relu">ReLU: max(0, u)</option><option value="none">None: no bend at all</option></select></label>
+        <fieldset><legend>Switch off</legend><label class="toggle"><input type="checkbox" id="off0"><span>block 0 MLP</span></label><label class="toggle"><input type="checkbox" id="off1"><span>block 1 MLP</span></label></fieldset>
+      </div>
+      <label class="lbl" for="kill"><span>In block 1, silence the <b id="kill-v">0</b> neurons most active on the last token</span><input type="range" id="kill" min="0" max="256" step="1" value="0"></label>
+      <div class="bars" id="abl" aria-live="polite"></div>
+      <p class="note" id="abl-note"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="mlp" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Hendrycks, D. and Gimpel, K. (2016). <cite>Gaussian Error Linear Units (GELUs)</cite>. <a href="https://arxiv.org/abs/1606.08415">arXiv:1606.08415</a></li>
+    <li>Vaswani, A. et al. (2017). <cite>Attention Is All You Need</cite>. Section 3.3, position-wise feed-forward networks. <a href="https://arxiv.org/abs/1706.03762">arXiv:1706.03762</a></li>
+    <li>Geva, M. et al. (2021). <cite>Transformer Feed-Forward Layers Are Key-Value Memories</cite>. EMNLP. <a href="https://arxiv.org/abs/2012.14913">arXiv:2012.14913</a></li>
+    <li>Rumelhart, D., Hinton, G. and Williams, R. (1986). <cite>Learning representations by back-propagating errors</cite>. Nature 323. Hidden layers and nonlinearity.</li>
+  </ol>
+</Textbook>

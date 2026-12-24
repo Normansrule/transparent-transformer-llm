@@ -208,7 +208,7 @@ That is `np.add.at(dtok, ids, dout)` in [`embedding.py`](../transparent_transfor
 | output layer | 0 (tied) | 0 |
 | **total** | $`Vd + Cd + N_L(\dots) + 2d`$ | **153,344** |
 
-The same formula with GPT-2 small's sizes ($`V = 50{,}257`$, $`C = 1{,}024`$, $`d = 768`$, $`N_L = 12`$, $`d_{ff} = 3{,}072`$) gives 124,439,808, its published size ([parameters explorer](https://Normansrule.github.io/transparent-transformer-llm/parameters.html)).
+The same formula with GPT-2 small's sizes ($`V = 50{,}257`$, $`C = 1{,}024`$, $`d = 768`$, $`N_L = 12`$, $`d_{ff} = 3{,}072`$) gives 124,439,808, its published size ([parameters explorer](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/parameters.html)).
 
 ## 4.10 How much computation: the "6 × parameters" rule
 

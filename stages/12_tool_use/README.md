@@ -6,8 +6,8 @@
 
 <!-- DO -->
 <p align="center">
-<a href="https://Normansrule.github.io/transparent-transformer-llm/agent.html"><img src="https://img.shields.io/badge/🔧%20live%20agent-in%20your%20browser-FFB238?style=for-the-badge" alt="🔧 live agent: in your browser"></a>
-<br><sub>go deeper: <a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/math/05-alignment-math.md">📐 the math</a> &middot; <a href="https://github.com/Normansrule/transparent-transformer-llm/blob/main/angles/10-alignment.md">🔭 other angles</a> &middot; <a href="https://Normansrule.github.io/transparent-transformer-llm/flashcards.html#tool-use">📇 flashcards</a> &middot; <a href="https://colab.research.google.com/github/Normansrule/transparent-transformer-llm/blob/main/notebooks/12_tool_use.ipynb">▶ Colab</a></sub>
+<a href="https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/agent.html"><img src="https://img.shields.io/badge/🔧%20live%20agent-in%20your%20browser-FFB238?style=for-the-badge" alt="🔧 live agent: in your browser"></a>
+<br><sub>go deeper: <a href="https://github.com/YOUR_GITHUB_USERNAME/transparent-transformer-llm/blob/main/math/05-alignment-math.md">📐 the math</a> &middot; <a href="https://github.com/YOUR_GITHUB_USERNAME/transparent-transformer-llm/blob/main/angles/10-alignment.md">🔭 other angles</a> &middot; <a href="https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/flashcards.html#tool-use">📇 flashcards</a> &middot; <a href="https://colab.research.google.com/github/YOUR_GITHUB_USERNAME/transparent-transformer-llm/blob/main/notebooks/12_tool_use.ipynb">▶ Colab</a></sub>
 </p>
 <!-- /DO -->
 

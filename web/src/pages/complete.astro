@@ -1,0 +1,119 @@
+---
+// Track E: finish my sentence. A real open model (SmolLM2-360M-Instruct) completes the reader's text and answers
+// questions, run by the course's own NumPy code (transparent_transformer/complete.py) on the reader's computer. The
+// worked numbers below come from the lesson model, run at build time with the browser's own code; nothing about the
+// open model is typed in, because its numbers only exist once it runs on the reader's machine.
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Sym from "../components/Sym.astro";
+import Quiz from "../components/Quiz.astro";
+import { pyMethod } from "../lib/data.js";
+import { M, E, f } from "../lib/found.js";
+
+const Q = "What is the weather in Los Angeles?", END = M.Engine.encode("<|end|>")[0];
+const ids = E.encode(E.formatPrompt(Q)), steps: { piece: string; p: number; top: [string, number][] }[] = [];
+for (let n = 0; n < 24; n++) {
+  const r = M.TB.forward(ids), k = r.top[0].id;
+  if (k === END) break;
+  steps.push({ piece: E.piece(k), p: r.probs[k], top: r.top.slice(0, 5).map((t: any) => [t.piece, t.p]) });
+  ids.push(k);
+}
+const greedy = E.textOf(E.generate("aligned", E.encode(E.formatPrompt(Q)), { temperature: 0, maxNew: 24 }));
+if (!greedy.startsWith(steps.map(s => s.piece).join("").trim().slice(0, 20))) throw new Error("step-by-step greedy differs from Engine.generate");
+const six = steps.slice(0, 6), prod = six.reduce((a, s) => a * s.p, 1), logp = six.reduce((a, s) => a + Math.log(s.p), 0);
+const allLog = steps.reduce((a, s) => a + Math.log(s.p), 0), ppl = Math.exp(-allLog / steps.length);
+const tok = (s: string) => JSON.stringify(s), pc = (v: number) => (100 * v).toFixed(1) + "%";
+const code = ["# transparent_transformer/complete.py, class Completer", pyMethod("transparent_transformer/complete.py", "Completer", "steps")].join("\n");
+const quiz = [
+  { q: "A model gives the next word a chance of 0.9, then 0.8, then 0.5. What chance does it give the three words together?", options: ["0.36", "2.2", "0.5", "0.73"], answer: 0,
+    why: "The chance of a whole text is the product of each word's chance given the words before it: 0.9 × 0.8 × 0.5 = 0.36." },
+  { q: "Why can the lesson model not answer “What is the capital of France?”", options: ["It has 153,344 parameters and only ever read weather chat", "It needs the internet", "Its tokenizer has no capital letters", "Softmax cannot pick place names"], answer: 0,
+    why: "A model only knows what its training text taught it. SmolLM2-360M read about 4 trillion tokens of web, code and maths text; the lesson model read a few thousand weather conversations." },
+  { q: "At temperature 0 the model always takes the likeliest token. What does a higher temperature do?", options: ["Lets less likely tokens win sometimes, so answers vary", "Makes the model smarter", "Makes it faster", "Changes the model's weights"], answer: 0,
+    why: "Temperature reshapes the chances before one is drawn (stage A4). The weights never change." },
+  { q: "The page shows each word's five runners-up. What does a word with a low chance and close runners-up tell you?", options: ["The model was unsure there: several words were nearly as likely", "The word is wrong", "The model ran out of memory", "Nothing"], answer: 0,
+    why: "A low chance with close runners-up is high entropy: the model saw several good ways to go on. Often all of them are fine." },
+];
+---
+<Textbook id="complete" hl="Finish my sentence:" rest="a real model, in the open" description="Track E: SmolLM2-360M, a real open model, run by the course's own NumPy code on your computer, completes your sentences and answers your questions, every word shown with its chance and its runners-up." minutes={12} needs="lesson A4 (softmax); stage 12 (sampling) helps" syms={["p", "tau", "vocab", "ce"]} foot={"The worked numbers come from the lesson model, run at build time and again in your browser. The real model's numbers appear only as it runs on your computer; none are typed in."} scripts={["js/e-complete.js"]}>
+  <TbAngle k="intuition">
+    <p>A language model does one thing: given some text, it gives every token of its vocabulary a <strong class="hl">chance</strong> of coming next. Pick one, add it to the text, ask again. That loop is all that “finishing a sentence” or “answering a question” is.</p>
+    <p>How good the answers are depends on what the model read. The lesson model has 153,344 parameters and read only weather chat, so it answers <em>{Q}</em> with <em>{greedy}</em> and nothing else well. <strong class="hl">SmolLM2-360M-Instruct</strong> (Hugging Face, 2024, Apache 2.0 licence) has 362 million parameters and read about 4 trillion tokens of web pages, code and maths. It can finish “The capital of France is” and explain why the sky is blue.</p>
+    <p>It is the same kind of machine you built in Track D, at a larger size: 32 blocks instead of 2, width 960 instead of 64, 49,152 tokens instead of 768. The course's own NumPy code runs it on your computer (stage E1 shows the parts), and this page shows every token it picks, with its chance and the five tokens that nearly won.</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <p>The loop in motion, on the lesson model in your browser: each token appears shaded by its chance (deeper pink, surer), and the bars show the five likeliest tokens at that step, the winner in colour and the runners-up in grey. The curved lines run from the newest token back to the four earlier tokens it looked at most: its attention row, averaged over every head of both blocks. The thicker the line, the more it looked. The first token is left out of the lines and reported apart, because models of this kind park their spare attention there.</p>
+    <div class="explorer">
+      <div class="row-btns"><button type="button" class="btn primary press" id="pl-go">Play the answer</button><button type="button" class="btn press" id="pl-step">One token</button></div>
+      <div class="cm-stage"><p class="cm-out" id="pl-out" aria-live="polite"></p><canvas class="cm-lines" id="pl-lines" aria-hidden="true"></canvas></div>
+      <div class="bars" id="pl-bars"></div>
+      <p class="status" id="pl-cap"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>Text is a list of tokens <Eq inline t="t_1, \dots, t_n" />. The model gives each next token a chance <Sym k="p" t="p" />, the softmax of its scores (stage A4):</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`p(t_1, \dots, t_n) = \prod_{i=1}^{n} p(t_i \mid t_1, \dots, t_{i-1})`} label="the chance of the whole text is the product over i of the chance of t i given all tokens before it" /><p>The chance of a whole text is the product of each token's chance, given everything before it.</p></li>
+      <li><Eq t={String.raw`t_{i} = \arg\max_{t}\, p(t \mid t_{<i}) \quad\text{or}\quad t_i \sim \mathrm{softmax}(z / \tau)`} label="the next token is the likeliest one, or is drawn from the softmax of the scores over tau" /><p>Greedy picks the likeliest token; sampling draws one with temperature <Sym k="tau" t={String.raw`\tau`} />, so answers can vary.</p></li>
+      <li><Eq t={String.raw`\text{perplexity} = \exp\!\Big(-\tfrac{1}{n}\sum_{i} \log p(t_i \mid t_{<i})\Big)`} label="perplexity is e to the minus average log chance" /><p>Perplexity: how many equally likely choices the model was weighing, on average, per token. 1 means certain.</p></li>
+    </ol>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>The lesson model answering <em>{Q}</em>, greedy, one token at a time. The first six tokens:</p>
+    <div class="tbl-wrap"><table class="tbl hand-t"><thead><tr><th scope="col">step</th><th scope="col">token</th><th scope="col">its chance</th><th scope="col">runner-up</th></tr></thead>
+      <tbody>{six.map((s, i) => <tr><td>{i + 1}</td><td>{tok(s.piece)}</td><td>{f(s.p, 4)}</td><td>{tok(s.top[1][0])} {f(s.top[1][1], 4)}</td></tr>)}</tbody></table></div>
+    <ol class="walk">
+      <li><b>Multiply.</b> The six chances multiply to {f(prod, 4)}: the lesson model's chance of starting its answer exactly this way.</li>
+      <li><b>Add logs instead.</b> Their natural logs add to {f(logp, 4)}, the same thing without the numbers shrinking towards zero over long texts.</li>
+      <li><b>The whole answer.</b> {steps.length} tokens, perplexity {f(ppl, 3)}: the lesson model is nearly certain of every word of its one favourite answer.</li>
+    </ol>
+    <p class="ok-line" id="hand-ok"></p>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>The loop the server runs for every request: one forward pass over your text, then one pass per new token with the key/value cache (stage 12), recording each chance and the five runners-up.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Type the start of a sentence, or a question. With the real model running on your computer the answer comes from SmolLM2-360M; without it, from the lesson model, and the page says which. Click or tab to any word to see what nearly won, and the lines show which earlier words it looked at.</p>
+    <div class="try">
+      <details class="cm-setup" id="cm-setup"><summary>Run the real model on your computer (once: about 720 MB)</summary>
+        <pre class="code" tabindex="0"><code>python -m transparent_transformer.open_model fetch HuggingFaceTB/SmolLM2-360M-Instruct
+python -m transparent_transformer.complete serve</code></pre>
+        <p>For better answers, add the larger SmolLM2-1.7B-Instruct (about 3.4 GB; expect roughly 2 to 3 tokens a second on a laptop, five times slower than 360M) and serve both; a <b>Model</b> switch then appears here. <code>--lowmem</code> leaves the weights in their 16-bit file and converts each matrix only when it is used, so both fit in less memory.</p>
+        <pre class="code" tabindex="0"><code>python -m transparent_transformer.open_model fetch HuggingFaceTB/SmolLM2-1.7B-Instruct
+python -m transparent_transformer.complete serve --model models/SmolLM2-360M-Instruct --model models/SmolLM2-1.7B-Instruct --lowmem</code></pre>
+        <p>The server listens on your computer only (127.0.0.1, port 8765) and sends nothing anywhere. Then press <b>Check again</b>.</p>
+      </details>
+      <p class="status" id="cm-model" aria-live="polite"></p>
+      <div class="seg wrap" id="cm-models" role="group" aria-label="Model" hidden></div>
+      <div class="seg wrap" role="group" aria-label="Mode"><span class="seg-l">Mode</span><button type="button" data-mode="complete" aria-pressed="true">Finish my sentence</button><button type="button" data-mode="answer" aria-pressed="false">Answer my question</button></div>
+      <form class="own" id="cm-form" autocomplete="off"><label for="cm-in" class="sr-only">Your text</label><input id="cm-in" value="The capital of France is" maxlength="300" spellcheck="false"><button type="submit" id="cm-go">Go</button></form>
+      <div class="sliders">
+        <label class="lbl" for="cm-t"><span>temperature <Eq inline t={String.raw`\tau`} /> = <b id="v-cm-t"></b></span><input type="range" id="cm-t" min="0" max="1.5" step="0.05" value="0"></label>
+        <label class="lbl" for="cm-n"><span>at most <b id="v-cm-n"></b> tokens</span><input type="range" id="cm-n" min="8" max="120" step="1" value="40"></label>
+      </div>
+      <label class="toggle cm-end"><input type="checkbox" id="cm-end" checked><span>Stop at the end of the sentence (Finish my sentence mode)</span></label>
+      <div class="row-btns"><button type="button" class="btn press" id="cm-stop" disabled>Stop</button><button type="button" class="btn press" id="cm-check">Check again</button></div>
+      <div class="cm-stage"><p class="cm-out" id="cm-out" aria-live="polite"></p><canvas class="cm-lines" id="cm-lines" aria-hidden="true"></canvas></div>
+      <canvas id="cm-spark" width="720" height="90" role="img" aria-labelledby="cm-cap"></canvas>
+      <p class="status" id="cm-cap"></p>
+      <div class="bars" id="cm-bars"></div>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="complete" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Allal, L. B. et al. (2025). <cite>SmolLM2: When Smol Goes Big, Data-Centric Training of a Small Language Model</cite>. <a href="https://arxiv.org/abs/2502.02737">arXiv:2502.02737</a></li>
+    <li>Shannon, C. E. (1951). <cite>Prediction and Entropy of Printed English</cite>. Bell System Technical Journal 30.</li>
+    <li>Holtzman, A. et al. (2020). <cite>The Curious Case of Neural Text Degeneration</cite>. ICLR. <a href="https://arxiv.org/abs/1904.09751">arXiv:1904.09751</a></li>
+  </ol>
+</Textbook>

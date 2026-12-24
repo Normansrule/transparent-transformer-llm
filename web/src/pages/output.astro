@@ -1,0 +1,157 @@
+---
+// Track D, stage 13: final output. The tool-use model of stage 12 inside a harness with the six parts Sebastian Raschka
+// names in "Components of a Coding Agent" (2026): context, cache, tools, compaction, memory, subagents. Every number
+// below comes from running docs/agent_harness.js at build time; transparent_transformer/agent_harness.py is the
+// reference and tests/test_agent_harness.py checks they agree turn by turn.
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Sym from "../components/Sym.astro";
+import Quiz from "../components/Quiz.astro";
+import { pyMethod, model } from "../lib/data.js";
+
+const M = model(), E = M.Engine, A = M.ToolAgent, H = M.AgentHarness, CTX = E.config.context_length;
+const PARTS = H.PARTS as string[];
+const NAMES: Record<string, string> = { context: "Context", cache: "Cache", tools: "Tool gate", compact: "Compaction", memory: "Memory", subagents: "Subagents" };
+const run = (off: string[]) => { const s = H.session(E, A, { off }); return (H.DEMO as string[]).map(q => s.ask(q)); };
+const all = run([]), offs: Record<string, any[]> = Object.fromEntries(PARTS.map(p => [p, run([p])]));
+const deg = (c: string) => parseInt(A.weather(c), 10);
+const truth = [
+  (a: string) => a.includes("Los Angeles") && a.includes(`${deg("Los Angeles")} degrees`),
+  (a: string) => a.includes("Tokio") && a.includes(`${deg("Tokio")} degrees`),
+  (a: string) => a === `${deg("Tokio")} F is ${A.celsius(String(deg("Tokio")))}.`,
+  (a: string) => a.startsWith(deg("Cairo") > deg("Paris") ? "Cairo is warmer" : "Paris is warmer"),
+];
+const score = (turns: any[]) => turns.filter((t, k) => truth[k](t.answer)).length;
+if (score(all) !== 4) throw new Error("the demo session no longer answers 4 of 4 with every part on");
+const sum = (turns: any[], k: string) => turns.reduce((a, t) => a + t[k], 0);
+const allPlain = sum(all, "plain"), allCached = sum(all, "cached");
+const [t1, t2, t3, t4] = all;
+const offAns = (p: string, k: number) => offs[p][k].answer as string;
+const bare = (x: string) => x.replace(/[.?]$/, "");
+const noCompact = offs.compact, overflow = Math.max(...noCompact.map((t: any) => t.max_prompt));
+const toolsInPrompt = E.encode(" tools: weather(city), celsius(F). ").length;
+
+// by hand: turn 2, "What about Tokio?"
+const s2 = t2.steps, c1 = s2[0], c2 = s2[1];
+const piecesOf = (ids: number[]) => ids.map((id: number) => E.piece(id));
+const mem1 = t1.memory, repairedFrom = c1.repaired_from as string;
+const ed = A.editDistance(repairedFrom.toLowerCase(), "tokio"), edN = Math.max(repairedFrom.length, 5);
+const h = [..."Tokio"].reduce((a, ch, i) => a + ch.codePointAt(0)! * (i + 1), 0);
+const reuse2 = c2.windows[0].reused, g1 = c1.windows.length, g2 = c2.windows.length;
+const kv1: any[] = [], kv2: any[] = [];
+const seq1 = c1.ids.concat(c1.gen.map((x: any) => x.id).filter((id: number) => id !== E.encode("<|end|>")[0])).slice(-CTX);
+M.TB.forward(seq1, { model: "tools", kv: kv1 }); M.TB.forward(c2.ids, { model: "tools", kv: kv2 });
+let kvGap = 0; const D = E.config.d_model;
+for (let l = 0; l < 2; l++) for (let t = 0; t < reuse2; t++) for (let j = D; j < 3 * D; j++) kvGap = Math.max(kvGap, Math.abs(kv1[l][t * 3 * D + j] - kv2[l][t * 3 * D + j]));
+if (kvGap !== 0) throw new Error("cached keys and values differ: " + kvGap);
+const call1 = t1.steps[0], T1 = call1.n_prompt, G1 = call1.windows.length;
+const plainCall1 = call1.plain, cachedCall1 = call1.cached;
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const code = ["# class Session (transparent_transformer/agent_harness.py)", pyMethod("transparent_transformer/agent_harness.py", "Session", "call"), "",
+  pyMethod("transparent_transformer/agent_harness.py", "Session", "ask")].join("\n");
+const quiz = [
+  { q: "Without the memory part, \"And in Celsius?\" gets a nonsense answer. Why?", options: ["The model only ever sees the prompt of this call; it remembers nothing from earlier turns", "The model forgot the number after a few seconds", "The Celsius tool is broken", "The question has a typo"], answer: 0,
+    why: `Each call starts from nothing. With memory on, the harness rewrites the question to "${t3.asked}", a question the model was trained on.` },
+  { q: `Switching the cache off changes how many answers in the demo session?`, options: ["None: the same tokens come out, only the work changes", "All of them", "Only the first", "Only the comparison"], answer: 0,
+    why: `A key/value cache reuses rows that are already computed and come out bit for bit the same (largest gap ${kvGap}). Here it cuts ${allPlain.toLocaleString("en")} positions through the model to ${allCached}.` },
+  { q: "With compaction off, old turns are pasted in front of each question. What goes wrong?", options: [`The prompt grows past the ${CTX}-token window, so the start is cut off, and the cache stops helping because every token changes position`, "The model gets slower but answers the same", "The tools stop working", "Nothing; more context is always better"], answer: 0,
+    why: `The longest prompt reaches ${overflow} tokens. The model sees only the last ${CTX}, and the answer to "What about Tokio?" becomes "${offAns("compact", 1)}".` },
+  { q: `Who wrote "${t4.answer}"?`, options: ["The harness, from two subagents' tool results compared in code", "The model, in one call", "The weather tool", "A bigger model"], answer: 0,
+    why: "Each subagent asked one trained question with only the weather tool and at most 2 calls. The comparison is one line of code, so it cannot be a guess." },
+  { q: `The model wrote <tool>weather ${repairedFrom}</tool> for "What about Tokio?". What does the tool gate do?`, options: ["Replaces the argument with the closest name actually in the question, Tokio, before the tool runs", "Runs the tool on the model's argument", "Asks the model again", "Refuses to answer"], answer: 0,
+    why: `An argument must be copied from the question. Without the gate the tool runs on "${repairedFrom}" and the answer quotes ${deg(repairedFrom)} degrees for Tokio, a number for a different name.` },
+];
+const turnLabel = ["LA", "Tokio", "Celsius", "Paris or Cairo"];
+---
+<Textbook id="output" hl="Final output:" rest="the model inside a harness" description="Track D, stage 13: the tool-use model inside a harness with the six parts of a coding agent (context, cache, tools, compaction, memory, subagents), each switched off to see what breaks." minutes={15} needs="stage 12 (sampling); the tool-use lab helps" syms={["ctx", "T", "gen", "reuse", "K", "V"]} scripts={["../agent.js", "../agent_harness.js", "js/play.js", "js/d-output.js"]}>
+  <TbAngle k="intuition">
+    <p>The model is a function: tokens in, one next-token guess out. It has {(153344).toLocaleString("en")} parameters, sees at most <Sym k="ctx" t={String.raw`C = 64`} /> tokens, and remembers nothing between calls. Everything that turns it into an assistant is the software around it, the <strong class="hl">harness</strong>.</p>
+    <p>Sebastian Raschka's <cite>Components of a Coding Agent</cite> (2026) names six parts of the harness around coding models such as Claude Code and Codex. Here are the same six, built around this page's tool-use model from stage 12, which writes <code>&lt;tool&gt;weather Paris&lt;/tool&gt;</code> when it needs a fact:</p>
+    <ol class="parts">
+      <li><b>Context.</b> Facts the harness knows before the model runs. A coding agent reads the repository and its notes; ours knows nicknames, so <q>LA</q> becomes <q>Los Angeles</q>.</li>
+      <li><b>Cache.</b> The part of the prompt that has not changed is not computed again: a <strong class="hl">key/value cache</strong>.</li>
+      <li><b>Tool gate.</b> Every tool call is checked before it runs: a known tool, allowed here, its argument copied from the question.</li>
+      <li><b>Compaction.</b> Old turns are kept out of the prompt, so the window holds what matters now.</li>
+      <li><b>Memory.</b> A few facts (task, city, degrees) turn <q>And in Celsius?</q> into a full question.</li>
+      <li><b>Subagents.</b> A side question goes to a helper with fewer tools and a step limit.</li>
+    </ol>
+    <p>With all six on, the four-turn session below gets {score(all)} of 4 answers right. Switch one off and a specific answer breaks: without context, <q>{bare(offAns("context", 0))}</q>; without memory, <q>{bare(offAns("memory", 2))}</q>; without subagents, the comparison becomes <q>{bare(offAns("subagents", 3))}</q>. Raschka's point holds even at this size: <q>a lot of apparent ‘model quality’ is really context quality.</q></p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <p>The real session, run in your browser by the tool-use model. Switch parts off and the whole session runs again. Pick a turn to see what each part did with it.</p>
+    <div class="explorer">
+      <fieldset class="part-switches"><legend>Harness parts</legend>
+        {PARTS.map((p, k) => <label class="toggle" style={`--pc: var(--p-${p}); --pon: var(--pon-${p})`}><input type="checkbox" data-part={p} checked><span><b>{k + 1}</b>{NAMES[p]}</span></label>)}
+      </fieldset>
+      <p class="status" id="score" aria-live="polite">Every part on: {score(all)} of 4 answers right; {allPlain.toLocaleString("en")} positions through the model without a cache, {allCached} with one.</p>
+      <div class="harness">
+        <ol class="chat" id="chat" aria-label="The session">
+          {all.map((t, k) => <li><button type="button" class="turn" data-t={k} aria-pressed={k === 1 ? "true" : "false"}><span class="you">{t.question}</span><span class="bot">{t.answer}</span></button></li>)}
+        </ol>
+        <ol class="stations" id="stations" aria-live="polite"></ol>
+      </div>
+      <h3 class="pic-h">One turn through the loop</h3>
+      <p class="pic-sub">Press Play to replay the picked turn in order: what each part did, every call to the model, and every tool it ran. The part at work lights up above.</p>
+      <div class="row-btns"><button type="button" class="btn primary press" id="loop-play">Play the turn</button></div>
+      <ol class="loop" id="loop"></ol>
+      <form class="own" id="ask" autocomplete="off"><label for="ask-in" class="sr-only">Ask the agent</label><input id="ask-in" placeholder="Ask another question, for example What about Cairo?" maxlength="80" spellcheck="false"><button type="submit">Ask</button><button type="button" class="ghost-btn" id="reset">Start over</button></form>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>A model call with a prompt of <Sym k="T" t="T" /> tokens that writes <Sym k="gen" t="g" /> tokens (the last one is <code>&lt;|end|&gt;</code>) runs the model <Eq inline t="g" /> times. Run <Eq inline t="k" /> sees the last <Eq inline t="C" /> tokens of the prompt plus what is written so far:</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`w_k = \big(t_1, \dots, t_T, \hat{t}_1, \dots, \hat{t}_{k}\big)_{[-C:]}, \qquad k = 0, \dots, g-1`} label="window k is the last C tokens of the prompt and the first k written tokens" /><p>The window. Anything before the last <Eq inline t="C = 64" /> tokens is invisible to the model.</p></li>
+      <li><Eq t={String.raw`\text{positions without a cache} = \sum_{k=0}^{g-1} \lvert w_k \rvert`} label="without a cache, every run recomputes the whole window" /><p>Every run recomputes every row. For the first call of the session, <Eq inline t={`T = ${T1},\\ g = ${G1}`} />: {plainCall1} positions.</p></li>
+      <li><Eq t={String.raw`\text{positions with a cache} = \sum_{k=0}^{g-1} \big(\lvert w_k \rvert - R_k\big)`} label="with a cache, only rows after the prefix already in the cache are computed" /><p><Sym k="reuse" t="R_k" /> is the longest prefix of <Eq inline t="w_k" /> already in the cache. A row of <Sym k="K" t="K" /> and <Sym k="V" t="V" /> depends only on its own token and the tokens before it (the causal mask), so a shared prefix gives identical rows. Same call: {cachedCall1} positions.</p></li>
+      <li><Eq t={String.raw`\lvert w_{k-1} \rvert = C \;\Rightarrow\; \text{every token moves one position left} \;\Rightarrow\; R_k \approx 0`} label="once the window is full, every token moves one position and nothing is shared" /><p>This model learned one vector per position, so when the window slides every token changes position and the cache is worthless: with compaction off, turn 2 needs {noCompact[1].plain} positions either way.</p></li>
+    </ol>
+    <p>Why the model learned its two tools instead of reading a list: <code>tools: weather(city), celsius(F).</code> is {toolsInPrompt} tokens, a third of the window, on every call. A coding agent's tool list and instructions are thousands of tokens, which is why that stable prefix is cached.</p>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>Turn 2, <q>What about Tokio?</q>, through the harness by hand. Every value is from the run above.</p>
+    <ol class="walk">
+      <li><b>Memory.</b> After turn 1 the working memory holds <code>{JSON.stringify(mem1)}</code>. The question matches <q>What about <i>name</i>?</q> and the task is weather, so the harness asks the model <q>{bare(t2.asked)}?</q></li>
+      <li><b>The model, call 1.</b> {c1.n_prompt} tokens in: <span class="pieces">{piecesOf(c1.ids).map(p => <span class="pc">{p}</span>)}</span>. It writes <code>&lt;tool&gt;weather {repairedFrom}&lt;/tool&gt;</code> in {g1} runs.</li>
+      <li><b>Tool gate.</b> The names in the question are <code>["Tokio"]</code>. <code>{repairedFrom}</code> is not one of them; its edit distance to <code>Tokio</code> is {ed}, or {ed} / {edN} = {(ed / edN).toFixed(3)} per letter, the closest name. The call runs as <code>weather Tokio</code>.</li>
+      <li><b>The tool.</b> The weather tool is a stand-in with a fixed reading per name: <Eq inline t={String.raw`h = \sum_i \text{code}(c_i)\,(i+1)`} /> over the letters of <q>Tokio</q> is {h}, so <Eq inline t={`35 + (${h} \\bmod 70) = ${35 + (h % 70)}`} /> degrees and sky number <Eq inline t={`${h} \\bmod 8 = ${h % 8}`} />: <code>{c1.result}</code>.</li>
+      <li><b>Cache.</b> Call 2's prompt is {c2.n_prompt} tokens. Its first {reuse2} tokens match what is already in the cache (call 1's prompt and the call it wrote), so only {c2.n_prompt - reuse2} are computed on the first run, then 1 per written token. Rerunning both prompts in float64, the cached keys and values of those {reuse2} positions in both blocks differ by exactly {kvGap}.</li>
+      <li><b>The model, call 2.</b> It writes <q>{bare(c2.reply)}</q>. In all, the turn ran {t2.plain} positions without a cache and {t2.cached} with one.</li>
+    </ol>
+    <p class="ok-line" id="hand-ok"></p>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>From <code>transparent_transformer/agent_harness.py</code>, the reference. The browser runs <code>docs/agent_harness.js</code>, and a test checks that both give the same prompts, replies, answers and counts for the session with every part on and with each part off.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Switch each part off in turn. This table was computed when the page was built; run it again here and your browser checks every cell. Positions are with the cache, except in the row where the cache is off.</p>
+    <div class="try">
+            <table class="tbl" id="abl" aria-label="Which answers break with each part off">
+        <thead><tr><th scope="col">Setup</th>{turnLabel.map(l => <th scope="col">{l}</th>)}<th scope="col">Positions</th></tr></thead>
+        <tbody>
+          {[["all", "Every part on", all], ...PARTS.map((p, k) => [p, `${k + 1} ${NAMES[p]} off`, offs[p]])].map(([key, label, turns]: any) =>
+            <tr data-cfg={key}><th scope="row">{label}</th>{turns.map((t: any, k: number) => <td class={truth[k](t.answer) ? "y" : "n"} title={t.answer}><span aria-hidden="true">{truth[k](t.answer) ? "✓" : "✗"}</span><span class="sr-only">{truth[k](t.answer) ? "right" : "wrong"}: </span><small>{t.answer.length > 28 ? t.answer.slice(0, 27) + "…" : t.answer}</small></td>)}<td class="num">{key === "cache" ? sum(turns, "plain") : sum(turns, "cached")}</td></tr>)}
+        </tbody>
+      </table>
+      <div class="row-btns"><button type="button" class="btn primary press" id="rerun">Run all seven in my browser</button></div>
+      <p class="note" id="rerun-out" aria-live="polite"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="output" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Raschka, S. (2026). <cite>Components of a Coding Agent</cite>. Ahead of AI, 4 April 2026. The six parts this lesson follows. <a href="https://magazine.sebastianraschka.com/p/components-of-a-coding-agent">magazine.sebastianraschka.com</a></li>
+    <li>Schick, T. et al. (2023). <cite>Toolformer: Language Models Can Teach Themselves to Use Tools</cite>. NeurIPS. <a href="https://arxiv.org/abs/2302.04761">arXiv:2302.04761</a></li>
+    <li>Yao, S. et al. (2023). <cite>ReAct: Synergizing Reasoning and Acting in Language Models</cite>. ICLR. The call, result, call again loop. <a href="https://arxiv.org/abs/2210.03629">arXiv:2210.03629</a></li>
+    <li>Pope, R. et al. (2023). <cite>Efficiently Scaling Transformer Inference</cite>. MLSys. Key/value caching. <a href="https://arxiv.org/abs/2211.05102">arXiv:2211.05102</a></li>
+  </ol>
+</Textbook>

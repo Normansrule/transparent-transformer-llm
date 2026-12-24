@@ -1,0 +1,178 @@
+---
+// Track E: multi-token prediction. transparent_transformer/mtp.py trains two lamp models of the lamp lesson's size, an
+// ordinary one and one with a second head that guesses the token after next (loss = next + 0.3 x two-ahead), two seeds
+// each, and has the second-head model write by self-speculative decoding. docs/mtp_models.js carries both seed-0 models,
+// every run's learning curve and the recorded test answers. The build reruns mtp.js's speculate on every held-out list
+// and stops if a text or a pass count differs from Python's, or if the ordinary model's greedy text differs.
+import fs from "node:fs";
+import path from "node:path";
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Quiz from "../components/Quiz.astro";
+import { ROOT, pySource } from "../lib/data.js";
+
+const load = (f: string) => fs.readFileSync(path.join(ROOT, f), "utf-8");
+const w: any = {}, mod: any = { exports: {} };
+new Function("window", load("docs/mtp_models.js"))(w);
+new Function("module", "self", load("docs/trainer.js"))(mod, undefined);
+w.Trainer = mod.exports;
+new Function("window", load("web/public/js/reason.js"))(w);
+new Function("window", load("web/public/js/mtp.js"))(w);
+const D = w.MTPDATA, R = w.REASON, MT = w.MTP;
+const N = mod.exports.importJSON(D.models.next).model, M = MT.load(D.models.mtp);
+const run = (kind: string, seed: number) => D.runs.find((r: any) => r.kind === kind && r.seed === seed);
+const [K0, K1] = D.test_k, TR = D.train_k[1], pct = (v: number) => Math.round(100 * v) + "%";
+const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => String(a + i));
+const IN = range(K0, TR), OUT = range(TR + 1, K1), ALL = range(K0, K1);
+
+// every held-out list: the browser's speculative writing against Python's record, and the ordinary model's greedy text
+const per: any = {};
+let lists = 0;
+for (const k of ALL) {
+  const ps: string[] = D.tests[k], rm = run("mtp", 0).results[k], rn = run("next", 0).results[k];
+  let tok = 0, pas = 0, kept = 0, checked = 0, fixed = 0;
+  ps.forEach((p, i) => {
+    const s = MT.speculate(M, p);
+    if (s.text !== rm.wrote[i]) throw new Error(`mtp: speculative text differs at ${p}: ${s.text} vs ${rm.wrote[i]}`);
+    const g = R.wrote(R.think(N, p, "working"));
+    if (g !== rn.wrote[i]) throw new Error(`mtp: ordinary greedy text differs at ${p}: ${g} vs ${rn.wrote[i]}`);
+    tok += s.text.length; pas += s.passes.length; lists++;
+    s.passes.forEach((q: any) => { if (q.kept !== null) { checked++; kept += +q.kept; } });
+    if (+k <= TR && s.passes.length === +k + 2) fixed++;
+  });
+  if (tok !== rm.tokens || pas !== rm.passes) throw new Error(`mtp: ${k} presses: ${tok} tokens in ${pas} passes vs Python ${rm.tokens} in ${rm.passes}`);
+  per[k] = { tok, pas, kept, checked, fixed, n: ps.length };
+}
+for (const k of IN) if (per[k].fixed !== per[k].n) throw new Error(`mtp: ${k} presses: not every list took ${+k + 2} passes`);
+const sum = (ks: string[], f: (x: any) => number) => ks.reduce((a, k) => a + f(per[k]), 0);
+const tpp = sum(ALL, x => x.tok) / sum(ALL, x => x.pas), keptIn = sum(IN, x => x.kept) / sum(IN, x => x.checked);
+const keptOut = sum(OUT, x => x.kept) / sum(OUT, x => x.checked), tppIn = sum(IN, x => x.tok) / sum(IN, x => x.pas);
+
+// the second head, read with the true working: how often its own guess two places ahead is right, by what it must guess
+const arg = (r: number[]) => r.reduce((b, v, i) => (v > r[b] ? i : b), 0);
+const ahead: any = { punct: [0, 0], state: [0, 0], punctO: [0, 0], stateO: [0, 0] };
+for (const k of ALL) (D.tests[k] as string[]).slice(0, 20).forEach(p => {
+  const t = R.solve(p), ids = R.enc(R.prompt(p, "working") + t.run.join(",") + "=" + t.answer + "."), h = MT.heads(M, ids), st = R.enc(R.prompt(p, "working")).length;
+  for (let q = st - 1; q < ids.length - 2; q++) {
+    const key = (/[01]/.test(R.VOCAB[ids[q + 2]]) ? "state" : "punct") + (+k > TR ? "O" : "");
+    ahead[key][0] += +(arg(h.ahead(q)) === ids[q + 2]); ahead[key][1]++;
+  }
+});
+const rate = (a: number[]) => a[0] / a[1];
+
+// learning curves: share right on 2 to 10 presses at every evaluation, and the first step at 99% or more
+const inside = (acc: any) => IN.reduce((a, k) => a + acc[k], 0) / IN.length;
+const curves = D.runs.map((r: any) => ({ kind: r.kind, seed: r.seed, pts: r.curve.map((c: any) => [c.step, +inside(c.acc).toFixed(4)]) }));
+const first = (r: any) => r.curve.find((c: any) => inside(c.acc) >= 0.99).step;
+const F: any = Object.fromEntries(D.runs.map((r: any) => [r.kind + r.seed, first(r)]));
+const fasterBoth = F.mtp0 < F.next0 && F.mtp1 < F.next1;
+const acc = (kind: string, ks: string[]) => D.runs.filter((r: any) => r.kind === kind).map((r: any) => ks.reduce((a, k) => a + r.results[k].accuracy, 0) / ks.length);
+const inN = acc("next", IN), inM = acc("mtp", IN), outN = acc("next", OUT), outM = acc("mtp", OUT);
+const P0 = run("next", 0).params, P1 = run("mtp", 0).params;
+
+// by hand: the passes on one short list, with the main head's chance for each draft it checks
+const HP = "1101";
+const HS = MT.speculate(M, HP), soft = (r: number[]) => { const m = Math.max(...r), e = r.map(v => Math.exp(v - m)), z = e.reduce((a, b) => a + b, 0); return e.map(v => v / z); };
+const hIds = R.enc(R.prompt(HP, "working")), hRows: any[] = [];
+{
+  const out: number[] = [];
+  HS.passes.forEach((q: any, i: number) => {
+    let chance = null;
+    if (q.kept !== null) {
+      const seq = hIds.concat(out, [HS.passes[i - 1].draft]), h = MT.heads(M, seq);
+      chance = soft(h.next(seq.length - 2))[HS.passes[i - 1].draft];
+    }
+    hRows.push({ i: i + 1, read: R.dec(hIds.concat(out)).slice(hIds.length) + (i ? "" : ""), check: i ? R.VOCAB[HS.passes[i - 1].draft] : null, chance, kept: q.kept, wrote: R.dec(q.wrote), draft: q.draft === null ? null : R.VOCAB[q.draft] });
+    out.push(...q.wrote);
+  });
+}
+const vis = (s: string) => s.replace(/\./g, "■");
+const code = pySource("transparent_transformer/mtp.py", "speculate");
+const data = { curves };
+const quiz = [
+  { q: "What does the second head learn to guess?", options: ["The token two places ahead, from the same final hidden state as the main head", "The next token, a second time", "The answer only", "Which head to trust"], answer: 0,
+    why: "Both heads read the same hidden state h at position t. The main head guesses token t+1; the second head adds a small MLP to h and guesses token t+2." },
+  { q: "Why is the text written with the second head's help exactly the text plain greedy writing gives?", options: ["The main head checks every guess, and a guess is kept only if the main head would have written it anyway", "The second head is always right", "Both heads vote", "The model is retrained"], answer: 0,
+    why: "Each guess is fed in as if it were written, and the main head's own choice at that spot is compared with it. A guess that differs is thrown away and the main head's token is used instead." },
+  { q: `Here ${pct(keptIn)} of guesses are kept on ${K0} to ${TR} presses. What are they?`, options: ["Commas, the equals sign and the end mark: the way this decoding works, every guess lands on one", "Lamp states", "Answers", "Random tokens"], answer: 0,
+    why: "After a kept guess the next draft lands two places on, so the guesses stay in step with the punctuation. The second head can guess states too, but this decoding never asks it to." },
+  { q: `With every guess kept, how many passes does a list of n presses take, for 2n + 2 tokens?`, options: ["n + 2", "2n + 2", "n", "2"], answer: 0,
+    why: `The first pass writes the first state; each later pass checks a punctuation guess and writes the next token. On ${K0} to ${TR} presses every list took n + 2 passes, so tokens per pass climb towards 2.` },
+];
+---
+<Textbook id="mtp" hl="Multi-token prediction:" rest="guess two, keep what checks" model={false} description="Track E: DeepSeek-V3 trains a second head that guesses the token after next, and uses it to write in fewer passes. Two lamp models, with and without the second head, trained here and run live in your browser." minutes={14} needs="lessons Chain of thought and Frontier designs" syms={[]} foot={`Both models run in your browser on <code>trainer.js</code>, the same GPT as <code>transformer.py</code>, with the second head in <code>js/mtp.js</code>. The build reran speculative writing on all ${lists.toLocaleString("en")} held-out lists (<code>mtp.py</code>, seed 0) and checked every text and pass count against Python's.`} scripts={["../trainer.js", "../mtp_models.js", "js/reason.js", "js/mtp.js", "js/play.js", "js/e-mtp.js"]}>
+  <TbAngle k="intuition">
+    <p>An ordinary language model learns one thing at each position: the next token. <strong class="hl">Multi-token prediction</strong> (MTP) asks for more. DeepSeek-V3 adds a small second module that, from the same position, guesses the token after next, and adds its loss (times 0.3) to the ordinary one. Gloeckle and colleagues at Meta put several such heads on one shared trunk. Both found a second use for the extra head: at answer time it is a free first draft.</p>
+    <p>Here two models of the lamp lesson's size learn the lamp task with working, {D.steps.toLocaleString("en")} steps each, two seeds each. One is ordinary ({P0.toLocaleString("en")} parameters). The other has the second head on top ({P1.toLocaleString("en")}; the head adds {(P1 - P0).toLocaleString("en")}).</p>
+    <ul>
+      <li><strong class="hl">Learning.</strong> All four runs end right on every list of {K0} to {TR} presses. {fasterBoth ? <>In our two runs the second-head model got there sooner: it first reached 99% at step {F.mtp0.toLocaleString("en")} and {F.mtp1.toLocaleString("en")}, the ordinary one at {F.next0.toLocaleString("en")} and {F.next1.toLocaleString("en")}.</> : <>First step at 99%: second head {F.mtp0} and {F.mtp1}, ordinary {F.next0} and {F.next1}.</>} Two runs each is too few to call that a rule.</li>
+      <li><strong class="hl">Writing.</strong> The second-head model writes exactly the same text as plain greedy writing, in {tpp.toFixed(2)} tokens per pass instead of one.</li>
+      <li><strong class="hl">Beyond training.</strong> On {OUT.join(" and ")} presses neither helps: the ordinary runs are right {pct(outN[0])} and {pct(outN[1])} of the time, the second-head runs {pct(outM[0])} and {pct(outM[1])}, close to a coin toss.</li>
+    </ul>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <div class="explorer">
+      <h3 class="pic-h">The same text, fewer passes</h3>
+      <p class="pic-sub">Top: the ordinary model writes one token per pass. Bottom: the second-head model. Each box is one pass. Pink: the second head's guess, checked by the main head and kept. Struck out: a guess the check threw away. A question mark: the next guess, checked on the next pass.</p>
+      <div class="seg wrap" role="group" aria-label="Presses" id="mt-pick"><span class="seg-l">Presses</span>{["1101101", "10", "0110", "1111111111", "011010110110"].map((v, i) => <button type="button" data-v={v} aria-pressed={String(i === 0)}>{v}</button>)}</div>
+      <p class="rs-own"><label for="mt-in">Your own</label> <input id="mt-in" value="1101101" maxlength={K1} inputmode="numeric" spellcheck="false" /> <span class="note" id="mt-note" aria-live="polite"></span></p>
+      <div class="row-btns"><button type="button" class="btn primary press" id="mt-play">Play the passes</button></div>
+      <div class="rs-lanes" id="mt-lanes"></div>
+      <p class="status" id="mt-cap" aria-live="polite"></p>
+      <h3 class="pic-h">Right answers while training (recorded)</h3>
+      <p class="pic-sub">Share right on held-out lists of {K0} to {TR} presses ({D.eval_per_k} per length), every 100 steps. Pink solid: with a second head; blue dashed: ordinary. Thick: seed 0; thin: seed 1.</p>
+      <canvas id="mt-acc" width="720" height="260" role="img" aria-label={`First step at 99% right: with a second head ${F.mtp0} and ${F.mtp1}; ordinary ${F.next0} and ${F.next1}. All four runs end at 100%.`}></canvas>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>Let <Eq inline t="h_t" /> be the final hidden state at position <Eq inline t="t" /> and <Eq inline t="E" /> the token table, shared by both heads.</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`\begin{gathered} P(x_{t+1}) = \operatorname{softmax}(h_t E^{\top}) \\ z_t = h_t + \operatorname{MLP}(\operatorname{LN}(h_t)), \qquad P(x_{t+2}) = \operatorname{softmax}(z_t E^{\top}) \end{gathered}`} label="the main head is softmax of h t times E transpose; z t is h t plus an MLP of the layer-normed h t; the second head is softmax of z t times E transpose" /><p>The second head is one layer norm (LN) and one two-layer MLP, added back to <Eq inline t="h_t" />. DeepSeek-V3's module is bigger (a whole transformer block that also reads the next token's embedding), but the idea is the same.</p></li>
+      <li><Eq t={String.raw`\mathcal{L} = \mathcal{L}_{\text{next}} + \lambda\, \mathcal{L}_{\text{two ahead}}, \qquad \lambda = ${D.lambda}`} label={`the loss is the next-token loss plus lambda times the two-ahead loss, lambda equals ${D.lambda}`} /><p>Both are the same masked cross-entropy, on the working and answer only. The gradient of the second loss flows back through the whole trunk, so the shared layers are pushed to plan one token further.</p></li>
+      <li><Eq t={String.raw`\text{keep } \hat{x}_{t+2} \iff \arg\max P(x_{t+2} \mid x_{\le t+1}) = \hat{x}_{t+2}`} label="keep the guess for t plus 2 if and only if the main head, given the text up to t plus 1, would choose the same token" /><p>Feed the guess in as if written. The main head's choice at that spot either agrees, and the guess stays, or it does not, and the main head's choice is used. Either way the text is greedy writing's, token for token.</p></li>
+      <li><Eq t={String.raw`\text{tokens per pass} = \frac{2n + 2}{n + 2} \to 2`} label="tokens per pass equals 2 n plus 2 over n plus 2, which tends to 2" /><p>With <Eq inline t="n" /> presses the working and answer are <Eq inline t="2n + 2" /> tokens. When every guess is kept, they take <Eq inline t="n + 2" /> passes: on {K0} to {TR} presses every one of the {sum(IN, x => x.n).toLocaleString("en")} held-out lists did, {tppIn.toFixed(2)} tokens per pass. On {OUT.join(" and ")} presses {pct(keptOut)} of guesses were kept, and {tpp.toFixed(2)} over all lengths.</p></li>
+    </ol>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>The second-head model writes the working for {HP}. Each row is one pass: the text it reads ends with the last guess, which the main head checks.</p>
+    <table class="tk-tab"><thead><tr><th scope="col">Pass</th><th scope="col">Written before</th><th scope="col">Guess checked</th><th scope="col">Main head's chance for it</th><th scope="col">Writes</th><th scope="col">New guess</th></tr></thead><tbody>
+      {hRows.map(r => <tr><td>{r.i}</td><td>{r.read ? vis(r.read) : "(nothing)"}</td><td>{r.check === null ? "none" : vis(r.check)}</td><td>{r.chance === null ? "" : r.chance.toFixed(3)}</td><td>{vis(r.wrote)}</td><td>{r.draft === null ? "" : vis(r.draft)}</td></tr>)}
+    </tbody></table>
+    <ol class="walk">
+      <li><b>Pass 1.</b> The question goes in once. The main head writes the first state, and the second head guesses the token after it.</li>
+      <li><b>Every later pass.</b> The guess is checked and kept, so the pass writes it and the token after it, then guesses again. {HS.passes.length} passes write {HS.text.length} tokens: {vis(HS.text)}.</li>
+      <li><b>What the guesses are.</b> Every guess lands on a comma, the equals sign or the end mark. Read with the true working, the second head also gets the state two places ahead right {pct(rate(ahead.state))} of the time on {K0} to {TR} presses ({pct(rate(ahead.stateO))} on {OUT.join(" and ")}), but this decoding keeps it in step with the punctuation and never asks for a state.</li>
+    </ol>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>Self-speculative writing, from <code>transparent_transformer/mtp.py</code>. The browser's copy is <code>speculate</code> in <code>web/public/js/mtp.js</code>.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Pick a length. Your browser writes 20 random lists both ways, counts the passes, and checks that the text is the same.</p>
+    <div class="try">
+      <div class="seg wrap" role="group" aria-label="Presses per list" id="ty-k"><span class="seg-l">Presses</span></div>
+      <div class="bars" id="ty-bars"></div>
+      <p class="note" id="ty-note" aria-live="polite"></p>
+    </div>
+    <p>A pass is not free. Each pass here reads one extra token, and a real model keeps a cache, so the saving is in how many times the weights are read. That is what limits a large model's speed, which is why DeepSeek reports that the second token is kept 85 to 90% of the time and writing runs about 1.8 times as fast.</p>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="mtp" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>DeepSeek-AI (2024). <cite>DeepSeek-V3 Technical Report</cite>. <a href="https://arxiv.org/abs/2412.19437">arXiv:2412.19437</a></li>
+    <li>Gloeckle, F. et al. (2024). <cite>Better &amp; Faster Large Language Models via Multi-token Prediction</cite>. ICML. <a href="https://arxiv.org/abs/2404.19737">arXiv:2404.19737</a></li>
+    <li>Stern, M., Shazeer, N. and Uszkoreit, J. (2018). <cite>Blockwise Parallel Decoding for Deep Autoregressive Models</cite>. NeurIPS. <a href="https://arxiv.org/abs/1811.03115">arXiv:1811.03115</a></li>
+    <li>Leviathan, Y., Kalman, M. and Matias, Y. (2023). <cite>Fast Inference from Transformers via Speculative Decoding</cite>. ICML. <a href="https://arxiv.org/abs/2211.17192">arXiv:2211.17192</a></li>
+  </ol>
+  <script type="application/json" id="mt-data" set:html={JSON.stringify(data)} />
+</Textbook>

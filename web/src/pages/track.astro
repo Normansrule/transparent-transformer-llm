@@ -1,0 +1,134 @@
+---
+// Track F (classic AI), lesson 5: tracking what you cannot see. A drone hides in a yard and the robot hears a noisy
+// distance. The forward algorithm keeps an exact belief; a particle filter keeps a cloud of guesses.
+// web/public/js/track.js is the twin of transparent_transformer/classic_track.py (tests/test_classic_track.py checks
+// every belief and particle). Every number below is computed here at build time.
+import fs from "node:fs";
+import path from "node:path";
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Quiz from "../components/Quiz.astro";
+import { ROOT } from "../lib/data.js";
+import { twins } from "../lib/classicai.js";
+
+const T = twins("track.js").TRACK, Y = T.YARD, C = T.cells(Y);
+const RUNS = 200, STEPS = 30, SIZES = [10, 50, 200, 1000];
+const sc = T.score(Y, RUNS, STEPS, SIZES), total = RUNS * STEPS;
+if (!(sc.exact < sc.particles[10].err && sc.exact < sc.sensor)) throw new Error("track: the exact belief should beat the sensor alone and 10 particles");
+for (let i = 1; i < SIZES.length; i++) if (!(sc.particles[SIZES[i]].gap < sc.particles[SIZES[i - 1]].gap)) throw new Error("track: more particles should come closer to the exact belief");
+// by hand: the first reading of run 1, with nothing known before it
+const run = T.simulate(Y, STEPS, 1), r0 = run[0], S0 = T.sensorOnly(Y, run)[0];
+const near = (d: number) => C.filter((x: number) => T.distance(x, r0.robot) === d).length;
+const rows = T.NOISE.map(([o, p]: number[]) => ({ d: r0.reading - o, p, n: near(r0.reading - o) })).filter((x: any) => x.d >= 0).sort((a: any, b: any) => a.d - b.d);
+const Z = rows.reduce((a: number, x: any) => a + x.n * x.p, 0);
+const at8 = C.find((x: number) => T.distance(x, r0.robot) === r0.reading);
+if (Math.abs(S0.get(at8) - T.likelihood(r0.reading, r0.reading) / Z) > 1e-12) throw new Error("track: the hand Bayes step disagrees");
+// by hand: ten particles, one step
+const pf = T.filter(Y, 10, 101), p0 = pf.ps.slice(), p1 = pf.step(r0);
+const kept = new Set(p1.after), wz = p1.w.reduce((a: number, b: number) => a + b, 0);
+// how the exact belief sharpens on run 1
+const F = T.forward(Y, run), top = F.map((B: any) => Math.max(...B.values()));
+const firstHit = F.findIndex((B: any, t: number) => T.guess(B, C) === run[t].drone);
+const src = fs.readFileSync(path.join(ROOT, "web/public/js/track.js"), "utf-8");
+const cut = (a: string, b: string) => src.slice(src.indexOf(a), src.indexOf(b)).replace(/^ {2}/gm, "").trim();
+const code = cut("  function predict(", "  function sensorOnly(") + "\n\n" + cut("      step(s) {", "  function particles(").replace(/^ {4}/gm, "").replace(/\n\s*},\s*};\s*}\s*$/, "\n}");
+const data = { yard: Y, steps: 40, sizes: SIZES, byStep: sc.byStep };
+const f1 = (v: number) => v.toFixed(1), f3 = (v: number) => (Math.round(v * 1000) / 1000).toString(), pc = (n: number) => n.toLocaleString("en");
+const pct = (n: number) => Math.round((100 * n) / total) + "%";
+const cell = (k: number) => { const [r, c] = T.rc(k); return `(${r}, ${c})`; };
+const quiz = [
+  { q: "One reading says the drone is about 8 cells away. Where can it be?", options: ["Anywhere on a ring of cells roughly 8 steps from the robot", "Exactly 8 cells east", "Next to the robot", "Anywhere at all"], answer: 0,
+    why: `A distance has no direction. The first reading of run 1 leaves ${[...S0.values()].filter((v: number) => v > 0).length} of the ${C.length} cells possible, and the most likely of them gets only ${Math.round(100 * Math.max(...S0.values()))}%.` },
+  { q: "Why does the forward algorithm do so much better than trusting the latest reading alone?", options: ["The drone moves at most one cell a step, so each new reading is combined with everything heard before", "It has a better sensor", "It sees the drone", "It guesses at random"], answer: 0,
+    why: `Over ${RUNS} runs of ${STEPS} steps, its best guess was ${f1(sc.exact)} cells from the drone on average, against ${f1(sc.sensor)} for the reading alone.` },
+  { q: "What happens to a particle whose cell does not fit the reading at all?", options: ["Its weight is 0, so it is never drawn again", "It moves towards the robot", "It is kept", "It splits in two"], answer: 0,
+    why: "Weighing gives each particle the chance of the reading if the drone were there. Drawing again picks particles in proportion to weight, so particles in impossible cells vanish and good ones are copied." },
+  { q: "Why use particles at all, when the exact belief is better?", options: ["The exact sum visits every cell; particles cost the same however big or smooth the world is", "Particles are always more accurate", "The forward algorithm cannot move", "Particles need no sensor"], answer: 0,
+    why: `Here there are only ${C.length} cells, so the exact belief is cheap. A robot in a real building, with a position, heading and speed, has far too many states to list. ${pc(1000)} particles came within ${sc.particles[1000].gap.toFixed(2)} of the exact belief on average (0 means the same).` },
+];
+---
+<Textbook id="track" hl="Tracking" rest="what you cannot see" model={false} description="Track F: a drone hides in a yard and the robot hears only a noisy distance. The forward algorithm keeps an exact belief over every cell; a particle filter keeps a cloud of guesses that move, get weighed and are drawn again." minutes={14} needs="Values: a robot on a slippery bridge" syms={[]} foot={`Tracking runs in your browser in <code>js/track.js</code>, the same arithmetic as <code>transparent_transformer/classic_track.py</code> (the tests check every belief and every particle). The yard, the drone, the sensor and the drawings are this course's own.`} scripts={["js/robotworld.js", "js/track.js", "js/f-track.js"]}>
+  <TbAngle k="intuition">
+    <p>A drone is hiding somewhere in the yard. The robot can't see it. It walks round the edge, and at every step its sensor tells it roughly how far away the drone is: the true number of steps, give or take two. The drone wanders: each step it stays put or moves to a neighbouring cell.</p>
+    <p>One reading on its own says little, because a distance has no direction. "About 8 away" leaves a whole ring of cells. But the drone can only move one cell a step. So the robot keeps a <strong class="hl">belief</strong>: a chance for every cell. At each step it does two things:</p>
+    <ul>
+      <li><strong class="hl">Predict</strong>: the drone may have moved, so spread each cell's chance over the cells it could have moved to. The belief gets blurrier.</li>
+      <li><strong class="hl">Observe</strong>: weigh each cell by how well it fits the new reading, then rescale so the chances add up to 1. The belief gets sharper.</li>
+    </ul>
+    <p>A world like this, a hidden state that moves and a clue at every step, is a <strong class="hl">hidden Markov model</strong> (HMM). Predicting and observing, step after step, is the <strong class="hl">forward algorithm</strong>. Over {RUNS} hidden runs of {STEPS} steps, its best guess was {f1(sc.exact)} cells from the drone on average, and spot on {pct(sc.hits)} of the time. Trusting the latest reading alone was {f1(sc.sensor)} cells off, and spot on {pct(sc.sensorHits)} of the time.</p>
+    <p>The forward algorithm adds up a chance for every cell, which is fine for {C.length} cells but not for a real robot. A <strong class="hl">particle filter</strong> keeps a cloud of guesses instead. Each particle moves like the drone might, gets a weight for how well it fits the reading, and then the cloud is drawn again, keeping good guesses and dropping bad ones. With {pc(1000)} particles it is almost as good as the exact belief.</p>
+    <p>A language model reading a sentence does something similar. It carries what it has read so far forward, one token at a time, and updates it with each new token. The difference is that it learns how to do this from data, instead of being given the rules.</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <div class="explorer">
+      <h3 class="pic-h">Where is the drone?</h3>
+      <p class="pic-sub">The glow is the robot's belief: the brighter a cell, the more likely the drone is there. The dashed squares are the cells exactly at the distance the sensor just read. Play the hunt and watch the belief close in. Switch to particles to see the cloud move, get weighed (dot size) and be drawn again.</p>
+      <div class="seg wrap" role="group" aria-label="Tracker" id="tk-mode"><span class="seg-l">Tracker</span><button type="button" data-v="exact" aria-pressed="true">exact belief</button><button type="button" data-v="particles" aria-pressed="false">particles</button><button type="button" data-v="sensor" aria-pressed="false">latest reading only</button></div>
+      <div class="seg wrap" role="group" aria-label="Particles" id="tk-n"><span class="seg-l">Particles</span>{SIZES.map(n => <button type="button" data-v={n} aria-pressed={String(n === 200)}>{pc(n)}</button>)}</div>
+      <div class="row-btns"><button type="button" class="btn primary press" id="tk-play">Play the hunt</button><button type="button" class="btn press" id="tk-step">One step</button><button type="button" class="btn press" id="tk-new">New hiding place</button><label class="toggle"><input type="checkbox" id="tk-show" checked><span>Show the drone</span></label></div>
+      <div class="rw-wrap"><canvas id="tk-cv" role="img" aria-label="The yard: the robot on the edge, the belief about the drone as a glow, and the cells at the sensor's distance outlined"></canvas></div>
+      <p class="status" id="tk-cap" aria-live="polite"></p>
+      <h3 class="pic-h">How far off the best guess is, step by step</h3>
+      <p class="pic-sub">Averaged over {RUNS} hidden runs. The exact belief starts knowing nothing and closes in as readings add up; the latest reading alone never gets better.</p>
+      <div class="rw-wrap"><canvas id="tk-chart" role="img" aria-label="Average distance from the best guess to the drone per step: the exact belief falls from about 3 to about 1.3 cells, the reading alone stays near 5"></canvas></div>
+      <ul class="rw-key" id="tk-key" aria-label="Lines"></ul>
+      <table class="tk-tab"><thead><tr><th scope="col">Tracker</th><th scope="col">Cells from the drone, on average</th><th scope="col">Guess spot on</th><th scope="col">Gap to the exact belief</th></tr></thead><tbody>
+        <tr><td>Exact belief (forward algorithm)</td><td>{f1(sc.exact)}</td><td>{pct(sc.hits)}</td><td>0</td></tr>
+        {SIZES.map(n => <tr><td>{pc(n)} particles</td><td>{f1(sc.particles[n].err)}</td><td>–</td><td>{sc.particles[n].gap.toFixed(2)}</td></tr>)}
+        <tr><td>Latest reading only</td><td>{f1(sc.sensor)}</td><td>{pct(sc.sensorHits)}</td><td>–</td></tr>
+      </tbody></table>
+      <p class="note">{RUNS} hidden runs of {STEPS} steps, {pc(total)} guesses per tracker. The gap is the total variation distance: half the summed difference between the two beliefs, 0 when they agree and 1 when they share nothing.</p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>Write <Eq inline t="X_t" /> for the drone's cell at step <Eq inline t="t" />, <Eq inline t="e_t" /> for the reading, and <Eq inline t="B_t(x) = P(X_t = x \mid e_1, \ldots, e_t)" /> for the belief.</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`P(x \mid x') = \frac{1}{1 + n(x')} \text{ for } x = x' \text{ or a floor neighbour}`} label="the chance of moving from x prime to x is one over one plus the number of floor neighbours of x prime" /><p>The <strong>motion model</strong>: stay or move to any of the <Eq inline t="n(x')" /> floor neighbours, all equally likely.</p></li>
+      <li><Eq t={String.raw`P(e \mid x) = \sum_{o:\ \max(0,\, d(x) + o) = e} p_o, \qquad p_{-2..2} = 0.1, 0.2, 0.4, 0.2, 0.1`} label="the chance of reading e given x is the sum of p o over the offsets o for which max of 0 and d of x plus o equals e" /><p>The <strong>sensor model</strong>: <Eq inline t="d(x)" /> is the walking distance from the robot, <Eq inline t="|\Delta r| + |\Delta c|" />.</p></li>
+      <li><Eq t={String.raw`B'_t(x) = \sum_{x'} P(x \mid x')\, B_{t-1}(x')`} label="B prime t of x equals the sum over x prime of P of x given x prime times B t minus 1 of x prime" /><p><strong>Predict</strong>: one step of motion applied to yesterday's belief.</p></li>
+      <li><Eq t={String.raw`B_t(x) = \frac{P(e_t \mid x)\, B'_t(x)}{\sum_{y} P(e_t \mid y)\, B'_t(y)}`} label="B t of x equals P of e t given x times B prime t of x, divided by the same summed over every cell" /><p><strong>Observe</strong>: Bayes' rule. Together these two lines are the forward algorithm. Each step costs one pass over every cell and its neighbours.</p></li>
+      <li><Eq t={String.raw`x_i \sim P(\cdot \mid x_i), \quad w_i = P(e_t \mid x_i), \quad \text{draw } N \text{ particles with chance } \tfrac{w_i}{\sum_j w_j}`} label="each particle moves by the motion model, gets weight P of e t given its cell, and N particles are drawn with chance proportional to weight" /><p>The <strong>particle filter</strong> does the same with samples. Here the draw is systematic: one random start, then evenly spaced picks along the summed weights. As the number of particles grows, the share of particles in each cell approaches <Eq inline t="B_t" />.</p></li>
+    </ol>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>Run 1, step 1. The robot is at {cell(r0.robot)} and reads {r0.reading}. It knows nothing yet, so every one of the {C.length} cells starts equally likely. Group the cells by their walking distance from the robot:</p>
+    <ol class="walk">
+      {rows.map((x: any) => <li><b>Distance {x.d}</b>: {x.n} cells, each fits the reading with chance {x.p}.</li>)}
+    </ol>
+    <p>The chances add to <Eq inline t={String.raw`${rows.map((x: any) => `${x.n} \\times ${x.p}`).join(" + ")} = ${f3(Z)}`} />. So each cell at distance {r0.reading} now has chance <Eq inline t={String.raw`0.4 / ${f3(Z)} = ${f3(0.4 / Z)}`} />. Cells one step nearer or further get half that, two steps a quarter, and every other cell is ruled out. The drone was really {T.distance(r0.drone, r0.robot)} away. On this run, the exact belief first puts its best guess on the drone at step {firstHit + 1}, and by step {STEPS} its best cell has chance {f3(top[STEPS - 1])}.</p>
+    <p>Ten particles, same step. Each moves one random step, then gets the chance of the reading {r0.reading} from its new cell as its weight. The weights add to {f3(wz)}. The draw keeps only particles with weight: afterwards the ten sit in just {kept.size} different cells.</p>
+    <table class="tk-tab"><thead><tr><th scope="col">Particle</th><th scope="col">Started at</th><th scope="col">Moved to</th><th scope="col">Distance</th><th scope="col">Weight</th><th scope="col">After the draw</th></tr></thead><tbody>
+      {p0.map((x: number, i: number) => <tr><td>{i + 1}</td><td>{cell(x)}</td><td>{cell(p1.moved[i])}</td><td>{T.distance(p1.moved[i], r0.robot)}</td><td>{f3(p1.w[i])}</td><td>{cell(p1.after[i])}</td></tr>)}
+    </tbody></table>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>Predict and observe, then one particle-filter step, from <code>web/public/js/track.js</code>.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Now you are the drone. Move it with the arrow keys, or click a neighbouring cell; press the space bar, or click the drone, to stay put. Each move is one step: the robot walks on, takes a reading and updates its belief. Can you stay hidden?</p>
+    <div class="try">
+      <div class="rw-wrap"><canvas id="ty-cv" tabindex="0" role="img" aria-label="You are the drone. Use the arrow keys to move or the space bar to stay; the robot's belief is shown as a glow"></canvas></div>
+      <div class="row-btns"><button type="button" class="btn press" id="ty-reset">Start again</button></div>
+      <p class="note" id="ty-note" aria-live="polite"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="track" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Rabiner, L. R. (1989). <cite>A tutorial on hidden Markov models and selected applications in speech recognition</cite>. Proceedings of the IEEE 77(2). <a href="https://doi.org/10.1109/5.18626">doi:10.1109/5.18626</a></li>
+    <li>Gordon, N. J., Salmond, D. J. and Smith, A. F. M. (1993). <cite>Novel approach to nonlinear/non-Gaussian Bayesian state estimation</cite>. IEE Proceedings F 140(2). <a href="https://doi.org/10.1049/ip-f-2.1993.0015">doi:10.1049/ip-f-2.1993.0015</a></li>
+    <li>Thrun, S., Burgard, W. and Fox, D. (2005). <cite>Probabilistic Robotics</cite>, chapters 2 to 4. MIT Press.</li>
+    <li>Russell, S. and Norvig, P. (2021). <cite>Artificial Intelligence: A Modern Approach</cite>, 4th edition, chapter 14. Pearson.</li>
+  </ol>
+  <script type="application/json" id="tk-data" set:html={JSON.stringify(data)} />
+</Textbook>

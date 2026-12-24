@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scale · Same Equations</title>
+<meta name="description" content="From the 153,344-parameter lesson model to 1-2 billion parameter open assistants: the same equations, real shapes, and how to run one transparently on your own computer.">
+<meta name="color-scheme" content="dark">
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="concepts.css">
+<link rel="stylesheet" href="scale.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="bar">
+  <a class="mark" href="index.html" aria-label="Transparent Transformer concepts">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 11h12M16 11v11" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+    <span>Transparent Transformer</span>
+  </a>
+  <nav aria-label="Concepts"><a href="../learn/index.html">Course map</a><a href="assembly.html">A · Assembly line</a><a href="glass.html">B · Glass</a><a href="textbook.html">C · Textbook</a><a href="steps.html">Every step</a><a href="scale.html" aria-current="page">Scale</a><a href="workshop.html">Workshop</a><a href="species.html">Field guide</a></nav>
+</header>
+
+<main id="main" class="wrap">
+  <section class="hero" aria-labelledby="h">
+    <h1 id="h">Same equations. <span class="hl">Ten thousand times</span> the numbers.</h1>
+    <p class="lede">The lesson model has 153,344 parameters and answers weather questions. Assistants that handle facts and logic, like the 1–2 billion parameter open models below, run exactly the same kind of forward pass with bigger matrices and four modern parts. This repository runs them in plain NumPy and records every step, so they are as see-through as the lesson model.</p>
+  </section>
+
+  <section aria-labelledby="ladder-h">
+    <h2 id="ladder-h">The size ladder</h2>
+    <p class="sub">Parameters on a logarithmic scale: each gridline is ten times the one before. Bars in mint were trained by this repository; bars in gold are open-weight models you can download and run with it.</p>
+    <div id="ladder" class="ladder" role="img" aria-labelledby="ladder-h"></div>
+    <details class="text-eq"><summary>The same numbers as a table</summary><div id="ladder-table"></div></details>
+  </section>
+
+  <section aria-labelledby="parts-h">
+    <h2 id="parts-h">Where the parameters live</h2>
+    <p class="sub">Share of each model's parameters by part. Small models spend most of theirs on the vocabulary table; large ones on the multi-layer perceptron (MLP) blocks.</p>
+    <div id="parts" class="parts"></div>
+    <ul class="legend" id="legend" aria-label="Legend"></ul>
+  </section>
+
+  <section aria-labelledby="diff-h">
+    <h2 id="diff-h">What changes between the lesson model and a modern assistant</h2>
+    <div class="diff" id="diff"></div>
+  </section>
+
+  <section aria-labelledby="run-h">
+    <h2 id="run-h">Run a real 1–2B model, see every step</h2>
+    <p class="sub">On your own computer (WSL or Linux), with the course's NumPy code. The download is a few gigabytes; nothing else is needed beyond NumPy and <code>regex</code> (and <code>jinja2</code> for the model's exact chat template).</p>
+    <ol class="cmds" id="cmds"></ol>
+    <p class="note" id="speed"></p>
+  </section>
+
+  <section aria-labelledby="rec-h">
+    <h2 id="rec-h">Recorded traces</h2>
+    <div id="recorded"></div>
+  </section>
+
+  <footer class="foot">
+    <p>Shapes come from each model's published <code>config.json</code> (sources in <code>design/models.json</code>); parameter counts are computed from them by <code>OpenConfig.n_params</code>, which <code>tests/test_open_model.py</code> checks against the Hugging Face <code>transformers</code> library. The NumPy engine itself is checked there too: random-weight LLaMA, Qwen2 and Qwen3 models built by <code>transformers</code> must give the same logits and the same greedy answers in <code>open_model.py</code>.</p>
+    <p>Sources: Allal et al. (2025), <cite>SmolLM2: When Smol Goes Big</cite>, <a href="https://arxiv.org/abs/2502.02737">arXiv:2502.02737</a>; Qwen Team (2024), <cite>Qwen2.5 Technical Report</cite>, <a href="https://arxiv.org/abs/2412.15115">arXiv:2412.15115</a>; Grattafiori et al. (2024), <cite>The Llama 3 Herd of Models</cite>, <a href="https://arxiv.org/abs/2407.21783">arXiv:2407.21783</a>; Zhang and Sennrich (2019), RMSNorm, <a href="https://arxiv.org/abs/1910.07467">arXiv:1910.07467</a>; Su et al. (2021), RoPE, <a href="https://arxiv.org/abs/2104.09864">arXiv:2104.09864</a>; Shazeer (2020), SwiGLU, <a href="https://arxiv.org/abs/2002.05202">arXiv:2002.05202</a>; Ainslie et al. (2023), GQA, <a href="https://arxiv.org/abs/2305.13245">arXiv:2305.13245</a>; Brown et al. (2020), <cite>Language Models are Few-Shot Learners</cite> (GPT-3), <a href="https://arxiv.org/abs/2005.14165">arXiv:2005.14165</a>; Radford et al. (2019), <cite>Language Models are Unsupervised Multitask Learners</cite> (GPT-2); Kaplan et al. (2020), <cite>Scaling Laws for Neural Language Models</cite>, <a href="https://arxiv.org/abs/2001.08361">arXiv:2001.08361</a>. The sizes of ChatGPT and Claude models are not published, so they are not on the ladder.</p>
+  </footer>
+</main>
+
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="models.js"></script>
+<script defer src="../traces/index.js"></script>
+<script defer src="recorded.js"></script>
+<script defer src="scale.js"></script>
+</body>
+</html>

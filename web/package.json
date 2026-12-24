@@ -1,0 +1,17 @@
+{
+  "name": "transparent-transformer-course",
+  "private": true,
+  "type": "module",
+  "description": "The course shell (Astro). Builds static pages into docs/learn/; the built pages ship in the repository, so running the course needs no npm.",
+  "scripts": {
+    "build": "astro build && node scripts/postbuild.mjs",
+    "dev": "astro dev",
+    "check:a11y": "node scripts/check_a11y.mjs",
+    "shots": "node scripts/shots.mjs"
+  },
+  "devDependencies": {
+    "astro": "7.4.4",
+    "katex": "0.16.11",
+    "axe-core": "4.10.3"
+  }
+}

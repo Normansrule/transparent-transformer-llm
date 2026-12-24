@@ -15,9 +15,9 @@ Everything in this repository is a **transformer**: attention plus perceptron la
 
 Replace each block's single perceptron layer (the MLP) with many **experts** and a small **router** that sends each token to only a few of them. The model can hold far more parameters while each token uses only a fraction. Well-documented examples: AI21's Jamba had 52 billion parameters with 12 billion active per token, and Jamba 1.5 grew to 398 billion with 94 billion active. OpenAI's open-weight gpt-oss models (20B and 120B) use the same idea.
 
-**Try it on the real model:** the [Beyond page](https://Normansrule.github.io/transparent-transformer-llm/beyond.html) splits this model's 256 perceptron neurons into 8 pretend experts and keeps the top 2 for each token. Grouped in order, only about 35% of the true output survives, because a dense model spreads its signal everywhere. Regrouped by which neurons fire together, about 50% survives. Real mixture-of-experts models are trained with the router from the start, so their experts specialise far more.
+**Try it on the real model:** the [Beyond page](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/beyond.html) splits this model's 256 perceptron neurons into 8 pretend experts and keeps the top 2 for each token. Grouped in order, only about 35% of the true output survives, because a dense model spreads its signal everywhere. Regrouped by which neurons fire together, about 50% survives. Real mixture-of-experts models are trained with the router from the start, so their experts specialise far more.
 
-*Connect it:* stage 4's MLP is one expert. The [parameters explorer](https://Normansrule.github.io/transparent-transformer-llm/parameters.html) counts **total** parameters; a mixture-of-experts model also has a much smaller **active** count.
+*Connect it:* stage 4's MLP is one expert. The [parameters explorer](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/parameters.html) counts **total** parameters; a mixture-of-experts model also has a much smaller **active** count.
 
 ## 2 · State space models and hybrids: linear time, constant memory
 
@@ -33,7 +33,7 @@ The catch: a fixed-size state cannot remember everything exactly, so pure SSMs a
 
 Image generators start from noise and **denoise**. Diffusion language models do the same with text: start with every position masked, predict all of them in parallel, keep the confident ones, and repeat for a few steps. They can revise earlier words and use context on both sides. LLaDA showed the approach scales; Inception Labs' Mercury was the first commercial-scale diffusion language model, and Google showed an experimental Gemini Diffusion. Vendors report speed-ups of 5 to 10 times over comparable autoregressive models; independent comparisons are still maturing.
 
-*Connect it:* the left half of the animation is exactly stage 10. The [Beyond page](https://Normansrule.github.io/transparent-transformer-llm/beyond.html) also has a slider showing how attention's cost and memory run away from a state space model's as the context grows. The right half is the alternative.
+*Connect it:* the left half of the animation is exactly stage 10. The [Beyond page](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/beyond.html) also has a slider showing how attention's cost and memory run away from a state space model's as the context grows. The right half is the alternative.
 
 ## 4 · Reasoning models: spend compute at answer time
 
@@ -45,7 +45,7 @@ Instead of answering at once, **reasoning models** write out intermediate thinki
 
 | idea | the change | where it connects here |
 |---|---|---|
-| **Kolmogorov–Arnold Networks (KANs)**, 2024 | put learnable functions on the connections instead of fixed switches on the neurons | the [perceptron](https://Normansrule.github.io/transparent-transformer-llm/perceptron.html): its sigmoid is fixed; a KAN learns its curves |
+| **Kolmogorov–Arnold Networks (KANs)**, 2024 | put learnable functions on the connections instead of fixed switches on the neurons | the [perceptron](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/perceptron.html): its sigmoid is fixed; a KAN learns its curves |
 | **Spiking neural networks** and neuromorphic chips | neurons send timed spikes, and hardware only works when a spike arrives | closer to real neurons ([frame 5](5-minds-and-machines.md)); very energy-efficient |
 | **World models and JEPA** (Yann LeCun's proposal) | predict in an abstract representation space rather than predicting every word or pixel | the embedding space of stage 3, taken much further |
 | **Quantum machine learning** | variational quantum circuits trained like small neural networks | an active research area; no practical advantage for large-scale learning has been shown yet |
@@ -57,4 +57,4 @@ Every row above is still built from pieces you have now seen: vectors, weighted 
 
 
 > [!TIP]
-> **Test yourself:** the [beyond the transformer flashcards](https://Normansrule.github.io/transparent-transformer-llm/flashcards.html#beyond-the-transformer) take about five minutes. They are also readable [right here on GitHub](../flashcards/README.md#beyond-the-transformer).
+> **Test yourself:** the [beyond the transformer flashcards](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/flashcards.html#beyond-the-transformer) take about five minutes. They are also readable [right here on GitHub](../flashcards/README.md#beyond-the-transformer).

@@ -1,0 +1,160 @@
+---
+// The course map: six tracks from one neuron to a 1.7 billion parameter model, every lesson in order, with this
+// reader's progress. Lessons in the new format open here; older labs open as they are until they move in.
+import fs from "node:fs";
+import path from "node:path";
+import Shell from "../layouts/Shell.astro";
+import { course, lessons, angles, trackInk, gates, ROOT } from "../lib/data.js";
+
+// the size ladder: every count is read from a file in this repository
+const g = Object.fromEntries(gates().networks.map(n => [n.key, n]));
+const mlpJs = fs.readFileSync(path.join(ROOT, "docs/mlp.js"), "utf-8");
+const mlp = JSON.parse(mlpJs.slice(mlpJs.indexOf("{"), mlpJs.lastIndexOf("}") + 1));
+const size = a => (Array.isArray(a) ? a.reduce((s, x) => s + size(x), 0) : 1);
+const mlpParams = size(mlp.W) + size(mlp.b);
+const modelsJs = fs.readFileSync(path.join(ROOT, "docs/concepts/models.js"), "utf-8");
+const models = Object.fromEntries(JSON.parse(modelsJs.slice(modelsJs.indexOf("["), modelsJs.lastIndexOf("]") + 1)).map(m => [m.key, m]));
+const ladder = [
+  { n: g.and.n_params, name: "One neuron", what: "AND", where: "C1", trained: true },
+  { n: g.xor.n_params, name: "One hidden layer", what: "XOR", where: "C1", trained: true },
+  { n: g.add2.n_params, name: "Two hidden layers", what: "2-bit adder", where: "C1", trained: true },
+  { n: mlpParams, name: "Digit reader", what: "784 → 16 → 16 → 10", where: "C2", trained: true },
+  { n: models.lesson.params, name: "Lesson GPT", what: "the course's transformer", where: "D", trained: true },
+  { n: models.flagship.params, name: "Flagship hybrid", what: "recurrence + attention", where: "E3", trained: true },
+  { n: models["smollm2-1.7b"].params, name: "SmolLM2-1.7B", what: "open weights, run by open_model.py", where: "E1", trained: false },
+];
+const lo = Math.log10(ladder[0].n), hi = Math.log10(ladder.at(-1).n);
+const pos = n => ((Math.log10(n) - lo) / (hi - lo)) * 100;
+const href = l => (l.href.startsWith("learn/") ? l.href.slice(6) : "../" + l.href);
+const first = lessons.find(l => l.kind === "lesson");
+const nLessons = lessons.filter(l => l.kind === "lesson").length, nLabs = lessons.filter(l => l.kind === "lab").length, nPlanned = lessons.filter(l => l.kind === "planned").length;
+---
+<Shell title="Course map · Transparent Transformer" description="The see-through AI course: six tracks from one neuron that computes AND to a 1.7 billion parameter language model, every number real." world={["atlas", "atlas-dark"]} page="map" scripts={["js/map.js"]}>
+  <style>
+    .mp-hero { max-width: 1240px; margin: 0 auto; padding: clamp(44px, 9vh, 104px) var(--gutter) 0; }
+    .mp-hero h1 { margin: 0; max-width: 16ch; font-size: clamp(2.5rem, 6vw, 4.6rem); line-height: 0.96; font-weight: 820; font-stretch: 120%; letter-spacing: -0.04em; }
+    .mp-hero h1 em { font-style: normal; color: var(--accent-ink); }
+    .mp-lede { margin: 24px 0 0; max-width: 60ch; font-size: 1.2rem; color: var(--ink-2); }
+    .mp-start { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 30px; font-family: var(--sans); }
+    .mp-start .note { margin: 0; }
+
+    /* the size ladder: a log ruler from 3 parameters to 1.7 billion */
+    .ld { margin: clamp(48px, 8vh, 80px) 0 0; }
+    .ld h2 { margin: 0 0 6px; font-size: 1.45rem; font-weight: 720; font-stretch: 108%; letter-spacing: -0.015em; }
+    .ld p { margin: 0 0 22px; max-width: 70ch; font-family: var(--sans); font-size: 14px; color: var(--ink-2); }
+    .ld-rule { position: relative; height: 2px; margin: 0 8px; background: var(--line-strong); }
+    .ld-list { position: relative; list-style: none; margin: 0; padding: 0; height: 170px; }
+    .ld-list li { position: absolute; top: 0; transform: translateX(-50%); display: grid; justify-items: center; gap: 6px; width: 132px; text-align: center; font-family: var(--sans); }
+    .ld-list li::before { content: ""; width: 12px; height: 12px; margin-top: -7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px var(--bg); }
+    .ld-list li.open::before { background: var(--bg); border: 2px dashed var(--accent); }
+    .ld-list li:nth-child(even) b { margin-top: 58px; }
+    .ld-list li:nth-child(even)::after { content: ""; position: absolute; top: 8px; left: 50%; width: 1px; height: 54px; background: var(--line-strong); }
+    .ld-list b { font-family: var(--mono); font-weight: 500; font-size: 15px; font-variant-numeric: tabular-nums; }
+    .ld-list span { font-size: 12.5px; line-height: 1.3; color: var(--ink-2); }
+    @media (max-width: 860px) {
+      .ld-rule { display: none; }
+      .ld-list { height: auto; display: grid; gap: 0; border-left: 2px solid var(--line-strong); margin-left: 6px; }
+      .ld-list li:nth-child(even) b { margin-top: 0; } .ld-list li:nth-child(even)::after { display: none; }
+      .ld-list li, .ld-list li:nth-child(even) { position: static; transform: none; width: auto; display: grid; grid-template-columns: 9.5em 1fr; justify-items: start; text-align: left; padding: 8px 0 8px 18px; }
+      .ld-list li::before { position: absolute; margin: 0; left: -7px; transform: translateY(5px); }
+      .ld-list li { position: relative; left: 0 !important; }   /* the wide layout places each rung with an inline left */
+    }
+
+    /* the tracks: one spine per track, a stop per lesson */
+    .mp-body { max-width: 1240px; margin: 0 auto; padding: 0 var(--gutter); }
+    .tr { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: clamp(20px, 4vw, 56px); padding: clamp(48px, 7vh, 72px) 0 0; }
+    @media (max-width: 860px) { .tr { grid-template-columns: 1fr; gap: 18px; } }
+    .tr-head { position: sticky; top: 84px; align-self: start; }
+    @media (max-width: 860px) { .tr-head { position: static; } }
+    .tr-head .badge { width: 44px; height: 44px; border-radius: 12px; font-size: 20px; }
+    .tr-head h2 { margin: 14px 0 8px; font-size: clamp(1.7rem, 3vw, 2.3rem); line-height: 1.02; font-weight: 780; font-stretch: 114%; letter-spacing: -0.028em; }
+    .tr-head p { margin: 0; color: var(--ink-2); font-size: 1rem; }
+    .stops { list-style: none; margin: 0; padding: 0; position: relative; }
+    .stops::before { content: ""; position: absolute; left: 15px; top: 18px; bottom: 18px; width: 3px; border-radius: 2px; background: var(--tc); opacity: 0.85; }
+    .stop { position: relative; display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 14px; }
+    .stop + .stop { margin-top: 6px; }
+    .dot { position: relative; z-index: 1; width: 34px; height: 34px; margin-top: 12px; display: grid; place-items: center; }
+    .dot svg { width: 34px; height: 34px; }
+    .dot .ring-bg { fill: var(--bg); stroke: var(--tc); stroke-width: 3; }
+    .dot .ring { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; transition: stroke-dashoffset 600ms var(--ease-out); }
+    .dot .tick { fill: none; stroke: var(--bg); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; display: none; }
+    .stop[data-done="true"] .ring-bg { fill: var(--tc); }
+    .stop[data-done="true"] .tick { display: block; stroke: #1d0f3a; }
+    .stop[data-kind="planned"] .ring-bg { stroke-dasharray: 3 3.6; }
+    .stop a, .stop .plan { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; padding: 12px 16px 13px; border-radius: 12px; color: var(--ink); text-decoration: none; border: 1px solid transparent; }
+    .stop a:hover { background: var(--surface); border-color: var(--line); }
+    .stop h3 { margin: 0; font-size: 1.12rem; font-weight: 640; font-stretch: 104%; letter-spacing: -0.01em; }
+    .stop p { grid-column: 1; margin: 0; color: var(--ink-2); font-size: 0.98rem; line-height: 1.45; }
+    .tag { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-family: var(--sans); font-size: 12.5px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--ink-2); white-space: nowrap; }
+    .tag.new { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+    .stop .plan { color: var(--ink-2); }
+    .stop .plan h3 { color: var(--ink-2); font-weight: 560; }
+    .stop .state { grid-column: 1; font-family: var(--mono); font-size: 12px; color: var(--ink-2); }
+    @media (max-width: 600px) { .tag { grid-column: 1; grid-row: auto; justify-self: start; margin-top: 6px; } }
+    .mp-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 80px; padding-top: 28px; border-top: 1px solid var(--line); font-family: var(--sans); }
+    .stop .also { grid-column: 2; margin: -16px 0 4px; padding: 0 16px; font-size: 13.5px; color: var(--ink-2); }
+    .stop .also a { display: inline; padding: 0; border: 0; border-radius: 0; color: var(--accent-ink); text-decoration: underline; text-underline-offset: 0.18em; }
+    .stop .also a:hover { background: none; text-decoration-thickness: 2px; }
+    .mp-tools h2 { flex-basis: 100%; margin: 0 0 6px; font-size: 1.45rem; font-weight: 720; font-stretch: 108%; letter-spacing: -0.015em; }
+    .mp-tools p { flex-basis: 100%; margin: 0 0 6px; color: var(--ink-2); font-size: 14px; }
+  </style>
+  <section class="mp-hero" aria-labelledby="mp-h">
+    <h1 id="mp-h">From one neuron to a <em>1.7 billion</em> parameter model.</h1>
+    <p class="mp-lede">{["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"][course.tracks.length]} tracks, simple to modern. Every network you meet here was really trained, and every number on every page is one of its real weights, activations or losses. Recorded numbers say so.</p>
+    <div class="mp-start">
+      <a class="btn primary press" id="mp-go" href={href(first)}>Start with {first.track.key}1 · {first.title}</a>
+      <a class="btn press" id="mp-journey" href="journey.html">Ride one question through the whole machine</a>
+      <a class="btn press" id="mp-centurion" href="centurion.html">Explore Centurion-100, the highlight model</a>
+      <p class="note" id="mp-sum">{nLessons} {nLessons === 1 ? "lesson" : "lessons"} in the new format so far, {nLabs} stops that open the older lab pages, {nPlanned} planned.</p>
+    </div>
+    <figure class="ld" aria-labelledby="ld-h">
+      <h2 id="ld-h">The size ladder, on a log scale</h2>
+      <p>Each stop is a model in this course and its exact parameter count. Filled dots were trained in this repository; the dashed one is open weights the course's own NumPy code runs.</p>
+      <div class="ld-rule" aria-hidden="true"></div>
+      <ol class="ld-list">
+        {ladder.map(s => (
+          <li class={s.trained ? "" : "open"} style={`left:calc(8px + (100% - 16px) * ${(pos(s.n) / 100).toFixed(4)})`}>
+            <b>{s.n.toLocaleString("en-US")}</b><span>{s.name}<br />{s.what}</span>
+          </li>
+        ))}
+      </ol>
+    </figure>
+  </section>
+  <div class="mp-body">
+    {course.tracks.map(t => (
+      <section class="tr" id={`track-${t.key}`} aria-labelledby={`tr-${t.key}`} style={`--tc:${t.colour}`}>
+        <header class="tr-head">
+          <span class="badge" style={`background:${t.colour};color:${trackInk["on-station"]}`} aria-hidden="true">{t.key}</span>
+          <h2 id={`tr-${t.key}`}>{t.name}</h2>
+          <p>{t.blurb}</p>
+        </header>
+        <ol class="stops">
+          {t.lessons.map((l, i) => (
+            <li class="stop" data-lesson-id={l.id} data-kind={l.kind} data-angles={angles.length}>
+              <span class="dot" aria-hidden="true"><svg viewBox="0 0 34 34"><circle class="ring-bg" cx="17" cy="17" r="13" /><circle class="ring" cx="17" cy="17" r="13" stroke-dasharray="81.68" stroke-dashoffset="81.68" /><path class="tick" d="M11.5 17.5l3.8 3.8 7.4-8" /></svg></span>
+              {l.kind === "planned" ? (
+                <div class="plan"><h3>{t.key}{i + 1} · {l.title}</h3><p>{l.blurb}</p><span class="tag">Planned · phase {l.phase}</span></div>
+              ) : (
+                <a href={href(l)} data-visit={l.kind === "lab" ? l.id : undefined}>
+                  <h3>{t.key}{i + 1} · {l.title}</h3><p>{l.blurb}</p>
+                  <span class={l.kind === "lesson" ? "tag new" : "tag"}>{l.kind === "lesson" ? "Lesson" : "Lab"}</span>
+                  <span class="state"></span>
+                </a>
+              )}
+              {l.labs && <p class="also">Also: {l.labs.map((x, k) => <>{k ? ", " : ""}<a href={"../" + x.href}>{x.title}</a></>)}</p>}
+            </li>
+          ))}
+        </ol>
+      </section>
+    ))}
+    <section class="mp-tools" aria-labelledby="pt-h">
+      <h2 id="pt-h">Your progress</h2>
+      <p>Kept in this browser only. Save it to a file to move it to another browser or to the desktop app.</p>
+      <button class="btn press" type="button" id="pg-save">Save progress to a file</button>
+      <button class="btn press" type="button" id="pg-load-btn">Load progress from a file</button>
+      <input hidden type="file" id="pg-load" accept="application/json,.json">
+      <button class="btn press" type="button" id="pg-reset">Clear progress</button>
+      <p class="note" id="pg-out" aria-live="polite"></p>
+    </section>
+  </div>
+</Shell>

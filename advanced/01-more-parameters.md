@@ -32,7 +32,7 @@ The word table adds vocabulary × width. We train six sizes, all with GPT-2's re
 | medium | 4 × 128 | 899,840 |
 | large | 6 × 192 | 2,829,312 |
 
-The [parameters explorer](https://Normansrule.github.io/transparent-transformer-llm/parameters.html) uses the same formula. It matches GPT-2, GPT-3 and LLaMA to the digit.
+The [parameters explorer](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/parameters.html) uses the same formula. It matches GPT-2, GPT-3 and LLaMA to the digit.
 
 ## The test: two texts, six sizes
 

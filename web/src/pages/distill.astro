@@ -1,0 +1,121 @@
+---
+// Track E: distilling a reasoning model. transparent_transformer/distill.py has the lamp model after reward training
+// (grpo.py) write training text, keeps the right answers, and trains two students a quarter its size on it: one on
+// the final answers, one on the whole working. docs/distill_models.js carries the students and every recorded test
+// answer; the teacher is in docs/think_models.js. The build reruns every recorded answer with the browser's own code.
+import fs from "node:fs";
+import path from "node:path";
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Quiz from "../components/Quiz.astro";
+import { ROOT, pySource } from "../lib/data.js";
+
+const load = (f: string) => fs.readFileSync(path.join(ROOT, f), "utf-8");
+const w: any = {}, mod: any = { exports: {} };
+new Function("window", load("docs/distill_models.js"))(w);
+new Function("window", load("docs/think_models.js"))(w);
+new Function("module", "self", load("docs/trainer.js"))(mod, undefined);
+w.Trainer = mod.exports;
+new Function("window", load("web/public/js/reason.js"))(w);
+const D = w.DISTILL, R = w.REASON, T = mod.exports;
+const M: any = { teacher: T.importJSON(w.THINK.models.after).model, working: T.importJSON(D.models.working).model, answers: T.importJSON(D.models.answers).model };
+const STYLE: any = { teacher: "working", working: "working", answers: "direct" };
+let checked = 0;
+for (const who of ["teacher", "working", "answers"]) {
+  const rec = who === "teacher" ? Object.fromEntries(Object.entries(D.teacher).map(([k, v]: any) => [k, v.wrote])) : D.runs.find((r: any) => r.kind === who && r.seed === 0).wrote;
+  for (const [k, lists] of Object.entries(D.tests) as [string, string[]][]) lists.forEach((p, i) => {
+    const got = R.wrote(R.think(M[who], p, STYLE[who]));
+    if (got !== rec[k][i]) throw new Error(`distill: ${who} on ${p} wrote ${got}, recorded ${rec[k][i]}`);
+    checked++;
+  });
+}
+const [K0, K1] = D.test_k, TR = D.train_k[1], pct = (v: number) => Math.round(100 * v) + "%";
+const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => String(a + i));
+const IN = range(K0, TR), OUT = range(TR + 1, K1);
+const mean = (kind: string, ks: string[]) => { const rs = D.runs.filter((r: any) => r.kind === kind); return rs.reduce((a: number, r: any) => a + ks.reduce((b, k) => b + r.accuracy[k], 0) / ks.length, 0) / rs.length; };
+const tIn = IN.reduce((a, k) => a + D.teacher[k].accuracy, 0) / IN.length, tOut = OUT.reduce((a, k) => a + D.teacher[k].accuracy, 0) / OUT.length;
+const wIn = mean("working", IN), aIn = mean("answers", IN), wOut = mean("working", OUT), aOut = mean("answers", OUT);
+const sp = D.runs[0].params, tp = D.teacher_params, seeds = new Set(D.runs.map((r: any) => r.seed)).size;
+const ex = [3, 5, 7, 9].map(k => D.examples.find((r: any) => r[0].length === k)).filter(Boolean).map((r: any) => ({ p: r[0], w: r[1], a: r[1].split("=").pop() }));
+const code = pySource("transparent_transformer/distill.py", "text_for");
+const quiz = [
+  { q: `Both students read the same ${D.kept.toLocaleString("en")} answers from the teacher. Why does only one learn the task?`, options: ["One sees every lamp state, so each pass has one small step to copy; the other sees only the final answer and must find it in one pass", "One trained for longer", "One is bigger", "One read the wrong answers too"], answer: 0,
+    why: `The working gives the student the teacher's steps to imitate. With only answers, the student faces the same one-pass problem that kept the answer-at-once model at ${pct(aIn)}.` },
+  { q: "Why were the teacher's wrong answers thrown away before training?", options: ["So the students copy only reasoning that ended right, as DeepSeek did when it built R1's training text", "To save memory", "Because wrong answers have no working", "So the students train faster"], answer: 0,
+    why: `Filtering by a checker (rejection sampling) keeps the teacher's good habits. Here it kept ${D.kept.toLocaleString("en")} of ${D.written.toLocaleString("en")} answers.` },
+  { q: `On ${OUT.join(" and ")} presses, the teacher scores ${pct(tOut)} and the working student ${pct(wOut)}. What does that show?`, options: ["A student learns what the teacher's text shows it, and the teacher never wrote lists that long", "The student is smarter than the teacher", "Longer lists need a bigger vocabulary", "The checker failed"], answer: 0,
+    why: "All the training text came from lists of 2 to 10 presses. Neither model learned to keep its place further than that." },
+  { q: "What did DeepSeek report about distilling R1 into small models?", options: ["A model trained on R1's answers reasoned better than the same model trained by reinforcement learning alone", "Distillation made the small models worse", "Small models cannot learn to reason", "Distillation needs no training text"], answer: 0,
+    why: "Their distilled Qwen-32B beat Qwen-32B trained with large-scale reinforcement learning on its own: the big teacher's reasoning was easier to copy than to discover." },
+];
+---
+<Textbook id="distill" hl="Distillation:" rest="a small model copies a thinker" model={false} description="Track E: a small student learns to reason by copying a bigger model's worked answers, as DeepSeek-R1 was distilled into small models. Teacher and students run live in your browser." minutes={15} needs="lessons Learning to think and Test-time compute" syms={[]} foot={`All three models run in your browser on <code>trainer.js</code>, the same GPT as <code>transformer.py</code>. Accuracies are recorded runs (<code>distill.py</code>, ${seeds} seeds per student); the build reruns all ${checked.toLocaleString("en")} recorded test answers of the teacher and the seed-0 students, and your browser rechecks a sample.`} scripts={["../trainer.js", "../think_models.js", "../distill_models.js", "js/reason.js", "js/play.js", "js/e-distill.js"]}>
+  <TbAngle k="intuition">
+    <p>Big reasoning models are slow and costly to run. DeepSeek made small ones by <strong class="hl">distillation</strong>: DeepSeek-R1 wrote about 800,000 training samples, most of them worked answers, and smaller open models learned from that text by ordinary next-token training. In DeepSeek's test, a 32-billion-parameter student taught this way beat the same model trained by reinforcement learning on its own.</p>
+    <p>The course repeats that on the lamp. The teacher is the model from Learning to think after its reward training ({tp.toLocaleString("en")} parameters). It answered {D.written.toLocaleString("en")} random lists of {K0} to {TR} presses at temperature {D.temperature}; the {D.kept.toLocaleString("en")} right answers became the training text. Two students, each with {sp.toLocaleString("en")} parameters (about a quarter of the teacher), learned from it:</p>
+    <ul>
+      <li><strong class="hl">One copied only the final answers.</strong> It was right {pct(aIn)} of the time: a coin toss.</li>
+      <li><strong class="hl">One copied the whole working.</strong> It was right {pct(wIn)} of the time (the teacher: {pct(tIn)}).</li>
+    </ul>
+    <p>The working is what carries the skill. A student also inherits its teacher's limits: on {OUT.join(" and ")} presses, longer than any list the teacher wrote about, the teacher scores {pct(tOut)} and the working student {pct(wOut)} (averaged over {seeds} training runs per student).</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <div class="explorer">
+      <h3 class="pic-h">Teacher and students, pass by pass</h3>
+      <p class="pic-sub">Press Play: each pass adds one token. Lamp states are underlined in pink when on and outlined when off; ■ is the end mark.</p>
+      <div class="seg wrap" role="group" aria-label="Example lists" id="ds-pick"><span class="seg-l">Lists</span>{["1011010110", "110", "1101101", "011010011101"].map(v => <button type="button" data-v={v}>{v}</button>)}</div>
+      <p class="rs-own"><label for="ds-in">Presses (0 or 1, up to {K1})</label> <input id="ds-in" value="1011010110" maxlength={K1} inputmode="numeric" spellcheck="false" /> <span class="note" id="ds-in-note" aria-live="polite"></span></p>
+      <div class="row-btns"><button type="button" class="btn primary press" id="ds-play">Play the passes</button></div>
+      <div class="rs-lanes" id="ds-lanes"></div>
+      <p class="status" id="ds-cap" aria-live="polite"></p>
+      <h3 class="pic-h">Right answers by list length (recorded)</h3>
+      <p class="pic-sub">{D.tests[K0].length} held-out lists per length, answered greedily. Dotted: the teacher; pink: the student that copied the working; blue: the student that copied the answers; dashed: each student's second training run. Shaded: longer than any list in training.</p>
+      <canvas id="ds-acc" width="720" height="240" role="img" aria-label={`Accuracy against list length. Teacher ${pct(tIn)} on trained lengths; student copying the working ${pct(wIn)}; student copying the answers ${pct(aIn)}. Beyond training: ${pct(tOut)}, ${pct(wOut)} and ${pct(aOut)}.`}></canvas>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>The teacher writes an answer <Eq inline t="y = (y_1, \dots, y_m)" /> to a question <Eq inline t="x" />, sampled from its own chances <Eq inline t={String.raw`p_T`} />. If the answer is right, the student <Eq inline t={String.raw`p_\theta`} /> trains on it like any text:</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`L(\theta) = -\sum_{t=1}^{m} \log p_\theta(y_t \mid x, y_{<t}), \qquad y \sim p_T(\cdot \mid x), \ \text{kept only if right}`} label="L of theta is minus the sum over t of the log chance the student gives token y t, where y is sampled from the teacher and kept only if right" /><p>This is sequence-level distillation: the student learns the teacher's whole texts. The working student learns all <Eq inline t="m" /> tokens; the answer student learns only the last two (the answer and the end mark).</p></li>
+      <li><Eq t={String.raw`L_{\text{soft}}(\theta) = \sum_{t} D_{\mathrm{KL}}\big(p_T(\cdot \mid x, y_{<t}) \,\big\|\, p_\theta(\cdot \mid x, y_{<t})\big)`} label="the soft loss is the sum over t of the Kullback-Leibler divergence from the teacher's chances to the student's" /><p>The original knowledge distillation (Hinton and others, 2015) matches the teacher's whole chance for every token, not just the token it wrote. R1's students learned from text alone, and so do these.</p></li>
+    </ol>
+    <p>The students have {sp.toLocaleString("en")} parameters against the teacher's {tp.toLocaleString("en")}: {(sp / tp).toFixed(2)} times the size, so about a quarter of the weights to multiply in every pass.</p>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>Four answers the teacher wrote, and what each student learned from them:</p>
+    <table class="tk-tab"><thead><tr><th scope="col">Teacher wrote</th><th scope="col">Working student learns</th><th scope="col">Answer student learns</th></tr></thead><tbody>
+      {ex.map((e: any) => <tr><td>{e.p}:{e.w.replace(".", "■")}</td><td>{e.p}: → {e.w.replace(".", "■")}</td><td>{e.p}= → {e.a.replace(".", "■")}</td></tr>)}
+    </tbody></table>
+    <p>Both students see the same right answers. Only one sees how the teacher got there.</p>
+    <p class="ok-line" id="hand-ok">The build reran all {checked.toLocaleString("en")} recorded test answers. Rechecking a sample in your browser…</p>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>The only difference between the two students, from <code>transparent_transformer/distill.py</code>:</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Pick a list length. The teacher and both students answer all {D.tests[K0].length} held-out lists of that length, in your browser, now.</p>
+    <div class="try">
+      <div class="seg wrap" role="group" aria-label="Presses per list" id="ty-k"><span class="seg-l">Presses</span></div>
+      <div class="bars" id="ty-bars"></div>
+      <p class="note" id="ty-note" aria-live="polite"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="distill" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>DeepSeek-AI (2025). <cite>DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning</cite>. Section on distillation into small models. <a href="https://arxiv.org/abs/2501.12948">arXiv:2501.12948</a></li>
+    <li>Hinton, G., Vinyals, O. and Dean, J. (2015). <cite>Distilling the Knowledge in a Neural Network</cite>. <a href="https://arxiv.org/abs/1503.02531">arXiv:1503.02531</a></li>
+    <li>Kim, Y. and Rush, A. M. (2016). <cite>Sequence-Level Knowledge Distillation</cite>. EMNLP. <a href="https://arxiv.org/abs/1606.07947">arXiv:1606.07947</a></li>
+    <li>Ho, N., Schmid, L. and Yun, S.-Y. (2023). <cite>Large Language Models Are Reasoning Teachers</cite>. ACL. <a href="https://arxiv.org/abs/2212.10071">arXiv:2212.10071</a></li>
+  </ol>
+</Textbook>

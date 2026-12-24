@@ -1,0 +1,9 @@
+---
+// A symbol that explains itself on hover or focus (meaning from design/notation.json). `t` overrides how it prints.
+import { tex, notation } from "../lib/data.js";
+interface Props { k: string; t?: string }
+const { k, t } = Astro.props;
+if (!notation[k]) throw new Error(`symbol ${k} is not in design/notation.json`);
+const shown = t ?? notation[k].tex.split(/=|\\in/)[0].trim();
+---
+<span class="k" data-sym={k} set:html={tex(shown)} />

@@ -1,0 +1,179 @@
+---
+// Track E: state-space hybrids. tools/hybrid_race.js trains four-block models with grad.js (the Field Guide's code) on
+// the recall race's task, changing only the stack: state space only, one attention block first or last, two of each,
+// state space with a sliding-window block, attention only; two seeds each. docs/hybrid_record.js keeps every result and
+// the seed-0 weights of four stacks. The build reruns those four and stops if any accuracy or memory size differs from
+// the record, or if web/public/js/hybrid.js, run one token at a time, disagrees with grad.js's parallel pass.
+import fs from "node:fs";
+import path from "node:path";
+import { createRequire } from "node:module";
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Quiz from "../components/Quiz.astro";
+import { ROOT } from "../lib/data.js";
+
+const load = (f: string) => fs.readFileSync(path.join(ROOT, f), "utf-8");
+const src = load("docs/hybrid_record.js"), REC = JSON.parse(src.slice(src.indexOf("{"), src.lastIndexOf("}") + 1));
+// a fresh copy of grad.js, so adding the hybrid stacks to its SPECIES does not change the Recall page's copy
+const G = new Function("return " + createRequire(import.meta.url)(path.join(ROOT, "docs/concepts/grad.js")).source)();
+Object.assign(G.SPECIES, REC.stacks);
+const w: any = {};
+new Function("window", load("web/public/js/hybrid.js"))(w);
+const HY = w.HYBRID, cfg = REC.cfg, PAIRS: number[] = REC.test_pairs, Q = REC.queries, KINDS = Object.keys(REC.stacks);
+const b64 = (s: string) => { const u = Buffer.from(s, "base64"); return new Float32Array(u.buffer, u.byteOffset, u.length / 4); };
+const runs = (k: string) => REC.runs.filter((r: any) => r.kind === k), run0 = (k: string) => REC.runs.find((r: any) => r.kind === k && r.seed === 0);
+const shipped = KINDS.filter(k => run0(k).weights);
+const nets: any = {};
+for (const k of shipped) {
+  const net = new G.Net(k, Object.assign({ seed: 1 }, cfg)); run0(k).weights.map(b64).forEach((x: Float32Array, i: number) => net.params[i].data.set(x)); nets[k] = net;
+  PAIRS.forEach((p, i) => {
+    const a = G.accuracy(net, G.rng(99 + p), 256, p, Q);
+    if (a !== run0(k).final[i]) throw new Error(`hybrid: ${k} at ${p} pairs gives ${a}, recorded ${run0(k).final[i]}`);
+  });
+  if (net.state(64).join() !== run0(k).state.join()) throw new Error(`hybrid: ${k} memory differs from the record`);
+}
+// three lists to read, and the token-by-token run checked against the parallel pass on each
+const examples = [8, 24, 48].map(p => { const b = G.recallBatch(G.rng(2024 + p), 1, p, Q, cfg.K, cfg.V); return { pairs: p, keys: Array.from(b.keys), vals: Array.from(b.vals), tgt: Array.from(b.tgt) }; });
+let worst = 0;
+for (const k of shipped) for (const e of examples) {
+  const T = e.keys.length, lg = nets[k].forward(Int32Array.from(e.keys), Int32Array.from(e.vals), 1, T).data, R = HY.runner(nets[k], G);
+  e.keys.forEach((key, t) => R.feed(key, e.vals[t]).forEach((v: number, j: number) => { worst = Math.max(worst, Math.abs(v - lg[t * cfg.V + j])); }));
+}
+if (worst > 1e-4) throw new Error(`hybrid: token-by-token logits differ from the parallel pass by ${worst}`);
+
+// the race: mean over seeds per stack, first step every list length is at 99% or more, memory after 64 tokens
+const pc = (v: number) => Math.round(100 * v) + "%", fmt = (v: number) => Math.round(v).toLocaleString("en");
+const mean = (k: string) => PAIRS.map((_, i) => runs(k).reduce((a: number, r: any) => a + r.final[i], 0) / runs(k).length);
+const at = (k: string, p: number) => mean(k)[PAIRS.indexOf(p)], P1 = PAIRS[PAIRS.length - 1];
+const first99 = (r: any) => { const c = r.curve.find((c: any) => Math.min(...c[1]) >= 0.99); return c ? c[0] : null; };
+const memAt = (k: string) => run0(k).state.reduce((a: number, b: number) => a + b, 0);
+const STYLE: any = { ssm4: ["--rc-ssm", [2, 3]], first: ["--rc-hybrid", [10, 3, 2, 3]], last: ["--pos", []], half: ["--rc-linear", [8, 4]], window: ["--rc-window", [5, 5]], att4: ["--rc-attention", []] };
+const SHORT: any = { ssm4: "state space only", first: "attention first", last: "attention last", half: "2 of each", window: "window last", att4: "attention only" };
+const lines = KINDS.map(k => ({ kind: k, short: SHORT[k], colour: STYLE[k][0], dash: STYLE[k][1], mean: mean(k) }));
+const oneOk = ["first", "last"].every(k => runs(k).every((r: any) => r.final.every((v: number) => v >= 0.99)));
+const { d, N, H: heads } = cfg, attBlock = 2 * d * 64, ssmBlock = d * N;
+
+// real models: numbers kept per token by their attention layers (keys and values, 16-bit)
+const real = [
+  { name: "Llama 2 7B", perToken: HY.kvPerToken(32, 32, 128) },
+  { name: "Mixtral 8x7B", perToken: HY.kvPerToken(32, 8, 128) },
+  { name: "Qwen3-Next", perToken: HY.kvPerToken(12, 2, 256) },
+  { name: "Jamba", perToken: (4 * 2 ** 30) / 2 / 2 ** 18 },
+];
+const gib = (perToken: number, L: number) => (perToken * L * 2) / 2 ** 30;
+if (gib(real[1].perToken, 2 ** 18) !== 32 || gib(real[0].perToken, 2 ** 18) !== 128) throw new Error("hybrid: cache sizes do not match Jamba's table");
+
+// by hand: one number of the first state-space block's grid, updated by one token of the 24-pair list
+const HK = shipped.includes("last") ? "last" : shipped[0], hn = nets[HK], hb = hn.blocks[0], he = examples[1], ht = 5;
+const Rh = HY.runner(hn, G); let hPrev: Float64Array = new Float64Array(0);
+for (let t = 0; t <= ht; t++) { if (t === ht) hPrev = Float64Array.from(Rh.mem[0].h); Rh.feed(he.keys[t], he.vals[t]); }
+const hNow = Rh.mem[0].h; let bi = 0; for (let i = 1; i < hNow.length; i++) if (Math.abs(hNow[i] - hPrev[i]) > Math.abs(hNow[bi] - hPrev[bi])) bi = i;
+const hc = Math.floor(bi / N), hn_ = bi % N;
+{ // recompute that one update by hand from the weights, as the walk below does
+  const P = hn.p, x = new Float64Array(d); for (let j = 0; j < d; j++) x[j] = P.E.data[he.keys[ht] * d + j] + P.Ev.data[he.vals[ht] * d + j] + P.P.data[ht * d + j];
+  let s2 = 0; for (const v of x) s2 += v * v; const inv = 1 / Math.sqrt(s2 / d + 1e-5), xn = Array.from(x, (v, j) => hb.g1.data[j] * v * inv);
+  const col = (c: number) => xn.reduce((a, v, p) => a + v * hb.in.data[p * hb.in.shape[1] + c], 0);
+  const zu = col(hc), zdt = col(2 * d + hc), zB = col(3 * d + hn_);
+  var u = zu / (1 + Math.exp(-zu)), dt = Math.log1p(Math.exp(zdt + hb.dtb.data[hc])), A = -Math.exp(hb.Alog.data[bi]), a = Math.exp(dt * A), Bn = zB;
+  var hNew = a * hPrev[bi] + dt * Bn * u;
+  if (Math.abs(hNew - hNow[bi]) > 1e-9) throw new Error(`hybrid: by-hand update ${hNew} vs runner ${hNow[bi]}`);
+}
+const rsrc = load("web/public/js/hybrid.js"), r0 = rsrc.indexOf("        if (b.mixer === \"ssm\") {"), r1 = rsrc.indexOf("          out = mm(o, b.o);");
+if (r0 < 0 || r1 < r0) throw new Error("hybrid: the runner moved in hybrid.js");
+const g0 = rsrc.indexOf("        } else if (b.mixer === \"gdn\""), g1 = rsrc.indexOf("        } else {", g0);   // the delta-rule branch belongs to the Gated DeltaNet lesson
+const code = (rsrc.slice(r0, g0) + rsrc.slice(g1, r1 + "          out = mm(o, b.o);\n        }".length)).replace(/^ {8}/gm, "");
+const data = { examples, shipped, lines, real };
+const quiz = [
+  { q: "What does a state-space block carry from one token to the next?", options: ["A grid of the same size whatever the length of the text", "Every earlier token's key and value", "Only the last token", "Nothing at all"], answer: 0,
+    why: `Here each state-space block keeps d × N = ${d} × ${N} = ${fmt(ssmBlock)} numbers. Each token decays the grid and writes into it; it never grows.` },
+  { q: "Why did the model built only of state-space blocks fail to look up values?", options: ["A fixed grid cannot keep every pair exactly once there are many; it has to blend them", "It was trained for too few steps", "It cannot read keys", "Its loss was wrong"], answer: 0,
+    why: `With ${P1} pairs it was right ${pc(at("ssm4", P1))} of the time. Exact recall of any of many pairs needs a memory that grows with them, which is what attention's cache is.` },
+  { q: `${oneOk ? "One attention block out of four was enough for every list length. " : ""}What does a hybrid buy?`, options: ["Exact lookups from the attention layers, with most layers keeping a fixed memory", "A model with no memory", "A bigger cache than a transformer", "Faster training only"], answer: 0,
+    why: "The cache grows only in the attention layers. Jamba has 4 in 32 layers, and its cache at 256K tokens is 4 GB against Mixtral's 32 GB." },
+  { q: "Why did the sliding-window block not rescue the state-space model on long lists?", options: [`It only sees the last ${G.WINDOW} tokens, and the pair asked about is usually further back`, "Windows cannot be trained", "It has no keys", "It forgets the question"], answer: 0,
+    why: "A window keeps the memory fixed, like the state space, so it inherits the same limit: what fell out of the window is gone." },
+];
+---
+<Textbook id="hybrid" hl="State-space hybrids:" rest="a fixed memory and a few lookups" model={false} description="Track E: Jamba and Qwen3-Next mix a few attention layers into a stack of fixed-memory layers. Small hybrids trained on recall show how much attention is needed; one reads a list token by token in your browser." minutes={14} needs="lesson Recall; Latent attention helps" syms={[]} foot={`Every model runs in your browser on <code>grad.js</code>, the Field Guide's code, read one token at a time by <code>js/hybrid.js</code>. The build reran the ${shipped.length} shipped models on every recorded list length and checked the token-by-token run against the full pass (largest difference ${worst.toExponential(1)}).`} scripts={["../concepts/grad.js", "../hybrid_record.js", "js/hybrid.js", "js/play.js", "js/e-hybrid.js"]}>
+  <TbAngle k="intuition">
+    <p>A transformer keeps every earlier token's keys and values: its memory, the key-value (KV) cache, grows with every token it reads. A <strong class="hl">state-space model</strong> (SSM) such as Mamba keeps a fixed grid instead. Each token fades the grid a little and writes into it, so the memory never grows, however long the text. The Recall lesson showed the price: a fixed grid cannot hold many exact facts.</p>
+    <p>Today's long-context models split the difference. <strong class="hl">Hybrids</strong> stack mostly fixed-memory layers with a few attention layers. Jamba (AI21, 2024) has one attention layer to every seven Mamba layers, 4 in 32. Qwen3-Next (2025) has one gated attention layer to every three Gated DeltaNet layers, 12 in 48. Only those layers keep a cache.</p>
+    <p>Here four-block models learn the recall task from that lesson, {fmt(REC.steps)} steps each, two seeds each. Only the stack of blocks changes.</p>
+    <ul>
+      <li><strong class="hl">State space only:</strong> right {pc(at("ssm4", 8))} of the time with 8 pairs, {pc(at("ssm4", P1))} with {P1}.</li>
+      <li><strong class="hl">One attention block in four:</strong> {oneOk ? <>right on every list length, first block or last, in both seeds ({pc(Math.min(...mean("first"), ...mean("last")))} or better), and at 99% on every length by step {fmt(Math.max(...["first", "last"].flatMap(k => runs(k).map(first99))))}. Attention in every block got there by step {fmt(Math.max(...runs("att4").map(first99)))} and holds {fmt(memAt("att4"))} numbers after 64 tokens, against {fmt(memAt("last"))}.</> : <>first {pc(at("first", P1))}, last {pc(at("last", P1))} with {P1} pairs.</>}</li>
+      <li><strong class="hl">A sliding window instead</strong> (the last {G.WINDOW} tokens only): {pc(at("window", 8))} with 8 pairs, {pc(at("window", P1))} with {P1}. A window is a fixed memory too.</li>
+    </ul>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <div class="explorer">
+      <h3 class="pic-h">Reading a list, token by token</h3>
+      <p class="pic-sub">Each token is a key and its value (3:17); then come questions, a key alone, which the model answers with a value. Grids: a state-space block's memory, {d} rows by {N}, pink positive, blue negative; it changes in place. Stripes: an attention block's cache, one row of keys and values per token read; it grows (a window block keeps only its last rows).</p>
+      <div class="seg wrap" role="group" aria-label="Model" id="hy-kind"><span class="seg-l">Model</span>{shipped.map(k => <button type="button" data-k={k} aria-pressed={String(k === (shipped.includes("last") ? "last" : shipped[0]))}>{SHORT[k]}</button>)}</div>
+      <div class="seg wrap" role="group" aria-label="List" id="hy-ex"><span class="seg-l">List</span>{examples.map((e, i) => <button type="button" data-i={i} aria-pressed={String(i === 0)}>{e.pairs} pairs</button>)}</div>
+      <div class="row-btns"><button type="button" class="btn primary press" id="hy-play">Play the reading</button></div>
+      <div class="hy-blocks" id="hy-blocks"></div>
+      <p class="hy-text" id="hy-text"></p>
+      <p class="status" id="hy-cap" aria-live="polite"></p>
+      <h3 class="pic-h">Right answers by list length (recorded)</h3>
+      <p class="pic-sub">The share of questions answered right, 256 new lists per length, averaged over two seeds. Chance is {pc(1 / cfg.V)}.</p>
+      <canvas id="hy-acc" width="720" height="270" role="img" aria-label={`With ${P1} pairs: ${lines.map(l => `${l.short} ${pc(l.mean[l.mean.length - 1])}`).join(", ")}.`}></canvas>
+      <table class="tk-tab"><thead><tr><th scope="col">Stack</th><th scope="col">Numbers held after 64 tokens</th><th scope="col">Grows with the text</th>{PAIRS.map(p => <th scope="col">{p} pairs</th>)}</tr></thead><tbody>
+        {KINDS.map(k => <tr><td>{REC.stacks[k].name}</td><td>{fmt(memAt(k))}</td><td>{REC.stacks[k].blocks.includes("attention") ? "yes" : "no"}</td>{mean(k).map(v => <td>{pc(v)}</td>)}</tr>)}
+      </tbody></table>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <ol class="eqs">
+      <li><Eq t={String.raw`\begin{gathered} h_t = e^{\Delta_t A} \odot h_{t-1} + \Delta_t\, B_t\, u_t \\ y_t = C_t\, h_t + D\, u_t \end{gathered}`} label="h t equals e to the delta t A times h t minus 1, plus delta t B t u t; y t equals C t h t plus D u t" /><p>The selective state space of Mamba. The step size <Eq inline t="\Delta_t" />, and <Eq inline t="B_t" /> and <Eq inline t="C_t" />, are computed from the token itself, so the model chooses what to write and what to read. <Eq inline t="A" /> is negative, so <Eq inline t="e^{\Delta_t A}" /> is between 0 and 1: a large step forgets more.</p></li>
+      <li><Eq t={String.raw`\begin{gathered} \text{memory}_{\text{state space}} = d \times N \\ = ${d} \times ${N} = ${ssmBlock} \\ \text{memory}_{\text{attention}}(T) = 2\, d\, T \end{gathered}`} label={`state space memory is d times N, ${ssmBlock}; attention memory is 2 d T`} /><p>Per block, here. After {64} tokens an attention block holds {fmt(attBlock)} numbers, {attBlock / ssmBlock} times a state-space block.</p></li>
+      <li><Eq t={String.raw`\begin{gathered} \text{cache per token} \\ = 2 \times L_{\text{attention}} \times H_{\text{KV}} \times d_{\text{head}} \end{gathered}`} label="cache per token equals 2 times the attention layers times the key-value heads times the head size" /><p>Qwen3-Next: <Eq inline t={String.raw`2 \times 12 \times 2 \times 256 = ${fmt(real[2].perToken)}`} /> numbers, 24 KiB in 16-bit. Mixtral: <Eq inline t={String.raw`2 \times 32 \times 8 \times 128 = ${fmt(real[1].perToken)}`} />, 32 GiB at 256K tokens, as Jamba's paper lists; Jamba's own is 4 GB.</p></li>
+      <li><Eq t={String.raw`y = \text{parallel}(x) = \text{recurrent}(x)`} label="the parallel pass and the recurrent run give the same output" /><p>The same weights can be run over the whole text at once (training) or one token at a time keeping only the memory (writing). The build checks both give the same logits here, to {worst.toExponential(1)}.</p></li>
+    </ol>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>One number of the grid in block 1 of the model with attention last, as it reads token {ht + 1} of the 24-pair list ({he.keys[ht]}:{he.vals[ht]}): row {hc + 1}, column {hn_ + 1}, the number that token changed most.</p>
+    <ol class="walk">
+      <li><b>Step size.</b> <Eq inline t={String.raw`\Delta = ${dt.toFixed(4)}`} />, and <Eq inline t={String.raw`A = ${A.toFixed(4)}`} />, so the old value is kept at <Eq inline t={String.raw`e^{\Delta A} = ${a.toFixed(4)}`} />.</li>
+      <li><b>What is written.</b> <Eq inline t={String.raw`B = ${Bn.toFixed(4)}`} /> and <Eq inline t={String.raw`u = ${u.toFixed(4)}`} />, so the token adds <Eq inline t={String.raw`\Delta B u = ${(dt * Bn * u).toFixed(4)}`} />.</li>
+      <li><b>The update.</b> <Eq inline t={String.raw`${a.toFixed(4)} \times ${hPrev[bi].toFixed(4)} + ${(dt * Bn * u).toFixed(4)} = ${hNew.toFixed(4)}`} />. The build recomputes this from the weights and checks it against the runner.</li>
+      <li><b>The grid's size.</b> All {fmt(ssmBlock)} numbers update like this at every token, and there are never more.</li>
+    </ol>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>One block, one token: from <code>web/public/js/hybrid.js</code>. The state-space branch updates its grid in place; the attention branch appends to its cache and reads all of it.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Ask the shipped models new lists. How many pairs before each one slips?</p>
+    <div class="try">
+      <div class="sliders"><label class="lbl" for="ty-p"><span>pairs = <b id="v-p">24</b></span><input type="range" id="ty-p" min="4" max={P1} step="4" value="24"></label></div>
+      <div class="bars" id="ty-bars"></div>
+      <p class="note" id="ty-note" aria-live="polite"></p>
+    </div>
+    <p>And the cache of real models' attention layers for one text of any length, in 16-bit numbers: Llama 2 7B and Mixtral keep one in all 32 layers, Qwen3-Next in 12 of 48, Jamba in 4 of 32. The fixed state-space memory is left out: it does not grow.</p>
+    <div class="try">
+      <div class="sliders"><label class="lbl" for="ty-len"><span>tokens = <b id="v-len">262,144</b></span><input type="range" id="ty-len" min="10" max="20" step="1" value="18"></label></div>
+      <div class="bars" id="ty-mem"></div>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="hybrid" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Gu, A. and Dao, T. (2023). <cite>Mamba: Linear-Time Sequence Modeling with Selective State Spaces</cite>. <a href="https://arxiv.org/abs/2312.00752">arXiv:2312.00752</a></li>
+    <li>Lieber, O. et al. (2024). <cite>Jamba: A Hybrid Transformer-Mamba Language Model</cite>. <a href="https://arxiv.org/abs/2403.19887">arXiv:2403.19887</a></li>
+    <li>Qwen Team (2025). <cite>Qwen3-Next</cite> model configuration, Hugging Face. <a href="https://huggingface.co/docs/transformers/model_doc/qwen3_next">Transformers documentation</a></li>
+    <li>Yang, S., Kautz, J. and Hatamizadeh, A. (2025). <cite>Gated Delta Networks: Improving Mamba2 with Delta Rule</cite>. ICLR. <a href="https://arxiv.org/abs/2412.06464">arXiv:2412.06464</a></li>
+    <li>Arora, S. et al. (2023). <cite>Zoology: Measuring and Improving Recall in Efficient Language Models</cite>. <a href="https://arxiv.org/abs/2312.04927">arXiv:2312.04927</a></li>
+  </ol>
+  <script type="application/json" id="hy-data" set:html={JSON.stringify(data)} />
+</Textbook>

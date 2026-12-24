@@ -1,2 +1,7 @@
 numpy>=1.26
 pytest>=8.0
+# open 1-2B models (transparent_transformer/open_model.py): exact pre-tokenizer patterns and chat templates
+regex>=2023.0
+jinja2>=3.1
+# only for tests/test_open_model.py, which checks the NumPy engine against Hugging Face transformers:
+#   pip install torch transformers tokenizers

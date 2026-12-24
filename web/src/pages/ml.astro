@@ -1,0 +1,144 @@
+---
+// Track F (classic AI), lesson 6: from the robot to the language model. The robot learns which job a command asks
+// for (perceptron, then softmax regression by gradient descent), then the same softmax regression learns the next
+// word. web/public/js/learn.js is the twin of transparent_transformer/classic_learn.py (tests/test_classic_learn.py
+// checks every weight). Every number below is computed here at build time.
+import fs from "node:fs";
+import path from "node:path";
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Quiz from "../components/Quiz.astro";
+import { ROOT } from "../lib/data.js";
+import { twins } from "../lib/classicai.js";
+
+const L = twins("learn.js").LEARN, J = L.JOBS;
+const { train, test } = L.split();
+const PER = { epochs: 10, seed: 1 }, SOFT = { epochs: 30, lr: 0.5, seed: 1 }, NEXT = { epochs: 200, lr: 2 };
+const per = L.perceptron(PER.epochs, PER.seed), soft = L.softmaxRegression(SOFT.epochs, SOFT.lr, SOFT.seed), nw = L.nextWord(NEXT.epochs, NEXT.lr);
+const pLast = per.log[per.log.length - 1], sLast = soft.log[soft.log.length - 1];
+if (!(sLast.test > pLast.test && sLast.train === 1)) throw new Error("ml: softmax regression should fit every training command and beat the perceptron on the test");
+const misses = test.filter(([j, t]: any) => soft.predict(t).job !== j).map(([j, t]: any) => ({ j, t, got: soft.predict(t).job }));
+const pMisses = test.filter(([j, t]: any) => J[L.argmax(L.scores(per.W, per.b, L.bag(t, per.V)))] !== j).length;
+const clean = per.log.findIndex((x: any) => x.mistakes === 0) + 1;
+const top = J.map((j: string, k: number) => soft.V.map((w: string, i: number) => [w, soft.W[i][k]]).sort((a: any, b: any) => b[1] - a[1]).slice(0, 5));
+// next word: gradient descent finds the counts
+let gapMax = 0;
+nw.count.forEach((row: number[], a: number) => { const na = row.reduce((x, y) => x + y, 0); if (!na) return; const p = L.softmax(nw.W[a]); row.forEach((c, k) => { gapMax = Math.max(gapMax, Math.abs(p[k] - c / na)); }); });
+if (gapMax > 0.01) throw new Error("ml: the next-word model should match the counts");
+const theI = nw.V.indexOf("the"), theRow = nw.count[theI], theN = theRow.reduce((x: number, y: number) => x + y, 0);
+const theP = L.softmax(nw.W[theI]), theTop = theRow.map((c: number, k: number) => [nw.V[k], c, theP[k]]).filter((x: any) => x[1]).sort((a: any, b: any) => b[1] - a[1]).slice(0, 4);
+const samples = [1, 2, 3, 4, 5, 6].map(k => L.sample(nw, "the", k).join(" "));
+// by hand: the very first softmax step
+const C0 = L.classifier("softmax", { lr: SOFT.lr, seed: SOFT.seed }), st = C0.step(), y0 = J.indexOf(st.job);
+const w0 = st.ids.map((i: number) => C0.V[i]);
+const src = fs.readFileSync(path.join(ROOT, "web/public/js/learn.js"), "utf-8");
+const c0 = src.indexOf("      } else {\n        const p = softmax("), c1 = src.indexOf("        C.last = { text, job, ids, p,");
+const code = "// one step of softmax regression on one command\n" + src.slice(c0 + "      } else {\n".length, c1).replace(/^ {8}/gm, "").trim();
+const data = { per: PER, soft: SOFT, next: NEXT, firsts: ["the", "go", "where", "watch", "run", "your"], log: nw.log, best: nw.best };
+const pct = (v: number) => Math.round(100 * v) + "%", f2 = (v: number) => (Math.round(v * 100) / 100).toFixed(2), f3 = (v: number) => (Math.round(v * 1000) / 1000).toString().replace("-", "−");
+const quiz = [
+  { q: "What does the perceptron do when it gets a command right?", options: ["Nothing: it only changes its weights after a mistake", "Adds the words again", "Lowers every weight", "Stops learning"], answer: 0,
+    why: `It learns only from mistakes. In pass ${clean} over the ${train.length} training commands it made none, so it stopped changing, ${pct(pLast.test)} right on the held-out commands.` },
+  { q: "Softmax regression keeps learning on commands it already gets right. Why does that help?", options: ["Cross-entropy still rewards being more sure of the right job, which widens the margin", "It does not help", "It memorises the test", "It adds new words"], answer: 0,
+    why: `Its loss falls from ${f2(soft.log[0].loss)} to ${f2(sLast.loss)} even after every training command is right. On the ${test.length} held-out commands it gets ${pct(sLast.test)}, against ${pct(pLast.test)} for the perceptron.` },
+  { q: "The next-word model writes \"the drone is slippery so return to the yard\". Why such nonsense?", options: ["It sees only the previous word, so it cannot keep track of what the sentence is about", "It was trained too long", "It has too many weights", "The data is wrong"], answer: 0,
+    why: "Every pair of words in that sentence appears in the commands, but the sentence as a whole doesn't. A transformer computes its scores from every word so far, which is what lets it stay on topic." },
+  { q: "What do a language model's last layer and this page's next-word model share?", options: ["Scores for every word in the vocabulary, softmax, and cross-entropy trained by gradient descent", "Nothing", "The same words", "The same data"], answer: 0,
+    why: "A transformer ends in exactly this: a score per vocabulary word, a softmax, and a cross-entropy loss on the true next word. The difference is how the scores are made: here one row per previous word, there a deep network reading the whole text." },
+];
+---
+<Textbook id="ml" hl="From the robot" rest="to the LLM" model={false} description="Track F: the robot learns which job a command asks for, first with the perceptron and then with softmax regression trained by gradient descent. Then the same softmax learns the next word, the smallest language model, and the track hands over to the training and LLM lessons." minutes={15} needs="Tracking what you cannot see" syms={[]} foot={`The learners run in your browser in <code>js/learn.js</code>, the same arithmetic as <code>transparent_transformer/classic_learn.py</code> (the tests check every weight). The ${L.COMMANDS.length} commands were written for this course.`} scripts={["js/robotworld.js", "js/learn.js", "js/f-ml.js"]}>
+  <TbAngle k="intuition">
+    <p>So far the robot was given its rules: the maze, the drone's moves, the slippery floor, the sensor. Now it gets something else: people telling it what to do, in words. Each command asks for one of four jobs: <strong class="hl">charge</strong> (go to the charger), <strong class="hl">dodge</strong> (get away from the drone), <strong class="hl">careful</strong> (mind the pits) or <strong class="hl">track</strong> (find the hidden drone). Nobody writes the rules for this. The robot learns them from {train.length} example commands, and is tested on {test.length} it has never seen.</p>
+    <p>Each command becomes a <strong class="hl">bag of words</strong>: which of the {soft.V.length} known words it uses. Each word gets one weight per job, and a command's score for a job is the sum of its words' weights.</p>
+    <ul>
+      <li>The <strong class="hl">perceptron</strong> learns only from mistakes: when it picks the wrong job, it adds the command's words to the right job and takes them from the wrong one. After {clean} passes it makes no mistakes on the training commands, and gets {pct(pLast.test)} of the test commands right.</li>
+      <li><strong class="hl">Softmax regression</strong> turns the four scores into chances and takes a step of <strong class="hl">gradient descent</strong> on the cross-entropy, every time, even when it is already right. It gets {pct(sLast.test)} of the test commands right.</li>
+    </ul>
+    <p>Then the last step: the same softmax regression, but the input is the previous word and the jobs are replaced by every word in the vocabulary. Now it predicts the next word. That is a language model, the smallest one there is. A transformer, like the ones in Track D, has the same last layer: a score per word, a softmax, a cross-entropy loss. What it adds is a deep network that reads the whole text so far, instead of only the last word.</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <div class="explorer">
+      <h3 class="pic-h">The robot learning its words</h3>
+      <p class="pic-sub">Play the training: each command lights up its words in the colour of the job they push towards, and the bars show the robot's chances for each job. Below, the five strongest words for each job grow as it learns.</p>
+      <div class="seg wrap" role="group" aria-label="Learner" id="ml-kind"><span class="seg-l">Learner</span><button type="button" data-v="softmax" aria-pressed="true">softmax regression</button><button type="button" data-v="perceptron" aria-pressed="false">perceptron</button></div>
+      <div class="row-btns"><button type="button" class="btn primary press" id="ml-play">Play the training</button><button type="button" class="btn press" id="ml-step">One command</button><button type="button" class="btn press" id="ml-reset">Start again</button></div>
+      <div class="ml-card" id="ml-card" aria-live="polite"></div>
+      <div class="ml-jobs" id="ml-jobs"></div>
+      <p class="status" id="ml-cap" aria-live="polite"></p>
+      <h3 class="pic-h">Right answers, pass by pass</h3>
+      <p class="pic-sub">On the {test.length} held-out commands. Solid: softmax regression. Thin: the perceptron, which stops changing once it makes no mistakes.</p>
+      <div class="rw-wrap"><canvas id="ml-chart" role="img" aria-label={`Share of test commands right per pass: softmax regression reaches ${pct(sLast.test)}, the perceptron ${pct(pLast.test)}`}></canvas></div>
+      <ul class="rw-key" id="ml-key" aria-label="Lines"></ul>
+
+      <h3 class="pic-h">The smallest language model</h3>
+      <p class="pic-sub">The same softmax, from one word to the next. Pick a first word and let it write: each step shows its top five next words. Write takes the likeliest; Sample draws by chance, as a language model does.</p>
+      <div class="seg wrap" role="group" aria-label="First word" id="nw-first"><span class="seg-l">First word</span>{data.firsts.map((w, i) => <button type="button" data-v={w} aria-pressed={String(i === 0)}>{w}</button>)}</div>
+      <div class="row-btns"><button type="button" class="btn primary press" id="nw-write">Write</button><button type="button" class="btn press" id="nw-sample">Sample</button></div>
+      <p class="ml-line" id="nw-line" aria-live="polite"></p>
+      <div class="ml-next" id="nw-bars"></div>
+      <h3 class="pic-h">Its loss, step by step</h3>
+      <p class="pic-sub">Cross-entropy on the {nw.pairs} word pairs of the training commands. The dashed line is the best this model can do: the chances you get by counting pairs.</p>
+      <div class="rw-wrap"><canvas id="nw-chart" role="img" aria-label={`Loss falling from ${f2(nw.log[0])} to ${f2(nw.log[nw.log.length - 1])}, close to the best possible ${f2(nw.best)}`}></canvas></div>
+
+      <h3 class="pic-h">Where each idea goes next</h3>
+      <ol class="ml-ladder">
+        <li><a href="perceptron-rule.html"><b>The perceptron rule</b></a>, drawn on flowers, line by line (Track B).</li>
+        <li><a href="descent.html"><b>Gradient descent</b></a>, the step softmax regression takes (Track B), and <a href="softmax.html"><b>softmax</b></a> itself (Track A).</li>
+        <li><a href="digits.html"><b>Handwritten digits</b></a>: the same softmax on pixels, then a hidden layer, and <a href="backprop.html"><b>backpropagation</b></a> to train it (Track C).</li>
+        <li><a href="pretrain.html"><b>Pretraining</b></a>: next-word prediction with a transformer, and <a href="sampling.html"><b>sampling</b></a> the next word (Track D).</li>
+      </ol>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>A command <Eq inline t="x" /> is a set of words. Each word <Eq inline t="i" /> has a weight <Eq inline t="W_{ik}" /> for each job <Eq inline t="k" />, and each job a bias <Eq inline t="b_k" />.</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`z_k = b_k + \sum_{i \in x} W_{ik}, \qquad \hat k = \arg\max_k z_k`} label="z k equals b k plus the sum of the weights of the command's words for job k; the guess is the job with the highest z" /><p>The score for each job, and the guess.</p></li>
+      <li><Eq t={String.raw`\text{if } \hat k \ne y:\quad W_{iy} \mathrel{+}= 1,\ \ W_{i\hat k} \mathrel{-}= 1 \ \text{ for } i \in x`} label="if the guess is not the right job y, add 1 to each word's weight for y and take 1 from its weight for the guess" /><p>The <strong>perceptron</strong> update, only after a mistake. The biases move the same way.</p></li>
+      <li><Eq t={String.raw`p_k = \frac{e^{z_k}}{\sum_j e^{z_j}}, \qquad \mathcal{L} = -\log p_y`} label="p k equals e to the z k over the sum of e to the z j; the loss is minus log p y" /><p><strong>Softmax</strong> turns scores into chances; <strong>cross-entropy</strong> is small when the right job gets a high chance.</p></li>
+      <li><Eq t={String.raw`\frac{\partial \mathcal{L}}{\partial z_k} = p_k - [k = y], \qquad W_{ik} \leftarrow W_{ik} - \eta\,(p_k - [k = y]) \ \text{ for } i \in x`} label="the gradient of the loss with respect to z k is p k minus 1 if k is y; each word's weight moves by minus eta times that" /><p>One step of gradient descent with step size <Eq inline t="\eta" /> = {SOFT.lr}. It is the perceptron's update with soft amounts: the right job gains <Eq inline t="1 - p_y" />, each wrong job loses its chance.</p></li>
+      <li><Eq t={String.raw`P(w_{t+1} = v \mid w_t = u) = \operatorname{softmax}(W_{u\cdot})_v, \qquad \text{best: } \frac{\operatorname{count}(u, v)}{\operatorname{count}(u)}`} label="the chance that the next word is v given the word u is the softmax of row u of W at v; the best possible is the count of the pair over the count of u" /><p>The next-word model. With one-hot inputs, gradient descent heads for the counted chances. After {NEXT.epochs} steps no chance is more than {f3(gapMax)} away from the counts.</p></li>
+    </ol>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>The very first step of softmax regression. The command is "{st.text}" (job: {st.job}). Every weight is still 0.</p>
+    <ol class="walk">
+      <li><b>Scores:</b> all four are 0, so softmax gives each job chance 0.25. The loss is <Eq inline t={String.raw`-\log 0.25 = ${f3(-Math.log(0.25))}`} />.</li>
+      <li><b>Gradient:</b> <Eq inline t={String.raw`p_k - [k = y]`} /> is <Eq inline t="0.25 - 1 = -0.75" /> for {st.job} and 0.25 for the other three.</li>
+      <li><b>Step</b> with η = {SOFT.lr}: each of the {w0.length} words ({w0.join(", ")}) gains <Eq inline t={String.raw`0.5 \times 0.75 = 0.375`} /> for {st.job} and loses <Eq inline t={String.raw`0.5 \times 0.25 = 0.125`} /> for each other job. The biases move the same way.</li>
+    </ol>
+    <p>After all {SOFT.epochs} passes, the strongest words are: {J.map((j: string, k: number) => `${j}: ${top[k].slice(0, 3).map((x: any) => `"${x[0]}" ${f2(x[1])}`).join(", ")}`).join("; ")}. "Drone" is strong for both dodge and track, so the other words have to decide.</p>
+    <p>The next-word model, by hand. In the training commands, "the" is followed by another word {theN} times. The commonest are {theTop.map((x: any) => `"${x[0]}" ${x[1]} times (chance ${f2(x[1] / theN)}; learned ${f2(x[2])})`).join(", ")}. Gradient descent found the counts.</p>
+    <p>Not everything works. Softmax regression gets {misses.length} of the {test.length} test commands wrong: {misses.map((m: any) => `"${m.t}" (a ${m.j} command, guessed ${m.got})`).join(" and ")}. The perceptron gets {pMisses} wrong.</p>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>One step of softmax regression, from <code>web/public/js/learn.js</code>. The next-word model uses the same three lines, with the previous word as the only input.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Give the robot your own command. It uses the softmax regression weights from the picture. Words it has never seen are ignored, and shown crossed out.</p>
+    <div class="try">
+      <label class="lbl" for="ty-in"><span>Your command</span><input type="text" id="ty-in" value="the drone is coming so hide" autocomplete="off" spellcheck="false"></label>
+      <div class="ml-card" id="ty-card"></div>
+      <div class="ml-jobs one" id="ty-bars"></div>
+      <p class="note" id="ty-note" aria-live="polite"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="ml" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Rosenblatt, F. (1958). <cite>The perceptron: a probabilistic model for information storage and organization in the brain</cite>. Psychological Review 65(6). <a href="https://doi.org/10.1037/h0042519">doi:10.1037/h0042519</a></li>
+    <li>Jurafsky, D. and Martin, J. H. (2025). <cite>Speech and Language Processing</cite>, 3rd edition draft, chapters 3 (n-gram language models) and 5 (logistic regression). <a href="https://web.stanford.edu/~jurafsky/slp3/">web.stanford.edu/~jurafsky/slp3</a></li>
+    <li>Bengio, Y., Ducharme, R., Vincent, P. and Jauvin, C. (2003). <cite>A neural probabilistic language model</cite>. Journal of Machine Learning Research 3.</li>
+  </ol>
+  <script type="application/json" id="ml-data" set:html={JSON.stringify(data)} />
+</Textbook>

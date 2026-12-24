@@ -1,0 +1,97 @@
+---
+// Track D, stage 6: multi-head attention. Four heads per block, each its own map; switching heads off with the
+// model rerun in float64 (tb.js TB.forward). Numbers in the prose are computed at build time from the same model.
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Sym from "../components/Sym.astro";
+import Quiz from "../components/Quiz.astro";
+import { pyMethod, model } from "../lib/data.js";
+
+const S = "What is the weather in Los Angeles?";
+const M = model(), E = M.Engine, tr = M.Trace.run(S), T = tr.T, ids = tr.ids;
+const lastRow = (l: number, h: number) => Array.from(tr.byId[`L${l}.A${h}`].data.slice((T - 1) * T, T * T)) as number[];
+const best = (l: number, h: number) => { const r = lastRow(l, h), j = r.indexOf(Math.max(...r)); return { piece: tr.pieces[j], p: r[j] }; };
+const base = M.TB.forward(ids), topTok = base.top[0];
+const offs = [0, 1].flatMap(l => [0, 1, 2, 3].map(h => ({ l, h, p: M.TB.forward(ids, { offHeads: [`${l}.${h}`] }).probs[topTok.id] })));
+const worst = offs.reduce((a, b) => (b.p < a.p ? b : a));
+const pct = (p: number) => (p * 100).toFixed(1) + "%";
+const q = (s: string) => JSON.stringify(s);
+const b00 = best(0, 0), b01 = best(0, 1);
+const code = pyMethod("transparent_transformer/attention.py", "CausalSelfAttention", "forward");
+const quiz = [
+  { q: "The lesson model has d = 64 and H = 4 heads. How wide is each head?", options: ["16", "64", "4", "256"], answer: 0,
+    why: "d_k = d / H = 64 / 4 = 16. The heads split the 64 query, key and value columns between them, so four heads cost the same as one wide head." },
+  { q: "What happens to the four heads' outputs?", options: ["They are placed side by side (64 numbers) and mixed by W_O", "They are averaged", "Only the best head is kept", "They are multiplied together"], answer: 0,
+    why: "Concatenating gives 4 × 16 = 64 numbers per token; W_O (64 × 64) mixes them and the result is added to the stream." },
+  { q: `Switching off block ${worst.l}, head ${worst.h} lowers the chance of ${q(topTok.piece)} the most, from ${pct(topTok.p)} to ${pct(worst.p)}. Where does that head look from the last token?`, options: [`Mostly at ${q(best(worst.l, worst.h).piece)}`, "Only at itself", "At the future tokens", "Evenly at every token"], answer: 0,
+    why: `Its weights from <|assistant|> put ${pct(best(worst.l, worst.h).p)} on ${q(best(worst.l, worst.h).piece)}. The answer the model gives, "I cannot see live weather data…", depends on knowing the question was about weather.` },
+  { q: "Why use several heads instead of one?", options: ["Each head forms its own weighted average, so one token can gather several different things at once", "To make training slower", "Because one head cannot be masked", "Heads are needed for layer norm"], answer: 0,
+    why: "One softmax row can only blend the values one way. Four heads give four separate blends per token, each with its own learned query, key and value projections." },
+];
+---
+<Textbook id="heads" hl="Multi-head attention:" rest="four ways to look back" description="Track D, stage 6: the four attention heads of each block of the real lesson model, how they are joined, and what happens when you switch one off." minutes={14} needs="stage 5, attention" syms={["H", "d_k", "Q", "K", "V", "A", "Z", "W_QKVO"]} scripts={["js/play.js", "js/d-heads.js"]}>
+  <TbAngle k="intuition">
+    <p>Stage 5 followed one head. A head computes one set of weights per token, so it can gather one blend of the earlier tokens. But the last token, <code>&lt;|assistant|&gt;</code>, needs several things at once: what was asked, about what, and where.</p>
+    <p>So each block runs <Sym k="H" t="H = 4" /> heads side by side, each with its own queries, keys and values of width <Sym k="d_k" t="d_k = 16" />. In block 0 of the lesson model, head 0 sends {pct(b00.p)} of <code>&lt;|assistant|&gt;</code>'s attention to <code>{b00.piece.replace(/^ /, "␣")}</code>, while head 1 puts {pct(b01.p)} on <code>{b01.piece.replace(/^ /, "␣")}</code>. Nobody assigned those jobs; they came out of training.</p>
+    <p>Do the heads matter? Switch one off and run the model again. Without block {worst.l}, head {worst.h}, the chance that the answer starts with <code>{topTok.piece.replace(/^ /, "␣")}</code> falls from {pct(topTok.p)} to {pct(worst.p)}. The Try it angle lets you do this for every head.</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <p>The four heads of one block. Each square is one head's weights: rows ask, columns are looked at, darker means more. The line under each map says where the last token looks most. Click a map to open it in the Tensor Inspector.</p>
+    <div class="explorer">
+      <form class="own" id="own" autocomplete="off"><label for="own-in" class="sr-only">Your own sentence</label><input id="own-in" value={S} maxlength="120" spellcheck="false"><button type="submit">Use my sentence</button><p class="own-status" id="own-status" aria-live="polite"></p></form>
+      <div class="controls" role="group" aria-label="Which block"><div class="seg" role="group" aria-label="Block"><span class="seg-l">Block</span><button type="button" data-l="0" aria-pressed="true">0</button><button type="button" data-l="1" aria-pressed="false">1</button></div></div>
+      <div class="heads" id="heads"></div>
+      <h3 class="pic-h">Joined, then mixed by W<sub>O</sub></h3>
+      <div class="concat" id="concat"></div>
+      <h3 class="pic-h">As the answer is written</h3>
+      <p class="pic-sub">Press Play: the lesson model writes its answer one token at a time, and each head's map of the block above grows by one row per token. The new row (outlined) is where that token looks back. Above the grey line are the question's rows. Rows are the real weights; nothing is drawn in between.</p>
+      <div class="row-btns"><button type="button" class="btn primary press" id="grow-play">Play the answer</button></div>
+      <canvas id="grow" width="720" height="220" role="img" aria-labelledby="grow-cap"></canvas>
+      <p class="status" id="grow-cap" aria-live="polite"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>The block's layer-normalised stream <Eq inline t={String.raw`\hat{X}`} /> <span class="num">(11 × 64)</span> is projected once, and the columns are shared out between the heads:</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`[\,Q \mid K \mid V\,] = \hat{X} W_{QKV} + b_{QKV}`} label="Q K V side by side equal X hat times W Q K V plus bias" /><p>One matrix multiply <span class="shape">64 × 192</span>, cut into three blocks of 64 columns.</p></li>
+      <li><Eq t={String.raw`Q^{(h)} = Q_{[:,\; 16h \,:\, 16h+16]}, \quad \text{and the same for } K^{(h)}, V^{(h)}`} label="head h takes columns 16 h to 16 h plus 16" /><p>Head <Eq inline t="h" /> owns 16 of the 64 columns.</p></li>
+      <li><Eq t={String.raw`Z^{(h)} = \mathrm{softmax}\!\left(\frac{Q^{(h)} K^{(h)\top}}{\sqrt{d_k}} + M\right) V^{(h)}`} label="Z h equals softmax of Q h K h transpose over root d k plus M, times V h" /><p>Stage 5, once per head <span class="shape">11 × 16 each</span>.</p></li>
+      <li><Eq t={String.raw`O = \big[\,Z^{(0)} \mid Z^{(1)} \mid Z^{(2)} \mid Z^{(3)}\,\big]\, W_O + b_O`} label="O equals the four Z side by side, times W O, plus b O" /><p>Side by side again <span class="shape">11 × 64</span>, then mixed. <Eq inline t="x' = x + O" />.</p></li>
+    </ol>
+    <p>Parameters per block: <Eq inline t={String.raw`64 \cdot 192 + 192 + 64 \cdot 64 + 64 = 16{,}640`} />, the same as one head 64 wide would cost.</p>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>From Every step: the last token's blend for one head, then all four heads joined and projected, then the residual add. Pick the block and head above.</p>
+    <div class="tb-steps" id="hand"></div>
+    <p class="ok-line" id="hand-ok"></p>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>From <code>transparent_transformer/attention.py</code>. The <code>reshape(B, T, 3, H, hd)</code> line is where the 192 columns become three tensors of four heads each; the final <code>reshape(B, T, D)</code> puts them side by side again.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Switch heads off (their output becomes zero) and the whole model runs again in your browser. The bars show the next-token chances; the grey bar is the real model.</p>
+    <div class="try">
+      <div class="head-toggles" id="toggles" role="group" aria-label="Heads to switch off"></div>
+      <div class="bars" id="abl" aria-live="polite"></div>
+      <p class="note" id="abl-note"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="heads" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Vaswani, A. et al. (2017). <cite>Attention Is All You Need</cite>. Section 3.2.2, multi-head attention. <a href="https://arxiv.org/abs/1706.03762">arXiv:1706.03762</a></li>
+    <li>Michel, P., Levy, O. and Neubig, G. (2019). <cite>Are Sixteen Heads Really Better than One?</cite> NeurIPS. Switching heads off. <a href="https://arxiv.org/abs/1905.10650">arXiv:1905.10650</a></li>
+    <li>Voita, E. et al. (2019). <cite>Analyzing Multi-Head Self-Attention: Specialized Heads Do the Heavy Lifting, the Rest Can Be Pruned</cite>. ACL. <a href="https://arxiv.org/abs/1905.09418">arXiv:1905.09418</a></li>
+    <li>Elhage, N. et al. (2021). <cite>A Mathematical Framework for Transformer Circuits</cite>. Heads as independent readers and writers of the residual stream. <a href="https://transformer-circuits.pub/2021/framework/index.html">transformer-circuits.pub</a></li>
+  </ol>
+</Textbook>

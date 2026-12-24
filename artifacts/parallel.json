@@ -1,0 +1,918 @@
+{
+ "question": "What is the weather in Los Angeles?",
+ "cfg": {
+  "vocab_size": 768,
+  "context_length": 64,
+  "d_model": 64,
+  "n_heads": 4,
+  "n_layers": 2,
+  "d_ff": 256,
+  "seed": 1337
+ },
+ "T": 11,
+ "tp": [
+  {
+   "workers": 1,
+   "block_weights_per_worker": 49984,
+   "allreduce_per_token": 256,
+   "ring_sent_per_worker": 0,
+   "max_diff": 0.0,
+   "answer": "I cannot see live weather data, but Los Angeles is usually sunny and warm.",
+   "ids": [
+    333,
+    736,
+    733,
+    690,
+    279,
+    657,
+    44,
+    721,
+    598,
+    559,
+    262,
+    329,
+    350,
+    264,
+    337,
+    46,
+    767
+   ]
+  },
+  {
+   "workers": 2,
+   "block_weights_per_worker": 25184,
+   "allreduce_per_token": 256,
+   "ring_sent_per_worker": 256.0,
+   "max_diff": 1.509903313490213e-14,
+   "answer": "I cannot see live weather data, but Los Angeles is usually sunny and warm.",
+   "ids": [
+    333,
+    736,
+    733,
+    690,
+    279,
+    657,
+    44,
+    721,
+    598,
+    559,
+    262,
+    329,
+    350,
+    264,
+    337,
+    46,
+    767
+   ]
+  },
+  {
+   "workers": 4,
+   "block_weights_per_worker": 12784,
+   "allreduce_per_token": 256,
+   "ring_sent_per_worker": 384.0,
+   "max_diff": 1.4210854715202004e-14,
+   "answer": "I cannot see live weather data, but Los Angeles is usually sunny and warm.",
+   "ids": [
+    333,
+    736,
+    733,
+    690,
+    279,
+    657,
+    44,
+    721,
+    598,
+    559,
+    262,
+    329,
+    350,
+    264,
+    337,
+    46,
+    767
+   ]
+  }
+ ],
+ "pp": {
+  "cut": 1,
+  "max_diff": 0.0,
+  "handoff": [
+   11,
+   64
+  ],
+  "macs": {
+   "embed": 0,
+   "block": 549120,
+   "head": 540672
+  },
+  "stages": [
+   549120,
+   1089792
+  ],
+  "schedules": [
+   {
+    "m": 1,
+    "total": 1638912.0,
+    "busy": 0.5,
+    "bubble": 0.5,
+    "formula": 0.5
+   },
+   {
+    "m": 2,
+    "total": 1364352.0,
+    "busy": 0.6006191950464397,
+    "bubble": 0.3993808049535603,
+    "formula": 0.3333333333333333
+   },
+   {
+    "m": 4,
+    "total": 1227072.0,
+    "busy": 0.6678141135972461,
+    "bubble": 0.3321858864027539,
+    "formula": 0.2
+   },
+   {
+    "m": 8,
+    "total": 1158432.0,
+    "busy": 0.707383773928897,
+    "bubble": 0.29261622607110305,
+    "formula": 0.1111111111111111
+   },
+   {
+    "m": 16,
+    "total": 1124112.0,
+    "busy": 0.7289807421324566,
+    "bubble": 0.27101925786754344,
+    "formula": 0.058823529411764705
+   }
+  ],
+  "stages3": [
+   549120,
+   549120,
+   540672
+  ],
+  "schedules3": [
+   {
+    "m": 1,
+    "total": 1638912.0,
+    "busy": 0.3333333333333333,
+    "bubble": 0.6666666666666667,
+    "formula": 0.6666666666666666
+   },
+   {
+    "m": 2,
+    "total": 1094016.0,
+    "busy": 0.49935649935649934,
+    "bubble": 0.5006435006435006,
+    "formula": 0.5
+   },
+   {
+    "m": 4,
+    "total": 821568.0,
+    "busy": 0.6649528706083976,
+    "bubble": 0.3350471293916024,
+    "formula": 0.3333333333333333
+   },
+   {
+    "m": 8,
+    "total": 685344.0,
+    "busy": 0.7971237801746276,
+    "bubble": 0.2028762198253724,
+    "formula": 0.2
+   },
+   {
+    "m": 16,
+    "total": 617232.0,
+    "busy": 0.8850869689193043,
+    "bubble": 0.11491303108069573,
+    "formula": 0.1111111111111111
+   }
+  ]
+ },
+ "dp": {
+  "n_seq": 8,
+  "T": 32,
+  "loss": 5.01324204367056,
+  "numbers": 153344,
+  "rows": [
+   {
+    "workers": 1,
+    "per_worker": 8,
+    "losses": [
+     5.01324204367056
+    ],
+    "max_diff": 0.0,
+    "max_grad": 0.9970976892131113
+   },
+   {
+    "workers": 2,
+    "per_worker": 4,
+    "losses": [
+     5.004781692317309,
+     5.02170239502381
+    ],
+    "max_diff": 2.9802322387695312e-08,
+    "max_grad": 0.9970976892131113
+   },
+   {
+    "workers": 4,
+    "per_worker": 2,
+    "losses": [
+     4.474210894455476,
+     5.535352490179143,
+     4.209303327354386,
+     5.834101462693237
+    ],
+    "max_diff": 3.3527612686157227e-08,
+    "max_grad": 0.9970976892131113
+   },
+   {
+    "workers": 8,
+    "per_worker": 1,
+    "losses": [
+     4.7969745852511725,
+     4.15144720365978,
+     6.525833492022634,
+     4.544871488335653,
+     4.106797460054842,
+     4.311809194653929,
+     7.026636622012568,
+     4.6415663033739065
+    ],
+    "max_diff": 3.162033124226582e-08,
+    "max_grad": 0.9970976892131113
+   }
+  ]
+ },
+ "kv": {
+  "ids": [
+   333,
+   736,
+   733,
+   690,
+   279,
+   657,
+   44,
+   721,
+   598,
+   559,
+   262,
+   329,
+   350,
+   264,
+   337,
+   46,
+   767
+  ],
+  "same_as_full": true,
+  "max_diff": 1.226796442210798e-14,
+  "table": [
+   0,
+   1
+  ],
+  "per_token": 256
+ },
+ "requests": [
+  {
+   "q": "What is the weather in Los Angeles?",
+   "prompt": 11,
+   "gen": 17,
+   "answer": "I cannot see live weather data, but Los Angeles is usually sunny and warm.",
+   "ids": [
+    333,
+    736,
+    733,
+    690,
+    279,
+    657,
+    44,
+    721,
+    598,
+    559,
+    262,
+    329,
+    350,
+    264,
+    337,
+    46,
+    767
+   ]
+  },
+  {
+   "q": "Is it raining in Paris?",
+   "prompt": 10,
+   "gen": 16,
+   "answer": "I cannot see live weather data, but Paris is usually mild and cloudy.",
+   "ids": [
+    333,
+    736,
+    733,
+    690,
+    279,
+    657,
+    44,
+    721,
+    569,
+    262,
+    329,
+    326,
+    264,
+    390,
+    46,
+    767
+   ]
+  },
+  {
+   "q": "What is the weather like in Tokyo in summer?",
+   "prompt": 13,
+   "gen": 40,
+   "answer": "I cannot see live weather data, but Tokyo is usually mild and humid. People there often watch the cherry trees. winters about the weather. Mexico City is usually cool and",
+   "ids": [
+    333,
+    736,
+    733,
+    690,
+    279,
+    657,
+    44,
+    721,
+    602,
+    262,
+    329,
+    326,
+    264,
+    365,
+    46,
+    394,
+    398,
+    376,
+    562,
+    434,
+    270,
+    265,
+    258,
+    114,
+    306,
+    353,
+    316,
+    46,
+    371,
+    115,
+    343,
+    270,
+    279,
+    46,
+    486,
+    480,
+    262,
+    329,
+    358,
+    264
+   ]
+  },
+  {
+   "q": "Should I bring a coat to Oslo?",
+   "prompt": 15,
+   "gen": 11,
+   "answer": "In winter Oslo is usually very cold and snowy.",
+   "ids": [
+    393,
+    371,
+    560,
+    262,
+    329,
+    497,
+    334,
+    264,
+    441,
+    46,
+    767
+   ]
+  },
+  {
+   "q": "Is Cairo hot?",
+   "prompt": 7,
+   "gen": 19,
+   "answer": "In summer Cairo is usually very hot and dry. People there often stay in the shade.",
+   "ids": [
+    393,
+    380,
+    590,
+    262,
+    329,
+    497,
+    311,
+    264,
+    331,
+    46,
+    394,
+    398,
+    376,
+    612,
+    259,
+    270,
+    674,
+    46,
+    767
+   ]
+  },
+  {
+   "q": "What should I wear in London today?",
+   "prompt": 14,
+   "gen": 17,
+   "answer": "People in London often carry an umbrella. a jacket.",
+   "ids": [
+    394,
+    259,
+    604,
+    376,
+    608,
+    611,
+    631,
+    46,
+    257,
+    32,
+    106,
+    97,
+    99,
+    107,
+    481,
+    46,
+    767
+   ]
+  },
+  {
+   "q": "Hi!",
+   "prompt": 5,
+   "gen": 40,
+   "answer": "Hello! Ask me about the weather in any city. New York is usually mild and changeable. Singapore is usually hot and rainy. In summer Seoul is usually hot and winter is s",
+   "ids": [
+    416,
+    449,
+    111,
+    33,
+    304,
+    431,
+    457,
+    343,
+    270,
+    279,
+    259,
+    257,
+    349,
+    386,
+    46,
+    494,
+    463,
+    262,
+    329,
+    326,
+    264,
+    592,
+    46,
+    508,
+    262,
+    329,
+    311,
+    264,
+    414,
+    46,
+    393,
+    380,
+    574,
+    262,
+    329,
+    311,
+    264,
+    371,
+    262,
+    276
+   ]
+  },
+  {
+   "q": "Is it windy in Chicago?",
+   "prompt": 9,
+   "gen": 20,
+   "answer": "I cannot see live weather data, but Chicago is usually windy and cool. live weather data.",
+   "ids": [
+    333,
+    736,
+    733,
+    690,
+    279,
+    657,
+    44,
+    721,
+    595,
+    262,
+    329,
+    471,
+    264,
+    358,
+    46,
+    690,
+    279,
+    657,
+    46,
+    767
+   ]
+  }
+ ],
+ "memory": {
+  "per_token": 256,
+  "used": 67584,
+  "contiguous": 131072,
+  "paged": 77824,
+  "page": 16,
+  "pages": [
+   2,
+   2,
+   4,
+   2,
+   2,
+   2,
+   3,
+   2
+  ],
+  "waste_contiguous": 0.484375,
+  "waste_paged": 0.13157894736842102
+ },
+ "batching": {
+  "slots": 4,
+  "gen": [
+   17,
+   16,
+   40,
+   11,
+   19,
+   17,
+   40,
+   20
+  ],
+  "useful": 180,
+  "static_steps": 80,
+  "static_slot_steps": 320,
+  "static_groups": [
+   {
+    "requests": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "steps": 40
+   },
+   {
+    "requests": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "steps": 40
+   }
+  ],
+  "continuous_steps": 57,
+  "continuous_slot_steps": 228,
+  "timeline": [
+   {
+    "request": 0,
+    "start": 0,
+    "end": 17
+   },
+   {
+    "request": 1,
+    "start": 0,
+    "end": 16
+   },
+   {
+    "request": 2,
+    "start": 0,
+    "end": 40
+   },
+   {
+    "request": 3,
+    "start": 0,
+    "end": 11
+   },
+   {
+    "request": 4,
+    "start": 11,
+    "end": 30
+   },
+   {
+    "request": 5,
+    "start": 16,
+    "end": 33
+   },
+   {
+    "request": 6,
+    "start": 17,
+    "end": 57
+   },
+   {
+    "request": 7,
+    "start": 30,
+    "end": 50
+   }
+  ],
+  "static_busy": 0.5625,
+  "continuous_busy": 0.7894736842105263
+ },
+ "experts": [
+  {
+   "name": "4 experts, top-1, renormalised weights",
+   "seed": 0,
+   "params": 390976,
+   "active": 153664,
+   "k": 1,
+   "shares": [
+    0.203125,
+    0.2746323529411765,
+    0.26887254901960783,
+    0.2533700980392157
+   ],
+   "balance": 0.9103078982597054,
+   "dropped_c1": 0.046875,
+   "tokens": [
+    [
+     " f",
+     " had",
+     " d",
+     "qu",
+     " could",
+     " The"
+    ],
+    [
+     " was",
+     " de",
+     " which",
+     " my",
+     " one",
+     " no"
+    ],
+    [
+     ",",
+     "\n",
+     ";",
+     " ",
+     " not",
+     "!"
+    ],
+    [
+     " I",
+     "h",
+     " h",
+     " A",
+     " C",
+     " said"
+    ]
+   ]
+  },
+  {
+   "name": "4 experts, top-2",
+   "seed": 0,
+   "params": 390976,
+   "active": 232768,
+   "k": 2,
+   "shares": [
+    0.2956495098039216,
+    0.19669117647058823,
+    0.2858455882352941,
+    0.22181372549019607
+   ],
+   "balance": 0.8455958549222797,
+   "dropped_c1": 0.08149509803921567,
+   "tokens": [
+    [
+     " man",
+     "ion",
+     " him",
+     "ation",
+     "ge",
+     "hed"
+    ],
+    [
+     " m",
+     " t",
+     " w",
+     " st",
+     " g",
+     " v"
+    ],
+    [
+     " the",
+     "\n",
+     " his",
+     "--",
+     " with",
+     " an"
+    ],
+    [
+     " he",
+     " I",
+     " had",
+     " so",
+     " e",
+     " she"
+    ]
+   ]
+  },
+  {
+   "name": "4 experts, top-1, renormalised weights",
+   "seed": 1,
+   "params": 390976,
+   "active": 153664,
+   "k": 1,
+   "shares": [
+    0.2378063725490196,
+    0.250796568627451,
+    0.2767156862745098,
+    0.2346813725490196
+   ],
+   "balance": 0.9034543844109831,
+   "dropped_c1": 0.027512254901960798,
+   "tokens": [
+    [
+     "\"",
+     " e",
+     "--",
+     "-",
+     "ain",
+     " \""
+    ],
+    [
+     " t",
+     " h",
+     ",\"",
+     " th",
+     " v",
+     "pp"
+    ],
+    [
+     " had",
+     " have",
+     " who",
+     " said",
+     " were",
+     " S"
+    ],
+    [
+     " w",
+     " g",
+     " all",
+     " le",
+     " ex",
+     " my"
+    ]
+   ]
+  },
+  {
+   "name": "4 experts, top-2",
+   "seed": 1,
+   "params": 390976,
+   "active": 232768,
+   "k": 2,
+   "shares": [
+    0.30104166666666665,
+    0.29987745098039215,
+    0.21654411764705883,
+    0.18253676470588234
+   ],
+   "balance": 0.8304498269896194,
+   "dropped_c1": 0.1009191176470588,
+   "tokens": [
+    [
+     " the",
+     ".",
+     " to",
+     " a",
+     " I",
+     " be"
+    ],
+    [
+     " man",
+     "ion",
+     " more",
+     "ure",
+     "ge",
+     "hed"
+    ],
+    [
+     "\n",
+     " re",
+     "--",
+     " g",
+     " \"",
+     " E"
+    ],
+    [
+     " n",
+     "os",
+     "z",
+     " gl",
+     " ho",
+     " sm"
+    ]
+   ]
+  },
+  {
+   "name": "4 experts, top-1",
+   "seed": 0,
+   "params": 390976,
+   "active": 153664,
+   "k": 1,
+   "shares": [
+    0.25220588235294117,
+    0.2299019607843137,
+    0.2246936274509804,
+    0.2931985294117647
+   ],
+   "balance": 0.8526645768025078,
+   "dropped_c1": 0.04540441176470589,
+   "tokens": [
+    [
+     " v",
+     "ure",
+     " sa",
+     "ge",
+     "ct",
+     "me"
+    ],
+    [
+     " e",
+     " an",
+     " se",
+     " de",
+     " ex",
+     " su"
+    ],
+    [
+     "\n",
+     "\"",
+     "--",
+     " \"",
+     " Mr",
+     ".--"
+    ],
+    [
+     " the",
+     " was",
+     " his",
+     " him",
+     " which",
+     "ome"
+    ]
+   ]
+  },
+  {
+   "name": "4 experts, top-1",
+   "seed": 1,
+   "params": 390976,
+   "active": 153664,
+   "k": 1,
+   "shares": [
+    0.29387254901960785,
+    0.2777573529411765,
+    0.21127450980392157,
+    0.21709558823529412
+   ],
+   "balance": 0.8507089241034195,
+   "dropped_c1": 0.07162990196078434,
+   "tokens": [
+    [
+     ",",
+     "\n",
+     ";",
+     " was",
+     ",\"",
+     " could"
+    ],
+    [
+     " fe",
+     " this",
+     " Mr",
+     " one",
+     " more",
+     " no"
+    ],
+    [
+     " c",
+     " t",
+     " had",
+     " g",
+     " have",
+     " se"
+    ],
+    [
+     " \"",
+     " th",
+     "A",
+     "The",
+     "S",
+     "M"
+    ]
+   ]
+  }
+ ]
+}

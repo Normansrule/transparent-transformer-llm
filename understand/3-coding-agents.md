@@ -40,7 +40,7 @@ The CSC 411/511 project puts a real GPT-2 (124 million parameters) behind the sa
 Two numbers worth connecting:
 
 - **Context window.** GPT-2 sees 1,024 tokens; the project's lean prompt uses about half before you ask anything. This model sees 64. Both harnesses spend most of their effort deciding what fits.
-- **Parameter count.** The project's code reports 163,037,184 parameters for GPT-2 small, while the published figure is 124 million. The difference, 38,597,376, is exactly 50,257 × 768: a separate output layer instead of reusing the embedding table. This repository's [parameters explorer](https://Normansrule.github.io/transparent-transformer-llm/parameters.html) counts with **weight tying** and reproduces 124,439,808.
+- **Parameter count.** The project's code reports 163,037,184 parameters for GPT-2 small, while the published figure is 124 million. The difference, 38,597,376, is exactly 50,257 × 768: a separate output layer instead of reusing the embedding table. This repository's [parameters explorer](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/parameters.html) counts with **weight tying** and reproduces 124,439,808.
 
 ## One principle from both
 
@@ -48,4 +48,4 @@ A model does one thing: text in, text out. It holds no files, runs nothing and r
 
 
 > [!TIP]
-> **Test yourself:** the [coding agents flashcards](https://Normansrule.github.io/transparent-transformer-llm/flashcards.html#coding-agents) take about five minutes. They are also readable [right here on GitHub](../flashcards/README.md#coding-agents).
+> **Test yourself:** the [coding agents flashcards](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/flashcards.html#coding-agents) take about five minutes. They are also readable [right here on GitHub](../flashcards/README.md#coding-agents).

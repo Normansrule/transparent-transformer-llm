@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Every Step · Side by Side</title>
+<meta name="description" content="Every step of a language model's forward pass, written three ways side by side: the equation, the same equation with real numbers, and the tensor it fills in.">
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="concepts.css">
+<link rel="stylesheet" href="riso.css">
+<link rel="stylesheet" href="steps.css">
+<script>try { const t = localStorage.getItem("tt-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body>
+<a class="skip" href="#steps">Skip to the steps</a>
+<header class="bar">
+  <a class="mark" href="index.html" aria-label="Transparent Transformer concepts">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 11h12M16 11v11" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+    <span>Transparent Transformer</span>
+  </a>
+  <nav aria-label="Concepts"><a href="../learn/index.html">Course map</a><a href="assembly.html">A · Assembly line</a><a href="glass.html">B · Glass</a><a href="textbook.html">C · Textbook</a><a href="steps.html" aria-current="page">Every step</a><a href="scale.html">Scale</a><a href="workshop.html">Workshop</a><a href="species.html">Field guide</a></nav>
+  <button class="theme press" id="theme" type="button" aria-label="Switch to dark mode">
+    <svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+    <svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+  </button>
+</header>
+
+<main class="wrap">
+  <section class="intro" aria-labelledby="h">
+    <h1 id="h"><span class="hl">Every step,</span> side by side.</h1>
+    <p class="lede">One forward pass of a language model, from text to the next token and back to learning, written out three ways at once: the equation, the same equation filled in with this sentence's real numbers, and the tensor it fills in. Each worked result is checked against the model's own tensor.</p>
+  </section>
+
+  <form class="controls" id="controls" autocomplete="off" aria-label="What to follow">
+    <div class="row">
+      <label class="model">Model
+        <select id="model">
+          <option value="lesson">Lesson model, live in your browser (153,344 parameters)</option>
+        </select>
+      </label>
+      <label class="sentence">Sentence<input id="prompt" value="What is the weather in Los Angeles?" maxlength="120" spellcheck="false"></label>
+      <button type="submit" class="go press">Run</button>
+    </div>
+    <div class="row">
+      <div class="seg" role="group" aria-label="Block"><span class="seg-l">Block</span><span id="blocks"></span></div>
+      <div class="seg" role="group" aria-label="Head"><span class="seg-l">Head</span><span id="heads"></span></div>
+      <div class="follow" role="group" aria-label="Which token to follow"><span class="seg-l">Follow</span><span id="positions"></span></div>
+    </div>
+    <p class="status" id="status" aria-live="polite"></p>
+  </form>
+
+  <nav class="jump" id="jump" aria-label="Jump to a part"></nav>
+  <div id="steps" class="steps"></div>
+
+  <footer class="foot">
+    <p>The worked numbers are computed in your browser from the stored weights (<code>docs/concepts/steps.js</code>) and compared with the tensors <code>engine.js</code> produced; <code>transparent_transformer/open_trace.py</code> builds the same steps in Python, and <code>tests/test_steps.py</code> checks that both agree. Sums show their first three terms, then <span class="k" data-tex="\cdots"></span>, then the last one; every term is in the Tensor Inspector.</p>
+    <p>Sources: Vaswani et al. (2017), <cite>Attention Is All You Need</cite>, <a href="https://arxiv.org/abs/1706.03762">arXiv:1706.03762</a>; Ba, Kiros and Hinton (2016), <cite>Layer Normalization</cite>, <a href="https://arxiv.org/abs/1607.06450">arXiv:1607.06450</a>; Hendrycks and Gimpel (2016), <cite>Gaussian Error Linear Units</cite>, <a href="https://arxiv.org/abs/1606.08415">arXiv:1606.08415</a>; Radford et al. (2019), <cite>Language Models are Unsupervised Multitask Learners</cite> (GPT-2, the layout this lesson model follows); Zhang and Sennrich (2019), <cite>Root Mean Square Layer Normalization</cite>, <a href="https://arxiv.org/abs/1910.07467">arXiv:1910.07467</a>; Su et al. (2021), <cite>RoFormer</cite>, <a href="https://arxiv.org/abs/2104.09864">arXiv:2104.09864</a>; Shazeer (2020), <cite>GLU Variants Improve Transformer</cite>, <a href="https://arxiv.org/abs/2002.05202">arXiv:2002.05202</a>; Ainslie et al. (2023), <cite>GQA</cite>, <a href="https://arxiv.org/abs/2305.13245">arXiv:2305.13245</a> (the last four for recorded traces of modern models).</p>
+  </footer>
+</main>
+
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../model.js"></script>
+<script defer src="../engine.js"></script>
+<script defer src="trace.js"></script>
+<script defer src="inspector.js"></script>
+<script defer src="../traces/index.js"></script>
+<script defer src="recorded.js"></script>
+<script defer src="steps.js"></script>
+<script defer src="steps-page.js"></script>
+</body>
+</html>

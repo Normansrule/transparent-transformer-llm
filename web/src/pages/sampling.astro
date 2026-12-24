@@ -1,0 +1,108 @@
+---
+// Track D, stage 12: sampling. Scores become probabilities, and temperature, top-k and top-p choose the next token,
+// on the real lesson model's distribution; whole answers are generated with Engine.generate (seeded).
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Sym from "../components/Sym.astro";
+import Quiz from "../components/Quiz.astro";
+import { pySource, model } from "../lib/data.js";
+
+const S = "What is the weather in Los Angeles?";
+const M = model(), E = M.Engine, ids = E.encode(E.formatPrompt(S));
+const pct = (p: number) => (p * 100).toFixed(1) + "%";
+const base = M.TB.forward(ids), [t1, t2] = base.top;
+const greedy = E.textOf(E.generate("aligned", ids, { temperature: 0 }));
+const runs = (t: number) => { const a: Record<string, number> = {}; for (let s = 1; s <= 10; s++) { const x = E.textOf(E.generate("aligned", ids, { temperature: t, seed: s })); a[x] = (a[x] || 0) + 1; } return a; };
+const r1 = runs(1), r13 = runs(1.3);
+{ // the page's Play the draw repeats Engine.generate's loop with its own copy of the seeded generator: they must agree
+  const mul = (seed: number) => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+  for (const [tau, seed] of [[1, 1], [1.3, 7], [0.7, 3]]) {
+    const o = { temperature: tau }, gen = mul(seed), w = E.weights("aligned"), a = Array.from(ids) as number[], out: number[] = [], stop = E.encode("<|end|>")[0];
+    for (let n = 0; n < 48; n++) { const s = E.sampleNext(E.forward(w, a.slice(-E.config.context_length), false).logits, o, gen); out.push(s.id); if (s.id === stop) break; a.push(s.id); }
+    if (out.join() !== E.generate("aligned", ids, { ...o, seed, maxNew: 48 }).map((x: any) => x.id).join()) throw new Error(`sampling: the draw loop differs from Engine.generate at tau ${tau}, seed ${seed}`);
+  }
+}
+const other = Object.keys(r1).find(x => x !== greedy) || "";
+const drawSeed = Array.from({ length: 20 }, (_, i) => i + 1).find(s => E.textOf(E.generate("aligned", ids, { temperature: 1, seed: s })) !== greedy) ?? 1;   // the first seed that leaves the greedy answer
+const firstWords = (s: string, n: number) => s.split(" ").slice(0, n).join(" ");
+const tok = (s: string) => s.replace(/^ /, "␣");
+const code = pySource("transparent_transformer/sampling.py", "sample_next");
+const quiz = [
+  { q: "What does a temperature τ below 1 do?", options: ["Sharpens the distribution: likely tokens get likelier", "Flattens it: every token gets closer to equal", "Removes the least likely half", "Nothing; only top-k changes anything"], answer: 0,
+    why: "Dividing the scores by τ < 1 stretches the gaps between them, and softmax turns bigger gaps into a more one-sided distribution. τ → 0 is greedy decoding." },
+  { q: "What is kept by top-p = 0.9 (nucleus sampling)?", options: ["The fewest most likely tokens whose probabilities add up to at least 0.9", "The top 90 tokens", "Every token with probability above 0.9", "90% of the vocabulary"], answer: 0,
+    why: "Sort by probability and keep adding until the total reaches 0.9. When the model is sure, that may be one or two tokens; when it is unsure, many." },
+  { q: `The lesson model gives ${tok(t1.piece)} ${pct(t1.p)} and ${tok(t2.piece)} ${pct(t2.p)} as the first word. With greedy decoding, how often does the answer start with ${tok(t2.piece)}?`, options: ["Never", `${pct(t2.p)} of the time`, "Half the time", "Always"], answer: 0,
+    why: "Greedy always takes the single most likely token, so it gives the same answer every time. Sampling at τ = 1 would pick it about as often as its probability." },
+  { q: "Why do the 768 probabilities always add up to 1?", options: ["Softmax divides every exponentiated score by their total", "The model was trained to make them add up to 1", "Top-k removes the rest", "Temperature fixes the sum"], answer: 0,
+    why: "p_v = exp(z_v / τ) / Σ_u exp(z_u / τ): the denominator is exactly the sum of the numerators." },
+];
+---
+<Textbook id="sampling" hl="Sampling:" rest="choosing the next token" description="Track D, stage 12: logits, softmax, temperature, top-k and top-p on the real lesson model's next-token distribution, and whole answers generated in your browser." minutes={13} needs="stage 3 (the token table)" syms={["z", "p", "tau", "topk", "topp", "vocab"]} scripts={["js/play.js", "js/d-sampling.js"]}>
+  <TbAngle k="intuition">
+    <p>At the end of the model, the last token's vector is compared with every row of the token table, giving one score per vocabulary token: 768 <strong class="hl">logits</strong> <Sym k="z" t="z" />. Softmax turns them into chances that add up to 1. For our question the model gives <code>{tok(t1.piece)}</code> {pct(t1.p)} and <code>{tok(t2.piece)}</code> {pct(t2.p)}.</p>
+    <p>Then something has to choose. Always taking the top token, <strong class="hl">greedy decoding</strong>, gives the same answer every time: <q>{greedy}</q> Drawing at random by the chances, <strong class="hl">sampling</strong>, gives variety, and sometimes trouble: in 10 seeded draws at temperature 1, the model answered <q>{firstWords(other, 10)} …</q> {r1[other] || 0} time{(r1[other] || 0) === 1 ? "" : "s"}, a made-up reading, since it has no live weather.</p>
+    <p>Three dials shape the draw. <strong class="hl">Temperature</strong> <Sym k="tau" t={String.raw`\tau`} /> sharpens or flattens the chances; <strong class="hl">top-k</strong> keeps only the <Sym k="topk" t="k" /> likeliest tokens; <strong class="hl">top-p</strong> keeps the fewest tokens that together reach <Sym k="topp" t={String.raw`p_{\text{top}}`} />. At temperature 1.3 the same 10 seeds gave {Object.keys(r13).length} different answers.</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <p>The real next-token chances for the last token, with your dials applied. Grey tokens are cut by top-k or top-p; the outline is the model's own distribution at temperature 1.</p>
+    <div class="explorer">
+      <form class="own" id="own" autocomplete="off"><label for="own-in" class="sr-only">Your own sentence</label><input id="own-in" value={S} maxlength="120" spellcheck="false"><button type="submit">Use my sentence</button><p class="own-status" id="own-status" aria-live="polite"></p></form>
+      <div class="dials">
+        <label class="lbl" for="tau"><span>Temperature τ = <b id="tau-v">1.00</b></span><input type="range" id="tau" min="0.1" max="2.5" step="0.05" value="1"></label>
+        <label class="lbl" for="topk"><span>Top-k: <b id="topk-v">off</b></span><input type="range" id="topk" min="1" max="50" step="1" value="50"></label>
+        <label class="lbl" for="topp"><span>Top-p: <b id="topp-v">off</b></span><input type="range" id="topp" min="0.05" max="1" step="0.05" value="1"></label>
+      </div>
+      <div class="bars" id="dist" aria-live="polite"></div>
+      <p class="status" id="dist-cap"></p>
+      <h3 class="pic-h">The draw, one token at a time</h3>
+      <p class="pic-sub">Press Play: the model writes its answer with the dials above. At each step the kept tokens share the strip from 0 to 1, a seeded random number r is drawn, and the token it lands on is written. Underlined tokens had less than a 50% chance when drawn. Seed {drawSeed} is the first that leaves the usual answer at τ = 1.</p>
+      <div class="row-btns"><button type="button" class="btn primary press" id="draw-play">Play the draw</button><label class="lbl inline" for="draw-seed">Seed <input type="number" id="draw-seed" value={drawSeed} min="0" max="9999" step="1"></label></div>
+      <canvas id="draw" width="720" height="92" role="img" aria-labelledby="draw-cap"></canvas>
+      <p class="draw-text" id="draw-text"></p>
+      <p class="status" id="draw-cap" aria-live="polite"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>From the last position's normalised vector <Eq inline t="h" /> (64 numbers):</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`z = h\, W_E^{\top} \in \mathbb{R}^{768}`} label="z equals h times W E transpose" /><p>One score per token, using the token table again (weight tying).</p></li>
+      <li><Eq t={String.raw`p_v = \frac{\exp(z_v / \tau)}{\sum_{u} \exp(z_u / \tau)}`} label="p v equals exp of z v over tau, over the sum for all u" /><p>Softmax with temperature. τ = 1 is the model's own distribution.</p></li>
+      <li><Eq t={String.raw`\mathcal{K} = \text{top-}k\text{ tokens} \;\cap\; \text{smallest set with } \textstyle\sum_{v} p_v \ge p_{\text{top}}`} label="the kept set is the top k tokens, intersected with the smallest set whose probability reaches p top" /><p>Cut, in that order (as <code>sample_next</code> does).</p></li>
+      <li><Eq t={String.raw`p'_v = \frac{p_v}{\sum_{u \in \mathcal{K}} p_u} \;\text{ for } v \in \mathcal{K}, \qquad t_{T+1} \sim p'`} label="renormalise over the kept set and draw the next token" /><p>Share the probability among the survivors and draw. Greedy: <Eq inline t={String.raw`t_{T+1} = \arg\max_v z_v`} />.</p></li>
+    </ol>
+    <p>The spread of a distribution is its entropy, <Eq inline t={String.raw`H(p) = -\sum_v p_v \log_2 p_v`} /> bits: 0 when one token is certain, <Eq inline t={String.raw`\log_2 768 \approx 9.58`} /> when all are equal.</p>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>From Every step: the score of the top token, softmax over all 768, the pick and the way back to text.</p>
+    <div class="tb-steps" id="hand"></div>
+    <p class="ok-line" id="hand-ok"></p>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>From <code>transparent_transformer/sampling.py</code>. The browser's <code>engine.js</code> does the same in the same order: temperature, top-k, top-p, draw.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Generate whole answers with the dials above, one token at a time, five seeds at once. Same seed and settings, same answer.</p>
+    <div class="try">
+      <div class="row-btns"><button type="button" class="btn primary press" id="gen">Generate 5 answers</button><label class="lbl inline" for="seed0">First seed <input type="number" id="seed0" value="1" min="0" max="9999" step="1"></label></div>
+      <ol class="answers" id="answers" aria-live="polite"></ol>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="sampling" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Holtzman, A. et al. (2020). <cite>The Curious Case of Neural Text Degeneration</cite>. ICLR. Top-p (nucleus) sampling. <a href="https://arxiv.org/abs/1904.09751">arXiv:1904.09751</a></li>
+    <li>Fan, A., Lewis, M. and Dauphin, Y. (2018). <cite>Hierarchical Neural Story Generation</cite>. ACL. Top-k sampling. <a href="https://arxiv.org/abs/1805.04833">arXiv:1805.04833</a></li>
+    <li>Ackley, D., Hinton, G. and Sejnowski, T. (1985). <cite>A Learning Algorithm for Boltzmann Machines</cite>. Cognitive Science 9. Temperature in a softmax.</li>
+  </ol>
+</Textbook>

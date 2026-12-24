@@ -2,7 +2,7 @@
 
 # 3 · Softmax, cross-entropy and sampling
 
-> **Run it:** the [math lab](https://Normansrule.github.io/transparent-transformer-llm/math.html#softmax) has sliders for the scores and the temperature, and shows the probabilities, the loss and its gradient live. **Code:** [`loss.py`](../transparent_transformer/loss.py), [`sampling.py`](../transparent_transformer/sampling.py).
+> **Run it:** the [math lab](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/math.html#softmax) has sliders for the scores and the temperature, and shows the probabilities, the loss and its gradient live. **Code:** [`loss.py`](../transparent_transformer/loss.py), [`sampling.py`](../transparent_transformer/sampling.py).
 
 ## 3.1 Softmax turns scores into probabilities
 

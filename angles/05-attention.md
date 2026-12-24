@@ -1,4 +1,4 @@
-<sub>[🔭 All angles](README.md) · lesson: [5 Attention](../stages/05_attention_closeup/) · math: [chapter 4, §4.6](../math/04-backprop-through-the-transformer.md) · try it: [angles explorer](https://Normansrule.github.io/transparent-transformer-llm/angles.html#attention) · [← 4 Softmax](04-softmax-and-temperature.md) · [next: 6 The MLP →](06-mlp.md)</sub>
+<sub>[🔭 All angles](README.md) · lesson: [5 Attention](../stages/05_attention_closeup/) · math: [chapter 4, §4.6](../math/04-backprop-through-the-transformer.md) · try it: [angles explorer](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/angles.html#attention) · [← 4 Softmax](04-softmax-and-temperature.md) · [next: 6 The MLP →](06-mlp.md)</sub>
 
 # 🔭 5 · Attention
 

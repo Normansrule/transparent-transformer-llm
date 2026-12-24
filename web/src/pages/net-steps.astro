@@ -1,0 +1,146 @@
+---
+// Track C: every step of a network, for a beginner. One iris flower through 4 -> 4 -> 3 -> 3: the forward pass layer
+// by layer (an activation chosen for each hidden layer), softmax, the loss, the backward pass layer by layer, one
+// gradient descent step, a step on all 120 flowers, and stochastic gradient descent in minibatches. Every number
+// comes from web/public/js/netmath.js, run here at build time and again in the browser; the build stops if it
+// disagrees with transparent_transformer/net_steps.py (artifacts/net_steps.json). tests/test_net_steps.py checks the
+// same, and checks the backward pass against finite differences for all 16 activation pairs.
+import fs from "node:fs";
+import path from "node:path";
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Quiz from "../components/Quiz.astro";
+import { ROOT, pySource } from "../lib/data.js";
+import { twins } from "../lib/classicai.js";
+
+const N = twins("netmath.js").NETMATH;
+const REC = JSON.parse(fs.readFileSync(path.join(ROOT, "artifacts/net_steps.json"), "utf-8"));
+const rows = fs.readFileSync(path.join(ROOT, "data/iris.csv"), "utf-8").trim().split("\n").slice(1).map(l => { const c = l.split(","); return { x: c.slice(0, 4).map(Number), y: +c[4], split: c[5] }; });
+const D = N.standardize(rows), P0 = N.init(), X = D.train.x, Y = D.train.y, ex = REC.example;
+let worst = 0;
+const cmp = (a: any, b: any) => { if (Array.isArray(a)) a.forEach((v: any, i: number) => cmp(v, b[i])); else worst = Math.max(worst, Math.abs(a - b)); };
+cmp(P0.W1, REC.init.W1); cmp(P0.W3, REC.init.W3); cmp(D.mean, REC.mean);
+for (const key of Object.keys(REC.runs)) {
+  const acts = key.split("-"), r = REC.runs[key], F = N.forward(P0, X[ex], acts), g = N.backward(P0, F, Y[ex], acts);
+  cmp(F.p[0], r.p); cmp(g.W1, r.gW1); cmp(N.gd(P0, X, Y, acts, REC.lr_gd, REC.epochs).curve, r.gd); cmp(N.sgd(P0, X, Y, acts, REC.lr_sgd, REC.epochs, REC.batch).curve, r.sgd);
+}
+if (worst > 1e-9) throw new Error(`net-steps: the browser twin differs from net_steps.py by ${worst}`);
+// the default walk: tanh then ReLU
+const A = ["tanh", "relu"], RR = REC.runs["tanh-relu"], F = N.forward(P0, X[ex], A), g = N.backward(P0, F, Y[ex], A);
+const SPEC = ["setosa", "versicolor", "virginica"], FEAT = ["sepal length", "sepal width", "petal length", "petal width"];
+// a finite-difference check on every weight of the default walk
+let fd = 0;
+for (const k of ["W1", "W2", "W3"]) P0[k].forEach((row: number[], i: number) => row.forEach((_: number, j: number) => {
+  const P = N.copy(P0), e = 1e-6; P[k][i][j] += e; const a = N.loss(N.forward(P, X[ex], A), Y[ex]); P[k][i][j] -= 2 * e; const b = N.loss(N.forward(P, X[ex], A), Y[ex]);
+  fd = Math.max(fd, Math.abs((a - b) / (2 * e) - g[k][i][j]));
+}));
+if (fd > 1e-7) throw new Error(`net-steps: backward pass and finite differences disagree by ${fd}`);
+const nW = 4 * 4 + 4 * 3 + 3 * 3, nB = 4 + 3 + 3;
+const sgdWins = Object.values(REC.runs).filter((r: any) => r.sgd[REC.epochs] < r.gd[REC.epochs]).length;
+const per = Math.ceil(Y.length / REC.batch);
+const f = (v: number, d = 3) => v.toFixed(d).replace("-", "−"), pc = (v: number) => (100 * v).toFixed(1) + "%";
+const sig = REC.runs["sigmoid-sigmoid"], tr = REC.runs["tanh-relu"];
+const data = { rows, features: FEAT, species: SPEC, lr_gd: REC.lr_gd, lr_sgd: REC.lr_sgd, batch: REC.batch, epochs: REC.epochs, example: ex };
+const code = ["# transparent_transformer/net_steps.py", pySource("transparent_transformer/net_steps.py", "forward"), "", "", pySource("transparent_transformer/net_steps.py", "backward"), "", "", pySource("transparent_transformer/net_steps.py", "sgd")].join("\n");
+const quiz = [
+  { q: "Hidden layer 1 has 4 neurons and gets 4 inputs. How many numbers are in its weight matrix, and why is there also a bias row?", options: ["16 weights (4 × 4), plus 4 biases so a neuron can shift its sum even when every input is 0", "4 weights, one per neuron", "8 weights, inputs plus neurons", "16 weights; biases are optional decoration"], answer: 0,
+    why: `One weight for every line in the picture: 4 inputs × 4 neurons = 16. The whole network has ${nW} weights and ${nB} biases.` },
+  { q: "Why does every hidden layer need an activation function?", options: ["Without it, two layers are one matrix product: x W¹ W² is just x times one matrix", "To make the numbers smaller", "Because softmax needs it", "It is only needed for training"], answer: 0,
+    why: "A product of matrices is another matrix, so stacked linear layers can only draw straight borders. The bend lets the network carve curved regions." },
+  { q: `The output delta is p − y. For our flower p is (${F.p[0].map((v: number) => f(v)).join(", ")}) and the flower is a ${SPEC[Y[ex]]}. Which output score is pushed up?`, options: [`${SPEC[Y[ex]]}: its delta is negative (${f(g.d3[0][Y[ex]])}), and we step against the slope`, "All three, equally", "The largest one", "None: the delta only moves weights"], answer: 0,
+    why: "Gradient descent moves against the slope: a negative delta means raising that score lowers the loss. The wrong answers have positive deltas and are pushed down." },
+  { q: "The backward pass sends the error back through W³ to layer 2. Which way is the matrix read?", options: ["Transposed: each neuron collects the deltas of every neuron it fed, weighted by those same weights", "The same way as the forward pass", "Inverted (the matrix inverse)", "It skips the weights"], answer: 0,
+    why: "e = δ W^⊤. The same weight that carried a value forward carries the blame back." },
+  { q: `Full-batch gradient descent takes 1 step per epoch; SGD with minibatches of ${REC.batch} takes ${per}. After ${REC.epochs} epochs, which did better here?`, options: [`SGD, in ${sgdWins} of the 16 activation pairs: many small noisy steps beat a few careful ones`, "Full batch, always", "They are always identical", "Neither learned anything"], answer: 0,
+    why: `For tanh then ReLU: full batch reached loss ${f(tr.gd[REC.epochs])}, SGD ${f(tr.sgd[REC.epochs])}. Each SGD step uses a rougher slope, but it takes ${per} times as many.` },
+];
+---
+<Textbook id="net-steps" hl="Every step of a network:" rest="forward, backward, descent" description="Track C: one flower through a 4-4-3-3 network, every matrix product, activation, the loss, every delta of the backward pass, a gradient descent step and stochastic gradient descent, with real numbers." minutes={25} needs="lesson C3 (helps)" syms={["x", "Wb_l", "z", "sigma", "p", "ce", "delta", "fprime", "grad", "eta"]} model={false} foot={"Every number on this page comes from <code>js/netmath.js</code>, run in your browser. The build checks it against the Python reference <code>transparent_transformer/net_steps.py</code> for all 16 activation pairs, and the backward pass against finite differences."} scripts={["js/netmath.js", "js/mathui.js", "js/c-netsteps.js"]}>
+  <script type="application/json" id="ns-data" set:html={JSON.stringify(data)} />
+  <TbAngle k="intuition">
+    <p>A neural network is a stack of very simple steps. This page takes the smallest network that still has everything a big one has, and shows <strong class="hl">every single number</strong> as it works.</p>
+    <p>It reads the four measurements of an iris flower (sepal and petal, length and width) and says which of three species it is: setosa, versicolor or virginica. Four inputs, a first <strong class="hl">hidden layer</strong> of 4 neurons, a second of 3, and 3 outputs: {nW} weights and {nB} biases in all.</p>
+    <ol>
+      <li><b>Forward pass.</b> Layer by layer: multiply by the weights, add the biases, bend with an activation function. You choose the activation for each hidden layer.</li>
+      <li><b>Output and loss.</b> Softmax turns the three scores into chances; the loss says how wrong the chance of the right species is.</li>
+      <li><b>Backward pass.</b> Layer by layer from the output back: how should each weight move to lower the loss? (backpropagation)</li>
+      <li><b>Gradient descent.</b> Move every weight a little against its slope. Then do it with all 120 training flowers, and then the way real networks train: <b>stochastic gradient descent</b>, a small random batch at a time.</li>
+    </ol>
+    <p>With the weights still random, the network gives flower #{ex + 1} (a {SPEC[Y[ex]]}) a {pc(F.p[0][Y[ex]])} chance. One step later: {pc(N.forward(N.step(P0, g, REC.lr_gd), X[ex], A).p[0][Y[ex]])}.</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <p>The network, one step at a time. Lines are weights: pink positive, blue negative, thicker means larger. Dashed lines come from the bias, a constant +1. Each circle shows the value the current step has reached. Press <b>Next</b>, or <b>Play all</b>.</p>
+    <div class="explorer ns">
+      <div class="ns-ctl">
+        <div class="seg wrap" role="group" aria-label="Activation of hidden layer 1"><span class="seg-l">Hidden 1</span>{N.ACTS.map((a: string) => <button type="button" data-layer="0" data-act={a} aria-pressed="false">{N.NAMES[a]}</button>)}</div>
+        <div class="seg wrap" role="group" aria-label="Activation of hidden layer 2"><span class="seg-l">Hidden 2</span>{N.ACTS.map((a: string) => <button type="button" data-layer="1" data-act={a} aria-pressed="false">{N.NAMES[a]}</button>)}</div>
+        <label class="lbl ns-fl" for="ns-flower"><span>Flower</span><select id="ns-flower"></select></label>
+      </div>
+      <div id="ns-walk" class="wk"></div>
+      <svg id="ns-graph" viewBox="0 0 760 385" role="group" aria-label="The network: 4 inputs, hidden layers of 4 and 3 neurons, 3 outputs, every weight drawn as a line"></svg>
+      <div id="ns-step" class="ns-step" aria-live="polite"></div>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>Row vectors throughout, as in the rest of the course: a layer takes a row in and gives a row out. Superscripts number the layers.</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`\mathbf{z}^{(l)} = \mathbf{a}^{(l-1)} W^{(l)} + \mathbf{b}^{(l)}, \qquad \mathbf{a}^{(0)} = \mathbf{x}`} label="each layer's sums are the previous layer's outputs times its weights plus its biases" /><p>The weighted sums. <Eq inline t={String.raw`W^{(1)}`} /> is 4 × 4, <Eq inline t={String.raw`W^{(2)}`} /> 4 × 3, <Eq inline t={String.raw`W^{(3)}`} /> 3 × 3.</p></li>
+      <li><Eq t={String.raw`\mathbf{a}^{(l)} = f_l\big(\mathbf{z}^{(l)}\big), \quad f \in \{\sigma, \tanh, \mathrm{ReLU}, \mathrm{leaky\ ReLU}\}`} label="each hidden layer applies its activation function to every sum" /><p>The activation, number by number. Leaky ReLU keeps 0.01 of a negative sum.</p></li>
+      <li><Eq t={String.raw`p_k = \frac{e^{z^{(3)}_k}}{\sum_m e^{z^{(3)}_m}}, \qquad L = -\log p_y`} label="softmax turns scores into chances; the loss is minus the log of the right answer's chance" /><p>Softmax and the cross-entropy loss.</p></li>
+      <li><Eq t={String.raw`\boldsymbol{\delta}^{(3)} = \mathbf{p} - \mathbf{y}, \qquad \boldsymbol{\delta}^{(l)} = \big(\boldsymbol{\delta}^{(l+1)} W^{(l+1)\top}\big) \odot f_l'\big(\mathbf{z}^{(l)}\big)`} label="the output delta is chances minus the one-hot target; each earlier delta is the next delta times the transposed weights, times the activation's slope" /><p>The backward pass: the chain rule, one layer at a time. <Eq inline t="\mathbf{y}" /> is the one-hot target (1 for the right species).</p></li>
+      <li><Eq t={String.raw`\frac{\partial L}{\partial W^{(l)}} = \mathbf{a}^{(l-1)\top} \boldsymbol{\delta}^{(l)}, \qquad \frac{\partial L}{\partial \mathbf{b}^{(l)}} = \boldsymbol{\delta}^{(l)}`} label="a weight's slope is the value it carried times the delta of the neuron it feeds" /><p>The slopes of the weights (an outer product) and biases.</p></li>
+      <li><Eq t={String.raw`W \leftarrow W - \eta \frac{1}{|B|}\sum_{i \in B} \frac{\partial L_i}{\partial W}`} label="each weight moves against the average slope over a batch, scaled by the learning rate" /><p>The update. <Eq inline t="|B| = 1" />: one flower. <Eq inline t="|B| = 120" />: full-batch gradient descent. <Eq inline t={`|B| = ${REC.batch}`} />, shuffled: stochastic gradient descent.</p></li>
+    </ol>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>The default walk (tanh, then ReLU), first neuron of each layer, every number. Flower #{ex + 1}: x = ({X[ex].map((v: number) => f(v)).join(", ")}).</p>
+    <ol class="walk">
+      <li><b>Hidden 1, neuron 1.</b> <Eq t={X[ex].map((v: number, i: number) => `${f(v)}\\times${f(P0.W1[i][0])}`).join(" + ").replace(/−/g, "-") + ` + ${f(P0.b1[0]).replace("−", "-")} = ${f(F.z1[0][0]).replace("−", "-")}`} />; <Eq inline t={String.raw`\tanh(${f(F.z1[0][0]).replace("−", "-")}) = ${f(F.a1[0][0]).replace("−", "-")}`} />.</li>
+      <li><b>Hidden 2, neuron 1.</b> <Eq t={F.a1[0].map((v: number, i: number) => `${f(v)}\\times${f(P0.W2[i][0])}`).join(" + ").replace(/−/g, "-") + ` + ${f(P0.b2[0]).replace("−", "-")} = ${f(F.z2[0][0]).replace("−", "-")}`} />; ReLU gives {f(F.a2[0][0])}.</li>
+      <li><b>Output.</b> Scores ({F.z3[0].map((v: number) => f(v)).join(", ")}), chances ({F.p[0].map((v: number) => f(v)).join(", ")}). Loss <Eq inline t={String.raw`-\log ${f(F.p[0][Y[ex]], 4)} = ${f(RR.loss, 4)}`} />.</li>
+      <li><b>Output delta.</b> p − y = ({g.d3[0].map((v: number) => f(v, 4)).join(", ")}).</li>
+      <li><b>Back to hidden 2.</b> e = δ W³ᵀ = ({g.e2[0].map((v: number) => f(v, 4)).join(", ")}); times the ReLU slopes ({F.z2[0].map((v: number) => (v > 0 ? 1 : 0)).join(", ")}) gives δ² = ({g.d2[0].map((v: number) => f(v, 4)).join(", ")}).</li>
+      <li><b>Back to hidden 1.</b> δ¹ = ({g.d1[0].map((v: number) => f(v, 4)).join(", ")}). The first weight's slope: x₁ × δ¹₁ = {f(X[ex][0])} × {f(g.d1[0][0], 4)} = {f(g.W1[0][0], 5)}.</li>
+      <li><b>One step,</b> η = {REC.lr_gd}: loss {f(RR.loss, 4)} → {f(RR.loss_after, 4)}.</li>
+    </ol>
+    <p class="note">Checked at build time: every one of the {nW} weight slopes matches a finite-difference estimate to within {fd.toExponential(1)}, and the browser code matches <code>net_steps.py</code> to {worst.toExponential(1)}.</p>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>From <code>transparent_transformer/net_steps.py</code>: the forward pass, the backward pass and stochastic gradient descent. The browser runs the same lines in <code>web/public/js/netmath.js</code>.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Train it yourself with the activations chosen above. Full-batch gradient descent (blue) and stochastic gradient descent (pink) start from the same weights.</p>
+    <div class="try">
+      <div class="sliders">
+        <label class="lbl" for="nt-lr"><span>learning rate <Eq inline t={String.raw`\eta`} /> = <b id="ntv-lr">0.1</b></span><input type="range" id="nt-lr" min="0.01" max="2" step="0.01" value="0.1"></label>
+        <label class="lbl" for="nt-batch"><span>minibatch size = <b id="ntv-batch">{REC.batch}</b></span><input type="range" id="nt-batch" min="1" max="120" step="1" value={REC.batch}></label>
+        <label class="lbl" for="nt-epochs"><span>epochs = <b id="ntv-epochs">{REC.epochs}</b></span><input type="range" id="nt-epochs" min="5" max="200" step="5" value={REC.epochs}></label>
+      </div>
+      <div class="row-btns"><button type="button" class="btn primary press" id="nt-run">Train both</button></div>
+      <canvas id="nt-chart" role="img" aria-label="Training loss per epoch for both methods"></canvas>
+      <p class="legend"><span><i style="background:var(--a-hand)"></i>full-batch gradient descent</span><span><i style="background:var(--accent)"></i>stochastic gradient descent</span></p>
+      <p class="status" id="nt-cap" aria-live="polite"></p>
+    </div>
+    <p class="note">Recorded from the Python reference: with sigmoid in both layers, full-batch gradient descent only reaches loss {f(sig.gd[REC.epochs])} after {REC.epochs} epochs ({Math.round(100 * sig.acc_gd)}% of held-out flowers right), SGD {f(sig.sgd[REC.epochs])} ({Math.round(100 * sig.acc_sgd)}%). With tanh then ReLU: {f(tr.gd[REC.epochs])} and {f(tr.sgd[REC.epochs])}.</p>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="net-steps" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Fisher, R. A. (1936). <cite>The use of multiple measurements in taxonomic problems</cite>. Annals of Eugenics 7, 179–188. The iris data.</li>
+    <li>Rumelhart, D., Hinton, G. and Williams, R. (1986). <cite>Learning representations by back-propagating errors</cite>. Nature 323, 533–536.</li>
+    <li>Glorot, X. and Bengio, Y. (2010). <cite>Understanding the difficulty of training deep feedforward neural networks</cite>. AISTATS. The starting weights.</li>
+    <li>Nielsen, M. (2015). <cite>Neural Networks and Deep Learning</cite>, chapters 1 and 2. <a href="http://neuralnetworksanddeeplearning.com/chap2.html">neuralnetworksanddeeplearning.com</a></li>
+    <li>Goodfellow, I., Bengio, Y. and Courville, A. (2016). <cite>Deep Learning</cite>, sections 6.5 (back-propagation) and 8.1.3 (minibatch stochastic gradient descent). <a href="https://www.deeplearningbook.org/">deeplearningbook.org</a></li>
+    <li>Maas, A., Hannun, A. and Ng, A. (2013). <cite>Rectifier Nonlinearities Improve Neural Network Acoustic Models</cite>. ICML workshop. Leaky ReLU.</li>
+  </ol>
+</Textbook>

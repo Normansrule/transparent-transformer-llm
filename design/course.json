@@ -1,0 +1,112 @@
+{
+  "_about": "The course map: six tracks, simple to modern, each lesson in order. Source of truth for the course shell (web/ builds docs/learn/). kind: lesson = in the lesson format (web/src/pages/<id>.astro, or an original concept page that records progress, such as concepts/textbook.html); labs = optional extra pages for a stage; lab = an existing page that still opens as it is, until Phase 2 or 3 moves it into the lesson format; planned = not built yet (phase says when). href is relative to docs/. tests/test_course.py checks every href exists and every lesson page is built.",
+  "tracks": [
+    {
+      "key": "A", "name": "Foundations", "colour": "#ffd23f",
+      "blurb": "Only the math the later lessons use: vectors, matrices, slopes, the chain rule and probability.",
+      "lessons": [
+        { "id": "vectors", "title": "Vectors and the dot product", "kind": "lesson", "href": "learn/vectors.html", "blurb": "Each token of the lesson model is 64 numbers; the dot product says “ sunny” and “ cloudy” point the same way and “ Tokyo” does not." },
+        { "id": "matrices", "title": "Matrices: x W, row by row", "kind": "lesson", "href": "learn/matrices.html", "blurb": "The model's first multiply, 11 tokens by 192 outputs, as a grid of dot products, and every multiply-add in one pass counted." },
+        { "id": "slopes", "title": "Slopes and the chain rule", "kind": "lesson", "href": "learn/slopes.html", "blurb": "GELU's slope checked by nudging, then multiplied through one real neuron of the lesson model and checked against its weight.", "labs": [{ "title": "Math lab: the chain rule by hand, on a network with 6 weights", "href": "math.html" }] },
+        { "id": "softmax", "title": "Probability and softmax", "kind": "lesson", "href": "learn/softmax.html", "blurb": "The model's 768 scores after the lesson question become chances: 88% for “ I”, temperature to sharpen or flatten, cross-entropy to grade.", "labs": [{ "title": "Math lab: softmax, cross-entropy and top-k and top-p sampling", "href": "math.html" }] }
+      ]
+    },
+    {
+      "key": "B", "name": "Classic ML", "colour": "#47e6a8",
+      "blurb": "Learning from examples before neural networks: lines, losses, and walking downhill.",
+      "lessons": [
+        { "id": "linreg", "title": "Linear regression", "kind": "lesson", "href": "learn/linreg.html", "blurb": "A straight line through 120 iris flowers by least squares: the first loss function, checked on 30 flowers it never saw." },
+        { "id": "perceptron-rule", "title": "The perceptron rule", "kind": "lesson", "href": "learn/perceptron-rule.html", "blurb": "Rosenblatt's 1958 rule learns OR in 5 mistakes and splits two iris species in 4; Novikoff's bound says why it must stop.",
+          "labs": [{ "title": "Math lab: step the rule on your own points, and its bound on 200 datasets", "href": "math.html" }] },
+        { "id": "descent", "title": "Gradient descent", "kind": "lesson", "href": "learn/descent.html", "blurb": "Rolling down the iris line's loss bowl: the largest safe step, and how centring the data cuts 685 steps to 21.",
+          "labs": [{ "title": "3D lab: optimizers on surfaces you can orbit", "href": "3d.html" }] },
+        { "id": "overfit", "title": "Overfitting and splits", "kind": "lesson", "href": "learn/overfit.html", "blurb": "Polynomials of degree 0 to 9 through 15 iris flowers: the best fit is the worst on new flowers, and validation picks degree 1.",
+          "labs": [{ "title": "Train your own: watch a language model memorise", "href": "train.html" }] }
+      ]
+    },
+    {
+      "key": "C", "name": "Neural networks", "colour": "#4fd8ff",
+      "blurb": "Neurons, layers and backpropagation: from one neuron that computes AND to a network that reads digits.",
+      "lessons": [
+        { "id": "gates", "title": "Neurons that learn logic", "kind": "lesson", "href": "learn/gates.html", "blurb": "AND, OR and NAND with one neuron, XOR with a hidden layer, then a 2-bit adder: ten real trained networks." },
+        { "id": "digits", "title": "The multi-layer perceptron on digits", "kind": "lesson", "href": "learn/digits.html", "blurb": "784 → 16 → 16 → 10 reads handwritten digits: every activation and weight shown, neurons switched off, and a digit of your own.",
+          "labs": [{ "title": "The 3Blue1Brown-style picture, with a demo that plays itself", "href": "perceptron.html" }] },
+        { "id": "bp-hand", "title": "Backpropagation by hand", "kind": "lesson", "href": "learn/bp-hand.html", "blurb": "The classic 2-2-1 network: forward pass, error, deltas and new weights, every number checked against the published example.",
+          "labs": [{ "title": "Math lab: the same step, and the Iris network trained with a tape", "href": "math.html" }] },
+        { "id": "net-steps", "title": "Every step of a network", "kind": "lesson", "href": "learn/net-steps.html", "blurb": "One flower through a 4-4-3-3 network: every matrix product, your choice of activation per layer, the loss, every delta of the backward pass, gradient descent and stochastic gradient descent." },
+        { "id": "c4", "title": "Inside a network, layer by layer", "kind": "lab", "href": "network.html", "blurb": "Every layer and neuron of the lesson model, lit up by your prompt." },
+        { "id": "optimizers", "title": "Optimizers: momentum and Adam", "kind": "lesson", "href": "learn/optimizers.html", "blurb": "Plain gradient descent, momentum and Adam train the XOR network and the 2-bit adder from 20 starts each; every run re-done in your browser. Layer norm is in stage D8." },
+        { "id": "lm-steps", "title": "Every step of a small language model", "kind": "lesson", "href": "learn/lm-steps.html", "blurb": "Text to numbers (characters, bytes or byte pair encoding), through two stacked transformer blocks to log-probabilities, the loss, the backward pass, a training step and decoding back to text, every value shown." },
+        { "id": "codec", "title": "Encode and decode: every decision, measured", "kind": "lesson", "href": "learn/codec.html", "blurb": "The question exactly as stored (code points, UTF-8 bytes), then every choice on the way in (characters, bytes, BPE merges, special tokens) and on the way out (greedy, beam, temperature, top-k, top-p, back to bytes), each measured on the lesson model. Click any number to trace it." },
+        { "id": "harness-steps", "title": "Every step of a harness", "kind": "lesson", "href": "learn/harness-steps.html", "blurb": "One full turn of the tool-use model: the template token by token, the call written and parsed, the tool's arithmetic, the loop, the key/value cache, a conversation in a 64-token window, and retries at high temperature, every number measured." },
+        { "id": "agent", "title": "The whole agent, every equation", "kind": "lesson", "href": "learn/agent.html", "blurb": "The full model view: the agent's architecture step by step, a network learning XOR through three hidden layers with an activation you choose for each, the language model's forward and backward pass, the context window, the harness and the loop. All the math at once, then section by section, with a lab comparing seven activations on five functions." }
+      ]
+    },
+    {
+      "key": "D", "name": "The LLM pipeline", "colour": "#ff7a6b",
+      "blurb": "One sentence, What is the weather in Los Angeles?, through the thirteen stages of a real language model, in the living textbook's format.",
+      "lessons": [
+        { "id": "input", "title": "Input text", "kind": "lesson", "href": "learn/input.html", "blurb": "Characters become bytes, and the chat template marks who is speaking.",
+          "labs": [{ "title": "The whole pipeline as an assembly line", "href": "concepts/assembly.html" }] },
+        { "id": "tokens", "title": "Tokenization", "kind": "lesson", "href": "learn/tokens.html", "blurb": "Byte-pair encoding: 509 learned merges turn the question's 35 bytes into 9 tokens." },
+        { "id": "embedding", "title": "Embedding", "kind": "lesson", "href": "learn/embedding.html", "blurb": "Each token id picks a row of 64 numbers; its position adds another." },
+        { "id": "transformer", "title": "The transformer", "kind": "lesson", "href": "learn/transformer.html", "blurb": "Two tables, two blocks, one final norm: where the 153,344 numbers live, and what happens when you restack the blocks.",
+          "labs": [{ "title": "The whole block in 3D, one cube per real number", "href": "concepts/glass.html" }, { "title": "Every step, number by number", "href": "concepts/steps.html" }] },
+        { "id": "attention", "title": "Attention", "kind": "lesson", "href": "concepts/textbook.html", "blurb": "Queries, keys, values and the mask: how a token looks back." },
+        { "id": "heads", "title": "Multi-head attention", "kind": "lesson", "href": "learn/heads.html", "blurb": "Four heads look for different things; switch one off and watch the answer change." },
+        { "id": "mlp", "title": "The MLP block", "kind": "lesson", "href": "learn/mlp.html", "blurb": "Widen to 256 neurons, bend with GELU, narrow back to 64." },
+        { "id": "residual", "title": "Residuals and layer norm", "kind": "lesson", "href": "learn/residual.html", "blurb": "Every block adds to one shared stream, and layer norm keeps its scale in check." },
+        { "id": "pretrain", "title": "Pretraining", "kind": "lesson", "href": "learn/pretrain.html", "blurb": "Guess the next token, 1.5 million times: the recorded run, the game scored, and a fresh model trained in your browser.",
+          "labs": [{ "title": "Train your own model: tokenizer, size and settings", "href": "train.html" }] },
+        { "id": "backprop", "title": "Backpropagation", "kind": "lesson", "href": "learn/backprop.html", "blurb": "One backward pass gives every one of the 153,344 weights its slope; five small steps teach the model a new answer.",
+          "labs": [{ "title": "Math lab: backpropagation by hand on a 2-2-1 network", "href": "math.html" }] },
+        { "id": "alignment", "title": "Alignment", "kind": "lesson", "href": "learn/alignment.html", "blurb": "The same weights trained on conversations, then on preferred answers: the loss mask, DPO by hand, and three versions of the model side by side.",
+          "labs": [{ "title": "Alignment in the classroom: fine-tuning step by step", "href": "index.html" }, { "title": "Scale it up: the advanced lab", "href": "advanced.html" }] },
+        { "id": "sampling", "title": "Sampling", "kind": "lesson", "href": "learn/sampling.html", "blurb": "Scores become probabilities; temperature, top-k and top-p choose the next token." },
+        { "id": "output", "title": "Final output", "kind": "lesson", "href": "learn/output.html", "blurb": "The model inside a harness: the six parts of an agent (context, cache, tools, compaction, memory, subagents), each switched off to see what breaks.",
+          "labs": [{ "title": "The harness: guards, memory and a router", "href": "harness.html" }, { "title": "Tool use: the model writes the call", "href": "agent.html" }, { "title": "Build an agent in the Workshop", "href": "concepts/workshop.html" }] }
+      ]
+    },
+    {
+      "key": "E", "name": "Beyond", "colour": "#bba2ff",
+      "blurb": "Modern models: scale, other species of mixer, and what is inside a 1–2 billion parameter assistant.",
+      "lessons": [
+        { "id": "scale", "title": "Scale: 153 thousand to 1.7 billion", "kind": "lesson", "href": "learn/scale.html", "blurb": "The same forward pass, 2,360 times bigger: RMSNorm, RoPE, SwiGLU and grouped-query attention, every parameter of SmolLM2-360M counted, and a model you design yourself.", "labs": [{ "title": "Scale lab: the size ladder, recorded traces, and running a 1–2B model", "href": "concepts/scale.html" }] },
+        { "id": "complete", "title": "Finish my sentence: a real model", "kind": "lesson", "href": "learn/complete.html", "blurb": "SmolLM2-360M, run by the course's own NumPy code on your computer, completes your sentences and answers your questions, every word shown with its chance and its runners-up." },
+        { "id": "recall", "title": "Recall: who can look it up?", "kind": "lesson", "href": "learn/recall.html", "blurb": "Attention, linear attention, a Mamba-style state space model, a hybrid and a sliding window race to recall what they read: 100% to 24% on 48 pairs, replayed and rerun in your browser.", "labs": [{ "title": "Field guide: sixteen families of models, and the race to retrain", "href": "concepts/species.html" }] },
+        { "id": "frontier", "title": "Frontier designs: experts, long context, faster answers", "kind": "lesson", "href": "learn/frontier.html", "blurb": "Speculative decoding run live and checked against greedy, mixture-of-experts models that match a dense model of the same size at 60% of the work per token, and rotary positions stretched past their training.", "labs": [{ "title": "Scale it up: the advanced lab", "href": "advanced.html" }] },
+        { "id": "count", "title": "Count any transformer", "kind": "lesson", "href": "learn/count.html", "blurb": "Every parameter from the shape alone: GPT-2, Llama 2 and 3, Mistral, Qwen2.5 and Mixtral to the digit, stacked block by block, and whether they fit in your memory.", "labs": [{ "title": "Parameters lab: build a transformer, see what it costs", "href": "parameters.html" }] },
+        { "id": "inside", "title": "Look inside: where facts live", "kind": "lesson", "href": "learn/inside.html", "blurb": "Causal tracing finds where the lesson model carries a city's weather, patch by patch in your browser, and a sparse autoencoder turns block 1's 256 tangled neurons into readable features.", "labs": [{ "title": "Interpretability lab: tracing heatmaps and the feature browser", "href": "inside.html" }] },
+        { "id": "reasoning", "title": "Reasoning models: thinking out loud", "kind": "lesson", "href": "learn/reasoning.html", "blurb": "Two small models learn the same task, one answering at once and one writing its working first. Watch both think, pass by pass, and test them on hundreds of lists in your browser." },
+        { "id": "think", "title": "Learning to think: reward alone", "kind": "lesson", "href": "learn/think.html", "blurb": "A small model that sometimes writes its working and sometimes answers at once is trained only on whether its answer was right. Watch reward alone teach it to think, as DeepSeek-R1 learned." },
+        { "id": "testtime", "title": "Test-time compute: more tries, better answers", "kind": "lesson", "href": "learn/testtime.html", "blurb": "A small model tries each question many times. Watch a majority vote and a step checker pick the answer, and see why more tries cannot teach a skill the model never had." },
+        { "id": "distill", "title": "Distillation: a small model copies a thinker", "kind": "lesson", "href": "learn/distill.html", "blurb": "A thinking model writes thousands of worked answers, and two small students learn from them. Only the one that copies the working learns the task, as small models learned from DeepSeek-R1." },
+        { "id": "prm", "title": "Process reward models: a judge for every step", "kind": "lesson", "href": "learn/prm.html", "blurb": "A small model learns to mark every step of another model's working. Watch two judges pick among its tries: one is fooled more the more it picks from, one has seen planted mistakes."},
+        { "id": "latent", "title": "Latent attention: a smaller memory for every token", "kind": "lesson", "href": "learn/latent.html", "blurb": "DeepSeek-V2 keeps one short latent per token instead of its keys and values. Split the lesson model's own weights the same way and watch which answers survive a smaller cache." },
+        { "id": "mtp", "title": "Multi-token prediction: guess two, keep what checks", "kind": "lesson", "href": "learn/mtp.html", "blurb": "DeepSeek-V3 trains a second head to guess the token after next, then uses it to write faster. Train both kinds on the lamp task and watch one model write the same text in fewer passes." },
+        { "id": "hybrid", "title": "State-space hybrids: a fixed memory and a few lookups", "kind": "lesson", "href": "learn/hybrid.html", "blurb": "Jamba and Qwen3-Next mix a few attention layers into a stack of fixed-memory layers. Watch a small hybrid read a list token by token, and find out how much attention it needs." },
+        { "id": "delta", "title": "Gated DeltaNet: a memory that overwrites", "kind": "lesson", "href": "learn/delta.html", "blurb": "Qwen3-Next's main layer corrects its fixed memory instead of piling up. Four ways of writing race at recall, and one reads a list token by token in your browser." },
+        { "id": "updates", "title": "Keys that change: where overwriting wins", "kind": "lesson", "href": "learn/updates.html", "blurb": "When a key comes back with a new value, adding keeps the old one in memory and the delta rule replaces it. Two small models read the same list side by side, and the race counts stale answers." },
+        { "id": "gated", "title": "Gated attention: a gate on every head", "kind": "lesson", "href": "learn/gated.html", "blurb": "Qwen3-Next multiplies each attention head's output by a sigmoid gate. Small models race on keys that change, and you watch the gates open and close token by token." },
+        { "id": "parallel", "title": "How bigger AIs run", "kind": "lesson", "href": "learn/parallel.html", "blurb": "The lesson model split across workers (tensor, pipeline, data parallelism) and checked against the whole, experts on workers, and served to many users with a paged key/value cache and continuous batching; real large systems from their papers." },
+        { "id": "routing", "title": "Which model should answer?", "kind": "lesson", "href": "learn/routing.html", "blurb": "Four versions of the lesson model answer 240 requests; a router of four logistic regressions picks one for each, and we score it properly: held-out and shifted test sets, Wilson intervals, McNemar's exact test, calibration and the quality-cost curve." },
+        { "id": "centurion", "title": "Centurion-100: the highlight model", "kind": "lesson", "href": "learn/centurion.html", "blurb": "A 567-billion-parameter design with 100 layers, three kinds of attention, 129 experts, taps, a loop and a verifier, built as a trainable twin: drag through every node, talk to it, race 14 variants, distil it, and see how it learns." },
+        { "id": "e6", "title": "Modern architectures in 3D", "kind": "planned", "phase": 5, "blurb": "LLaMA, Qwen3, mixture of experts and hybrid blocks as glass machines, at real proportions." }
+      ]
+    },
+    {
+      "key": "F",
+      "name": "Classic AI to LLMs",
+      "colour": "#b8e05a",
+      "blurb": "Before learning, there was search. A robot in a maze plans, plays, learns from reward and tracks what it cannot see, and each step leads to the gradient descent that trains a language model.",
+      "lessons": [
+        {"id": "maze", "title": "Search: a robot in a maze", "kind": "lesson", "href": "learn/maze.html", "blurb": "Depth-first, breadth-first, uniform-cost and A* search spread through a maze of mud and walls. Watch each one, then change the maze."},
+        {"id": "games", "title": "Games: minimax, alpha-beta, expectimax", "kind": "lesson", "href": "learn/games.html", "blurb": "A drone chases the robot while it gathers batteries. The robot looks ahead: a careful planner, a faster one that prunes, and one that bets on a random drone."},
+        {"id": "mdp", "title": "Values: a robot on a slippery bridge", "kind": "lesson", "href": "learn/mdp.html", "blurb": "Moves can slip, and a row of pits waits below the bridge. Value iteration gives every cell its worth, sweep by sweep, and the robot its plan."},
+        {"id": "qlearn", "title": "Learning from reward: Q-learning", "kind": "lesson", "href": "learn/qlearn.html", "blurb": "The robot learns the bridge by trying, live. Then four weights replace the table: each update is a gradient-descent step, and they carry over to a hall it has never seen."},
+        {"id": "track", "title": "Tracking what you cannot see", "kind": "lesson", "href": "learn/track.html", "blurb": "A drone hides in a yard and the robot hears only a noisy distance. Watch the forward algorithm close in, a particle cloud move, get weighed and be drawn again, then play the drone yourself."},
+        {"id": "ml", "title": "From the robot to the LLM", "kind": "lesson", "href": "learn/ml.html", "blurb": "The robot learns which job a command asks for, with the perceptron and then softmax regression by gradient descent. Then the same softmax predicts the next word: the smallest language model, and the bridge to Tracks B, C and D."}
+      ]
+    }
+  ]
+}

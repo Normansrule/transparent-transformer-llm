@@ -1,4 +1,4 @@
-<sub>[🔭 All angles](README.md) · lessons: [4 Transformer](../stages/04_transformer/), [the perceptron](../perceptron/) · math: [chapter 1](../math/01-perceptron.md), [§4.4](../math/04-backprop-through-the-transformer.md) · try it: [angles explorer](https://Normansrule.github.io/transparent-transformer-llm/angles.html#mlp) · [← 5 Attention](05-attention.md) · [next: 7 Residual stream →](07-residual-stream.md)</sub>
+<sub>[🔭 All angles](README.md) · lessons: [4 Transformer](../stages/04_transformer/), [the perceptron](../perceptron/) · math: [chapter 1](../math/01-perceptron.md), [§4.4](../math/04-backprop-through-the-transformer.md) · try it: [angles explorer](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/angles.html#mlp) · [← 5 Attention](05-attention.md) · [next: 7 Residual stream →](07-residual-stream.md)</sub>
 
 # 🔭 6 · The MLP: perceptrons that store facts
 

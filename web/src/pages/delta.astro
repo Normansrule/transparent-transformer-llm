@@ -1,0 +1,197 @@
+---
+// Track E: Gated DeltaNet. tools/delta_race.js trains four-block models with grad.js on the hybrid race's recall task,
+// data, schedule and seeds, changing only how each fixed-memory block writes: linear attention (adds), DeltaNet
+// (overwrites), Gated DeltaNet (overwrites and fades), and three Gated DeltaNet blocks with attention last, as in
+// Qwen3-Next. docs/delta_record.js keeps every result and the seed-0 weights of three stacks. The build reruns those
+// three, checks web/public/js/hybrid.js token by token against grad.js's parallel pass, recomputes the by-hand update
+// and the add-against-overwrite toy, and stops on any difference.
+import fs from "node:fs";
+import path from "node:path";
+import { createRequire } from "node:module";
+import Textbook from "../layouts/Textbook.astro";
+import TbAngle from "../components/TbAngle.astro";
+import Eq from "../components/Eq.astro";
+import Quiz from "../components/Quiz.astro";
+import { ROOT } from "../lib/data.js";
+
+const load = (f: string) => fs.readFileSync(path.join(ROOT, f), "utf-8");
+const rec = (f: string) => { const s = load(f); return JSON.parse(s.slice(s.indexOf("{"), s.lastIndexOf("}") + 1)); };
+const DR = rec("docs/delta_record.js"), HR = rec("docs/hybrid_record.js");
+if (JSON.stringify(DR.cfg) !== JSON.stringify(HR.cfg) || DR.steps !== HR.steps || DR.test_pairs.join() !== HR.test_pairs.join()) throw new Error("delta: the two races differ in their setup");
+const G = new Function("return " + createRequire(import.meta.url)(path.join(ROOT, "docs/concepts/grad.js")).source)();
+Object.assign(G.SPECIES, HR.stacks, DR.stacks);
+const w: any = {};
+new Function("window", load("web/public/js/hybrid.js"))(w);
+new Function("window", load("web/public/js/delta-toy.js"))(w);
+const HY = w.HYBRID, TOY = w.DELTA_TOY, cfg = DR.cfg, PAIRS: number[] = DR.test_pairs, Q = DR.queries;
+const recOf = (k: string) => (DR.stacks[k] ? DR : HR);
+const b64 = (s: string) => { const u = Buffer.from(s, "base64"); return new Float32Array(u.buffer, u.byteOffset, u.length / 4); };
+const runs = (k: string) => recOf(k).runs.filter((r: any) => r.kind === k), run0 = (k: string) => runs(k).find((r: any) => r.seed === 0);
+const shipped = Object.keys(DR.stacks).filter(k => run0(k).weights);
+const nets: any = {};
+const netOf = (k: string) => { if (!nets[k]) { const n = new G.Net(k, Object.assign({ seed: 1 }, cfg)); run0(k).weights.map(b64).forEach((x: Float32Array, i: number) => n.params[i].data.set(x)); nets[k] = n; } return nets[k]; };
+for (const k of shipped) {
+  PAIRS.forEach((p, i) => { const a = G.accuracy(netOf(k), G.rng(99 + p), 256, p, Q); if (a !== run0(k).final[i]) throw new Error(`delta: ${k} at ${p} pairs gives ${a}, recorded ${run0(k).final[i]}`); });
+  if (netOf(k).state(64).join() !== run0(k).state.join()) throw new Error(`delta: ${k} memory differs from the record`);
+}
+const picture = ["gdn4", "delta4", "gdn_last", "ssm4"].filter(k => k === "ssm4" || shipped.includes(k));
+const examples = [8, 24, 48].map(p => { const b = G.recallBatch(G.rng(2024 + p), 1, p, Q, cfg.K, cfg.V); return { pairs: p, keys: Array.from(b.keys), vals: Array.from(b.vals), tgt: Array.from(b.tgt) }; });
+let worst = 0;
+for (const k of picture) for (const e of examples) {
+  const T = e.keys.length, lg = netOf(k).forward(Int32Array.from(e.keys), Int32Array.from(e.vals), 1, T).data, R = HY.runner(netOf(k), G);
+  e.keys.forEach((key, t) => R.feed(key, e.vals[t]).forEach((v: number, j: number) => { worst = Math.max(worst, Math.abs(v - lg[t * cfg.V + j])); }));
+}
+if (worst > 1e-4) throw new Error(`delta: token-by-token logits differ from the parallel pass by ${worst}`);
+
+// the race, both records: mean over seeds per stack, memory after 64 tokens
+const pc = (v: number) => Math.round(100 * v) + "%", fmt = (v: number) => Math.round(v).toLocaleString("en");
+const mean = (k: string) => PAIRS.map((_, i) => runs(k).reduce((a: number, r: any) => a + r.final[i], 0) / runs(k).length);
+const at = (k: string, p: number) => mean(k)[PAIRS.indexOf(p)], P1 = PAIRS[PAIRS.length - 1];
+const memAt = (k: string) => run0(k).state.reduce((a: number, b: number) => a + b, 0);
+const ORDER = ["ssm4", "lin4", "delta4", "gdn4", "gdn_last", "last"];
+const STYLE: any = { ssm4: ["--rc-ssm", [2, 3]], lin4: ["--rc-linear", [8, 4]], delta4: ["--rc-window", [5, 5]], gdn4: ["--rc-hybrid", []], gdn_last: ["--pos", []], last: ["--rc-attention", [10, 3, 2, 3]] };
+const SHORT: any = { ssm4: "state space (fades)", lin4: "linear attention (adds)", delta4: "DeltaNet (overwrites)", gdn4: "Gated DeltaNet", gdn_last: "3 Gated DeltaNet + attention", last: "3 state space + attention" };
+const NAME: any = { ssm4: "State space only (hybrid race)", last: "3 state space, then attention (hybrid race)" };
+const lines = ORDER.map(k => ({ kind: k, short: SHORT[k], colour: STYLE[k][0], dash: STYLE[k][1], mean: mean(k) }));
+const { d, N, H } = cfg, dh = d / H, fixedBlock = H * dh * dh;
+if (fixedBlock !== d * N) throw new Error("delta: a delta-rule block should hold as many numbers as a state-space block");
+const allOk = (k: string) => runs(k).every((r: any) => r.final.every((v: number) => v >= 0.99));
+
+// Qwen3-Next (Transformers configuration_qwen3_next.py): 48 layers, every 4th full attention; linear-attention layers
+// have 32 value heads with key and value heads of 128; full attention keeps 2 KV heads of 256.
+const qn = { layers: 48, every: 4, vHeads: 32, dk: 128, dv: 128, kvHeads: 2, headDim: 256 };
+const qnLinear = qn.layers - qn.layers / qn.every, qnAtt = qn.layers / qn.every;
+const qnState = qnLinear * qn.vHeads * qn.dk * qn.dv, qnPerToken = HY.kvPerToken(qnAtt, qn.kvHeads, qn.headDim), breakEven = qnState / qnPerToken;
+if (qnPerToken * 2 !== 24 * 1024 || qnLinear !== 36) throw new Error("delta: Qwen3-Next sizes changed");
+
+// the toy, exact: one key written twice
+const tw = TOY.twice();
+if (tw.add.join() !== "8,3" || tw.delta.join() !== "5,2") throw new Error("delta: the two-write toy changed");
+const toyNew = TOY.race(24, 0, 200, 31), toyReuse = TOY.race(24, 8, 200, 31);
+
+// by hand: one number of the memory of head 1, block 1 of Gated DeltaNet, as it reads token 6 of the 24-pair list
+const HK = shipped.includes("gdn4") ? "gdn4" : shipped[0], hnet = netOf(HK), hb = hnet.blocks[0], he = examples[1], ht = 5;
+const Rh = HY.runner(hnet, G); let Sprev: Float64Array = new Float64Array(0);
+for (let t = 0; t <= ht; t++) { if (t === ht) Sprev = Float64Array.from(Rh.mem[0].S); Rh.feed(he.keys[t], he.vals[t]); }
+const Snow = Rh.mem[0].S; let bi = 0;
+for (let i = 1; i < dh * dh; i++) if (Math.abs(Snow[i] - Sprev[i]) > Math.abs(Snow[bi] - Sprev[bi])) bi = i;
+const hi = Math.floor(bi / dh), hj = bi % dh, gd = hb.mixer === "gdn";
+const walk: any = (() => {   // recompute the update from the weights
+  const P = hnet.p, x = new Float64Array(d); for (let j = 0; j < d; j++) x[j] = P.E.data[he.keys[ht] * d + j] + P.Ev.data[he.vals[ht] * d + j] + P.P.data[ht * d + j];
+  let s2 = 0; for (const v of x) s2 += v * v; const inv = 1 / Math.sqrt(s2 / d + 1e-5), xn = Array.from(x, (v, j) => hb.g1.data[j] * v * inv);
+  const col = (c: number) => xn.reduce((a, v, p) => a + v * hb.in.data[p * hb.in.shape[1] + c], 0);
+  const kraw = Array.from({ length: dh }, (_, c) => col(d + c)), kn = Math.sqrt(kraw.reduce((a, v) => a + v * v, 0) + 1e-6), k = kraw.map(v => v / kn);
+  const v = col(2 * d + hi), a = gd ? Math.exp(-Math.exp(hb.Alog.data[0]) * Math.log1p(Math.exp(col(4 * d) + hb.dtb.data[0]))) : 1;
+  const beta = 1 / (1 + Math.exp(-col(gd ? 4 * d + H : 4 * d))), p = k.reduce((s, kj, j) => s + Sprev[hi * dh + j] * kj, 0);
+  const now = a * Sprev[bi] + beta * (v - a * p) * k[hj];
+  if (Math.abs(now - Snow[bi]) > 1e-9) throw new Error(`delta: by-hand update ${now} vs runner ${Snow[bi]}`);
+  return { a, beta, v, p, kj: k[hj], old: Sprev[bi], now };
+})();
+const rsrc = load("web/public/js/hybrid.js"), r0 = rsrc.indexOf("        } else if (b.mixer === \"gdn\""), r1 = rsrc.indexOf("          m.a.push(aa); m.b.push(bb);");
+if (r0 < 0 || r1 < r0) throw new Error("delta: the delta branch moved in hybrid.js");
+const code = rsrc.slice(r0 + "        } else ".length, r1).replace(/^ {8}/gm, "") + "}";
+const data = { examples, picture, lines };
+const par = (v: number) => (v < 0 ? `(${v.toFixed(4)})` : v.toFixed(4));
+const sNames = (k: string) => NAME[k] || recOf(k).stacks[k].name;
+const quiz = [
+  { q: "A delta-rule block reads a key k. What does it write?", options: ["Only the difference between the value it should store and the value it already gives for k", "The new value on top of what is there", "Nothing until the question comes", "A copy of the whole text"], answer: 0,
+    why: "It first reads S k, the value it would give now, and writes β (v − S k) kᵀ. When the memory already holds v under k, nothing changes." },
+  { q: `Write the same key twice, first with (3, 1), then with (5, 2). What does each memory give back?`, options: ["Adding: (8, 3). The delta rule: (5, 2)", "Both (5, 2)", "Both (8, 3)", "Adding: (5, 2). The delta rule: (8, 3)"], answer: 0,
+    why: "Adding piles the two values up. The delta rule reads (3, 1), finds it is off by (2, 1), and writes only that, so the key now gives the latest value." },
+  { q: `Every block here holds ${fmt(fixedBlock)} numbers. Which stack recalled 48 pairs best${allOk("gdn_last") ? ", at 100%" : ""}?`, options: ["Three Gated DeltaNet blocks with one attention block", "Gated DeltaNet in all four blocks", "Linear attention in all four", "State space in all four"], answer: 0,
+    why: `With ${P1} pairs: ${ORDER.slice(0, 5).map(k => `${SHORT[k]} ${pc(at(k, P1))}`).join(", ")}. A fixed memory, however it writes, has to blend pairs once there are many; the attention block keeps them all.` },
+  { q: `Qwen3-Next's Gated DeltaNet layers hold ${fmt(qnState)} numbers in all, whatever the length. Its attention layers keep ${fmt(qnPerToken)} more per token. When does the cache pass the fixed memory?`, options: [`After ${fmt(breakEven)} tokens`, "Never", "After 48 tokens", "After a million tokens"], answer: 0,
+    why: `${fmt(qnState)} ÷ ${fmt(qnPerToken)} = ${fmt(breakEven)}. Past that, the 12 attention layers' cache is the bigger memory, and at 256K tokens it is about ${Math.round(2 ** 18 / breakEven)} times bigger.` },
+];
+---
+<Textbook id="delta" hl="Gated DeltaNet:" rest="a memory that overwrites" model={false} description="Track E: Qwen3-Next's main layer keeps a fixed memory that corrects itself instead of piling up. Small models with four ways of writing race at recall, and one reads a list token by token in your browser." minutes={14} needs="lesson State-space hybrids; Recall helps" syms={[]} foot={`Every model runs in your browser on <code>grad.js</code>, the Field Guide's code, read one token at a time by <code>js/hybrid.js</code>. The build reran the ${shipped.length} shipped models on every recorded list length and checked the token-by-token run against the full pass (largest difference ${worst.toExponential(1)}).`} scripts={["../concepts/grad.js", "../hybrid_record.js", "../delta_record.js", "js/hybrid.js", "js/delta-toy.js", "js/play.js", "js/e-delta.js"]}>
+  <TbAngle k="intuition">
+    <p>A fixed-memory layer has one job at every token: write into a memory that never grows. The State-space hybrids lesson used Mamba's way, which fades the old contents a little and adds the new. Linear attention only adds. Both pile new writes on top of old ones, so pairs blur together.</p>
+    <p>The <strong class="hl">delta rule</strong> writes differently. Before writing a value under a key, it reads what the memory already gives for that key, and writes only the difference. A key that is written again gets its new value instead of a blend of the old and the new. <strong class="hl">Gated DeltaNet</strong> (Yang, Kautz and Hatamizadeh, 2024) adds a fade on top, so the memory can also forget. It is the layer in 36 of Qwen3-Next's 48 layers, with gated attention in the other 12.</p>
+    <p>Here four-block models learn the recall task from the hybrid race, with its data, steps and seeds. Every fixed-memory block holds {fmt(fixedBlock)} numbers: {H} heads of {dh} × {dh} for the delta rule, {d} × {N} for the state space. Only the way of writing changes. Right answers with 8 pairs, then {P1}, mean of two seeds:</p>
+    <ul>
+      {ORDER.map(k => <li><strong class="hl">{SHORT[k]}:</strong> {pc(at(k, 8))}, then {pc(at(k, P1))}.</li>)}
+    </ul>
+    <p>A memory of keys and values (linear attention, DeltaNet, Gated DeltaNet) recalls far more than the state-space grid of the same size. On this task, where every key in a list is new, overwriting does not beat adding: the advantage of the delta rule is updating a key, which Try it shows. The fade costs a little more here, since nothing in a list needs forgetting. {allOk("gdn_last") && allOk("last") ? <>With one attention block last, both stacks, Gated DeltaNet's and the state space's, are right on every list length in both seeds: the Qwen3-Next pattern, three fixed-memory layers to one attention layer.</> : null}</p>
+  </TbAngle>
+
+  <TbAngle k="picture">
+    <div class="explorer">
+      <h3 class="pic-h">Reading a list, token by token</h3>
+      <p class="pic-sub">Each token is a key and its value (3:17); then come questions, a key alone. Squares: a delta-rule block's memory, one {dh} × {dh} square per head, rewritten in place, pink positive, blue negative. Below each: the write strength β the block chose for each token so far, head 1 above head 2, dark for a full write, with its mean (and the mean fade α a Gated DeltaNet block kept). A state-space block shows its {d} × {N} grid; an attention block its cache, one row per token.</p>
+      <div class="seg wrap" role="group" aria-label="Model" id="dn-kind"><span class="seg-l">Model</span>{picture.map((k, i) => <button type="button" data-k={k} aria-pressed={String(i === 0)}>{SHORT[k]}</button>)}</div>
+      <div class="seg wrap" role="group" aria-label="List" id="dn-ex"><span class="seg-l">List</span>{examples.map((e, i) => <button type="button" data-i={i} aria-pressed={String(i === 1)}>{e.pairs} pairs</button>)}</div>
+      <div class="row-btns"><button type="button" class="btn primary press" id="dn-play">Play the reading</button></div>
+      <div class="hy-blocks" id="dn-blocks"></div>
+      <p class="hy-text" id="dn-text"></p>
+      <p class="status" id="dn-cap" aria-live="polite"></p>
+      <h3 class="pic-h">Right answers by list length (recorded)</h3>
+      <p class="pic-sub">The share of questions answered right, 256 new lists per length, averaged over two seeds. The state-space lines come from the hybrid race. Chance is {pc(1 / cfg.V)}.</p>
+      <canvas id="dn-acc" width="720" height="270" role="img" aria-label={`With ${P1} pairs: ${lines.map(l => `${l.short} ${pc(l.mean[l.mean.length - 1])}`).join(", ")}.`}></canvas>
+      <table class="tk-tab"><thead><tr><th scope="col">Stack</th><th scope="col">Numbers held after 64 tokens</th>{PAIRS.map(p => <th scope="col">{p} pairs</th>)}</tr></thead><tbody>
+        {ORDER.map(k => <tr><td>{sNames(k)}</td><td>{fmt(memAt(k))}</td>{mean(k).map(v => <td>{pc(v)}</td>)}</tr>)}
+      </tbody></table>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="math">
+    <p>Each head keeps a memory <Eq inline t="S" />, values by keys. Reading a key <Eq inline t="q" /> gives <Eq inline t="S q" />. The four ways of writing a key <Eq inline t="k" /> (length 1) and its value <Eq inline t="v" />:</p>
+    <ol class="eqs">
+      <li><Eq t={String.raw`S_t = S_{t-1} + v_t k_t^{\top}`} label="S t equals S t minus 1 plus v t k t transpose" /><p>Linear attention: only adds.</p></li>
+      <li><Eq t={String.raw`S_t = \alpha_t\, S_{t-1} + v_t k_t^{\top}`} label="S t equals alpha t S t minus 1 plus v t k t transpose" /><p>Fade, then add, as Mamba-2 and the state-space grid do. <Eq inline t={String.raw`0 < \alpha_t < 1`} /> is chosen from the token.</p></li>
+      <li><Eq t={String.raw`\begin{gathered} S_t = S_{t-1} + \beta_t\,(v_t - S_{t-1} k_t)\, k_t^{\top} \\ = S_{t-1}\,(I - \beta_t k_t k_t^{\top}) + \beta_t v_t k_t^{\top} \end{gathered}`} label="S t equals S t minus 1 plus beta t times v t minus S t minus 1 k t, times k t transpose; equivalently S t minus 1 times I minus beta k k transpose, plus beta v k transpose" /><p>The delta rule (DeltaNet). <Eq inline t={String.raw`S_{t-1} k_t`} /> is what the memory gives for the key now; only the error is written, with strength <Eq inline t={String.raw`0 < \beta_t < 1`} />.</p></li>
+      <li><Eq t={String.raw`S_t = S_{t-1}\,\big(\alpha_t (I - \beta_t k_t k_t^{\top})\big) + \beta_t v_t k_t^{\top}`} label="S t equals S t minus 1 times alpha t times I minus beta t k t k t transpose, plus beta t v t k t transpose" /><p>The gated delta rule. Here, as in Qwen3-Next's code, <Eq inline t={String.raw`\alpha_t = e^{-e^{A}\,\text{softplus}(a_t + b)}`} /> and <Eq inline t={String.raw`\beta_t = \sigma(\cdot)`} />, and <Eq inline t="q" /> and <Eq inline t="k" /> are scaled to length 1.</p></li>
+      <li><Eq t={String.raw`\begin{gathered} \mathcal{L}(S) = \tfrac12 \lVert S k_t - v_t \rVert^2 \\ S_t = S_{t-1} - \beta_t \nabla \mathcal{L}(S_{t-1}) \end{gathered}`} label="the loss is one half the squared length of S k t minus v t; S t is S t minus 1 minus beta t times its gradient" /><p>Why it is called the delta rule: each write is one step of gradient descent, with step size <Eq inline t={String.raw`\beta_t`} />, that teaches the memory to give <Eq inline t="v_t" /> for <Eq inline t="k_t" />. The gradient is <Eq inline t={String.raw`(S k_t - v_t)\, k_t^{\top}`} />.</p></li>
+      <li><Eq t={String.raw`\begin{gathered} 36 \times 32 \times 128 \times 128 \\ = ${fmt(qnState)} \end{gathered}`} label={`36 layers times 32 heads times 128 times 128 equals ${fmt(qnState)}`} /><p>Qwen3-Next's fixed memory: 36 Gated DeltaNet layers, 32 value heads each, a 128 × 128 memory per head, {Math.round(qnState * 2 / 2 ** 20)} MiB in 16-bit. Its 12 attention layers keep {fmt(qnPerToken)} numbers per token (24 KiB), so the cache overtakes the fixed memory after {fmt(breakEven)} tokens.</p></li>
+    </ol>
+  </TbAngle>
+
+  <TbAngle k="hand">
+    <p>First the smallest case: a 2 × 2 memory, the key (1, 0) written twice, first with the value (3, 1), then with (5, 2), with β = 1 and no fading.</p>
+    <ol class="walk">
+      <li><b>Adding.</b> After both writes the memory gives (3, 1) + (5, 2) = ({tw.add.join(", ")}) for the key: a blend.</li>
+      <li><b>The delta rule.</b> At the second write it reads (3, 1), finds the error (5, 2) − (3, 1) = (2, 1), and adds only that. The key now gives ({tw.delta.join(", ")}), the latest value.</li>
+    </ol>
+    <p>Then one real number: head 1 of block 1 of the Gated DeltaNet model, as it reads token {ht + 1} of the 24-pair list ({he.keys[ht]}:{he.vals[ht]}), row {hi + 1} and column {hj + 1}, the number that token changed most.</p>
+    <ol class="walk">
+      <li><b>Fade and strength.</b> The token chose <Eq inline t={String.raw`\alpha = ${walk.a.toFixed(4)}`} /> and <Eq inline t={String.raw`\beta = ${walk.beta.toFixed(4)}`} />.</li>
+      <li><b>What the memory gives now.</b> Row {hi + 1} of the faded memory times the key: <Eq inline t={String.raw`\alpha\,(S k)_{${hi + 1}} = ${(walk.a * walk.p).toFixed(4)}`} />, against the value <Eq inline t={String.raw`v_{${hi + 1}} = ${walk.v.toFixed(4)}`} />. The error is <Eq inline t={String.raw`${(walk.v - walk.a * walk.p).toFixed(4)}`} />.</li>
+      <li><b>The update.</b> <Eq inline t={String.raw`${walk.a.toFixed(4)} \times ${par(walk.old)} + ${walk.beta.toFixed(4)} \times ${par(walk.v - walk.a * walk.p)} \times ${par(walk.kj)} = ${walk.now.toFixed(4)}`} />, with <Eq inline t={String.raw`k_{${hj + 1}} = ${walk.kj.toFixed(4)}`} />. The build recomputes this from the weights and checks it against the runner.</li>
+      <li><b>The memory's size.</b> All {fmt(fixedBlock)} numbers of the block update like this at every token, and there are never more.</li>
+    </ol>
+  </TbAngle>
+
+  <TbAngle k="code">
+    <p>One Gated DeltaNet block, one token: from <code>web/public/js/hybrid.js</code>. grad.js's <code>deltaRule</code> runs the same recurrence over the whole text, with its gradient written by hand and checked against finite differences.</p>
+    <pre class="code" tabindex="0"><code>{code}</code></pre>
+  </TbAngle>
+
+  <TbAngle k="try">
+    <p>Ask the models new lists. How many pairs before each one slips? (+ attention: three Gated DeltaNet blocks, then attention.)</p>
+    <div class="try">
+      <div class="sliders"><label class="lbl" for="ty-p"><span>pairs = <b id="v-p">24</b></span><input type="range" id="ty-p" min="4" max={P1} step="4" value="24"></label></div>
+      <div class="bars" id="ty-bars"></div>
+      <p class="note" id="ty-note" aria-live="polite"></p>
+    </div>
+    <p>Then the rule alone, without training: random keys and values written into one {TOY.D} × {TOY.D} memory by adding or by the delta rule. With every key new, adding holds up better (24 pairs: {pc(toyNew.add)} against {pc(toyNew.delta)}), because each overwrite also wipes a little of the keys that point a similar way. When the same 8 keys are written again and again with new values, the delta rule keeps the latest ({pc(toyReuse.delta)} against {pc(toyReuse.add)}).</p>
+    <div class="try">
+      <div class="seg wrap" role="group" aria-label="Keys" id="ty-mode"><span class="seg-l">Keys</span><button type="button" data-m="new" aria-pressed="true">every key new</button><button type="button" data-m="reuse" aria-pressed="false">8 keys, values change</button></div>
+      <div class="sliders"><label class="lbl" for="ty-n"><span>writes = <b id="v-n">24</b></span><input type="range" id="ty-n" min="4" max="48" step="4" value="24"></label></div>
+      <div class="bars" id="ty-toy"></div>
+      <p class="note" id="ty-toy-note" aria-live="polite"></p>
+    </div>
+  </TbAngle>
+
+  <TbAngle k="check">
+    <Quiz id="delta" questions={quiz} />
+  </TbAngle>
+
+  <ol class="refs" slot="refs">
+    <li>Yang, S., Kautz, J. and Hatamizadeh, A. (2025). <cite>Gated Delta Networks: Improving Mamba2 with Delta Rule</cite>. ICLR. <a href="https://arxiv.org/abs/2412.06464">arXiv:2412.06464</a></li>
+    <li>Schlag, I., Irie, K. and Schmidhuber, J. (2021). <cite>Linear Transformers Are Secretly Fast Weight Programmers</cite>. <a href="https://arxiv.org/abs/2102.11174">arXiv:2102.11174</a></li>
+    <li>Yang, S. et al. (2024). <cite>Parallelizing Linear Transformers with the Delta Rule over Sequence Length</cite>. <a href="https://arxiv.org/abs/2406.06484">arXiv:2406.06484</a></li>
+    <li>Katharopoulos, A. et al. (2020). <cite>Transformers are RNNs: Fast Autoregressive Transformers with Linear Attention</cite>. <a href="https://arxiv.org/abs/2006.16236">arXiv:2006.16236</a></li>
+    <li>Hugging Face Transformers. <cite>Qwen3-Next configuration and model code</cite> (<code>configuration_qwen3_next.py</code>, <code>modeling_qwen3_next.py</code>). <a href="https://huggingface.co/docs/transformers/model_doc/qwen3_next">Transformers documentation</a></li>
+  </ol>
+  <script type="application/json" id="dn-data" set:html={JSON.stringify(data)} />
+</Textbook>

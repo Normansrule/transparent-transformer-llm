@@ -75,4 +75,4 @@ AIMA orders representations by expressiveness: **atomic** (a state is an unanaly
 
 
 > [!TIP]
-> **Test yourself:** the [agents flashcards](https://Normansrule.github.io/transparent-transformer-llm/flashcards.html#agents) take about five minutes. They are also readable [right here on GitHub](../flashcards/README.md#agents).
+> **Test yourself:** the [agents flashcards](https://YOUR_GITHUB_USERNAME.github.io/transparent-transformer-llm/flashcards.html#agents) take about five minutes. They are also readable [right here on GitHub](../flashcards/README.md#agents).
