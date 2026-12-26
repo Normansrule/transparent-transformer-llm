@@ -24,6 +24,10 @@ const KINDS = {
   no_balance: { name: "No router bias balancing", cfg: { L: 20, f: OFF(["balance"]) } },
   adamw: { name: "AdamW for everything (no Muon)", cfg: { L: 20, f: OFF(["muon"]) } },
 };
+// v81: the same arena at twice the width (d 32, expert and dense hidden sizes doubled), to see whether the modules that
+// did not pay off at width 16 start to pay off when the model is bigger. Kinds "w_full", "w_no_loop", ...
+const WIDE = { d: 32, eh: 16, ff: 64 };
+for (const k of ["full", "no_loop", "no_taps", "no_registers", "dense", "plain"]) KINDS["w_" + k] = { name: KINDS[k].name.replace("Centurion-20", "Centurion-20 wide"), cfg: Object.assign({}, KINDS[k].cfg, WIDE), wide: k };
 const RUN = { steps: 1200, B: 8, lr: 1e-2, seeds: [0, 1], evalN: 64 };
 const text = () => fs.readFileSync(path.join(ROOT, "data", "pretrain.txt"), "utf8");
 function train(kind, seed, steps) {

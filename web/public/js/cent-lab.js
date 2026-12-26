@@ -41,6 +41,29 @@
         g.strokeStyle = css("--ink"); g.lineWidth = 1.5; g.beginPath(); g.moveTo(xs(r.lossLo), y + 9); g.lineTo(xs(r.lossHi), y + 9); g.stroke();
         g.fillStyle = css("--ink"); g.fillText(f(r.loss, 3), xs(r.lossHi) + 6, y + 13); });
     }
+    function wide() {
+      const Wd = data.wide; if (!Wd || Wd.length < 2 || !$("ar-wide")) return;
+      const { g, W, H } = X.fit($("ar-wide"), 30 * Wd.length + 44); g.clearRect(0, 0, W, H);
+      const all = Wd.flatMap(r => [r.n.lo, r.n.hi, r.w.lo, r.w.hi]), lo = Math.min(...all) * 0.96, hi = Math.max(...all) * 1.02, L0 = Math.min(190, W * 0.38), xs = v => L0 + (W - L0 - 16) * (v - lo) / (hi - lo);
+      g.font = `11px ${css("--sans")}`; g.textBaseline = "middle";
+      const cN = css("--k-sliding"), cW = css("--k-global");
+      Wd.forEach((r, i) => { const y = 16 + i * 30;
+        g.fillStyle = css("--ink-2"); g.fillText(r.name.replace(/^Centurion-20,?\s*/, "").split(/[:(]/)[0].trim() || r.kind, 4, y, L0 - 10);
+        g.strokeStyle = css("--line"); g.lineWidth = 2; g.beginPath(); g.moveTo(xs(r.n.loss), y); g.lineTo(xs(r.w.loss), y); g.stroke();
+        for (const [s, c, fill] of [[r.n, cN, false], [r.w, cW, true]]) {
+          g.strokeStyle = c; g.lineWidth = 1.5; g.beginPath(); g.moveTo(xs(s.lo), y - 6); g.lineTo(xs(s.lo), y + 6); g.moveTo(xs(s.lo), y); g.lineTo(xs(s.hi), y); g.moveTo(xs(s.hi), y - 6); g.lineTo(xs(s.hi), y + 6); g.stroke();
+          g.beginPath(); g.arc(xs(s.loss), y, 5.5, 0, 7); if (fill) { g.fillStyle = c; g.fill(); } else { g.fillStyle = css("--surface"); g.fill(); g.lineWidth = 2.5; g.stroke(); } }
+      });
+      g.fillStyle = css("--ink-2"); g.textBaseline = "alphabetic"; const yA = H - 8;
+      for (let k = 0; k <= 4; k++) { const v = lo + (hi - lo) * k / 4; g.fillText(f(v, 2), xs(v) - 10, yA); }
+      const f32 = Wd.find(r => r.kind === "full"), grew = Wd.filter(r => r.kind !== "full" && r.sure32 > 0 && !(r.sure16 > 0)).map(r => r.name), faded = Wd.filter(r => r.kind !== "full" && r.sure16 > 0 && !(r.sure32 > 0)).map(r => r.name), kept = Wd.filter(r => r.kind !== "full" && r.sure16 > 0 && r.sure32 > 0), flipped = Wd.filter(r => r.kind !== "full" && Math.abs(r.e16) >= 0.0005 && Math.abs(r.e32) >= 0.0005 && Math.sign(r.e16) !== Math.sign(r.e32) && !r.sure16 && !r.sure32).map(r => r.name);
+      $("ar-wide-v").innerHTML = `<b>What width changed.</b> Doubling the width took every module together from ${f(f32.n.loss, 3)} to ${f(f32.w.loss, 3)}. ` +
+        (grew.length ? `Removing these hurt in both seeds only at the larger width, so they start to pay off: ${esc(grew.join("; "))}. ` : "No module became clearly useful only at the larger width. ") +
+        (faded.length ? `Clear at width 16, gone at the larger width: ${esc(faded.join("; "))}. ` : "") +
+        kept.map(r => `${esc(r.name.split(/[:(]/)[0].trim())} is worse in both seeds at both widths, but its gap shrank from ${f(r.e16, 3)} to ${f(r.e32, 3)}. `).join("") +
+        (flipped.length ? `The effect changed sign for ${esc(flipped.join("; "))}, but at both widths it sits inside the seed spread, so neither sign is trustworthy. ` : "Every effect kept its sign. ") +
+        `Two seeds and one width step are still a small sample: treat any effect inside the seed bars as unknown.`;
+    }
     function verdict() {
       const B = data.arena.slice().sort((a, b) => a.loss - b.loss), plain = B.find(r => r.kind === "plain"), best = B[0];
       const hurt = B.filter(r => r.kind !== "full" && r.kind !== "plain" && r.lossLo > full.lossHi).map(r => r.name.toLowerCase()), helped = B.filter(r => r.kind !== "full" && r.kind !== "plain" && r.lossHi < full.lossLo).map(r => r.name.toLowerCase());
@@ -48,7 +71,7 @@
         (hurt.length ? `Removing these made it worse in both seeds: ${esc(hurt.join("; "))}. ` : "") + (helped.length ? `Removing these made it better in both seeds, so at this size they cost more than they give: ${esc(helped.join("; "))}. ` : "") +
         `Differences smaller than the spread between seeds (the thin bars) are noise. A ${tw.d}-wide model on ${(X.D.train.length / 1000).toFixed(0)} thousand characters is a test bench, not a verdict on the 567B design.`;
     }
-    render(); curves(); bars(); verdict();
+    render(); curves(); bars(); verdict(); wide();
     window.addEventListener("cx-theme", () => { curves(); bars(); });
   }
 

@@ -64,6 +64,10 @@ def py_search(tree, kind, order, depth):
             st["leaves"] += 1
             return n["path"]
         mx = n["depth"] % 2 == 0
+        if kind == "expectimax" and not mx:                               # chance node: top-b draw, renormalised
+            z = sum(math.exp(nodes[k]["lp"]) for k in n["kids"])
+            best[i] = n["kids"][0]
+            return sum(math.exp(nodes[k]["lp"]) / z * rec(k, a, b) for k in n["kids"])
         v = -math.inf if mx else math.inf
         ks = ordered(n)
         for j, k in enumerate(ks):
@@ -107,7 +111,10 @@ def test_every_search_agrees_with_python(out):
     tree = out["tree"]
     for r in out["runs"]:
         value, st, pv, exact = py_search(tree, r["kind"], r["order"], r["depth"])
-        assert value == r["value"] == exact, r                             # same leaves, same comparisons: bit for bit
+        if r["kind"] == "expectimax":                                      # Math.exp and math.exp may differ in the last bit
+            assert abs(value - r["value"]) < 1e-12 and value >= exact - 1e-12, r   # the draw is never worse for the writer than the saboteur
+        else:
+            assert value == r["value"] == exact, r                             # same leaves, same comparisons: bit for bit
         assert (st["leaves"], st["visited"], st["cuts"]) == (r["leaves"], r["visited"], r["cuts"]), r
         assert pv == r["pv"], r
 
@@ -140,3 +147,11 @@ def test_page_has_the_look_ahead_section():
         assert needle in html, needle
     for f in ["centsearch.js", "cent-look.js"]:
         assert (ROOT / "docs" / "learn" / "js" / f).read_text(encoding="utf-8") == (ROOT / "web" / "public" / "js" / f).read_text(encoding="utf-8")
+
+
+@node
+def test_expectimax_scores_everything(out):
+    b, D = out["tree"]["b"], out["tree"]["d"]
+    for r in out["runs"]:
+        if r["kind"] == "expectimax":
+            assert r["leaves"] == b ** r["depth"] and r["cuts"] == 0

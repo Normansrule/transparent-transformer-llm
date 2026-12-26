@@ -229,10 +229,11 @@
     mixer(b, hn, B, S, rec) {
       const { d, Hq, Hkv, dh, win, R, f } = this.cfg, m = b.m;
       if (m.mixer === "linear") {
-        const z = matmul(hn, b.inp), gate = silu(cols(z, 3 * d, d));
-        const y = deltaRule(l2norm(cols(z, 0, d), Hq), l2norm(cols(z, d, d), Hq), cols(z, 2 * d, d), softplus(cols(z, 4 * d, Hq), b.dtb), b.Alog, cols(z, 4 * d + Hq, Hq), B, S, Hq);
+        const z = matmul(hn, b.inp), gate = silu(cols(z, 3 * d, d)), qn = l2norm(cols(z, 0, d), Hq), kn = l2norm(cols(z, d, d), Hq), sp = softplus(cols(z, 4 * d, Hq), b.dtb);
+        const y = deltaRule(qn, kn, cols(z, 2 * d, d), sp, b.Alog, cols(z, 4 * d + Hq, Hq), B, S, Hq), gated = mul(y, gate), o = matmul(gated, b.o);
         if (rec) Object.assign(rec, { z: z.data, y: y.data, gate: gate.data });
-        return matmul(mul(y, gate), b.o);
+        if (rec && rec.T) Object.assign(rec.T, { z, q: qn, k: kn, sp, gate, y, gated, o });
+        return o;
       }
       const z = matmul(hn, b.inp), Dq = Hq * dh, Dk = Hkv * dh;
       let q = cols(z, 0, Dq), k = cols(z, Dq, Dk);
@@ -243,12 +244,14 @@
       const y = attend(q, k, v, B, S, Hq, Hkv, m.mixer === "sliding" ? win : Infinity, f.registers ? R : 0);
       const gated = f.gate ? mul(y, sigmoid(gz)) : y;
       if (rec) Object.assign(rec, { z: z.data, q: q.data, k: k.data, v: v.data, att: y.att, y: y.data, gate: f.gate ? gated.data : null });
-      return matmul(gated, b.o);
+      const o = matmul(gated, b.o);
+      if (rec && rec.T) Object.assign(rec.T, { z, q, k, y, gated, o });
+      return o;
     }
     ffn(b, hn, rec, keep) {
-      if (b.ffn) { const a = matmul(hn, b.ffn.W1); if (rec) rec.ffnZ = a.data; return matmul(mul(silu(a), matmul(hn, b.ffn.W3)), b.ffn.W2); }
+      if (b.ffn) { const a = matmul(hn, b.ffn.W1); if (rec) rec.ffnZ = a.data; if (rec && rec.T) rec.T.a = a; return matmul(mul(silu(a), matmul(hn, b.ffn.W3)), b.ffn.W2); }
       const r = matmul(hn, b.router), y = moe(hn, r, b.experts, b.shared, this.cfg.f.balance ? b.bias : new Float32Array(this.cfg.E), this.cfg.topk, keep);
-      if (rec) Object.assign(rec, { routerZ: r.data, route: y.route, experts: y.experts });
+      if (rec) Object.assign(rec, { routerZ: r.data, route: y.route, experts: y.experts }); if (rec && rec.T) rec.T.router = r;
       this._routerLogits.push(r); this._routes.push([b, y.route]);
       return y;
     }
@@ -258,7 +261,7 @@
        taps, confidences, verifier and halting logits. */
     forward(ids, B, T, o = {}) {
       const c = this.cfg, { d, R, f } = c, S = (f.registers ? R : 0) + T, Rr = f.registers ? R : 0, rec = o.trace ? [] : null;
-      this._routerLogits = []; this._routes = [];
+      this._routerLogits = []; this._routes = []; this._keep = !!(o.keep && rec);
       let x = new Float32Array(B * T * d); for (let n = 0; n < B * T; n++) for (let j = 0; j < d; j++) x[n * d + j] = this.E.data[ids[n] * d + j];
       const emb = new Tensor(x, [B * T, d], dy => { const g = this.E.g(); for (let n = 0; n < B * T; n++) for (let j = 0; j < d; j++) g[ids[n] * d + j] += dy[n * d + j]; });
       let h = scale(emb, Math.sqrt(d));
@@ -273,11 +276,11 @@
         if (m.loopStart && f.loop) { if (loopFrom < 0) loopFrom = i; h = addRow(h, passRow(b.passE, pass)); }
         if (o.skip && o.skip.has(m.l) && !m.tap && !b.halt && !b.ver && !b.Wc && !b.passE) { i++; continue; }   // layer ablation: the block adds nothing
         if (b.Wc && out.taps[m.correct - 1]) h = this.correct(b, h, out, m.correct - 1, B, T, Rr, rec);
-        const r = rec ? { l: m.l, pass, mixer: m.mixer, ffn: m.ffn, hin: h.data } : null;
-        const hn = rmsnorm(h, b.g1); if (r) r.hn = hn.data;
-        h = add(h, this.mixer(b, hn, B, S, r)); if (r) r.hmid = h.data;
-        const hn2 = rmsnorm(h, b.g2); if (r) r.hn2 = hn2.data;
-        h = add(h, this.ffn(b, hn2, r, !!rec)); if (r) { r.hout = h.data; rec.push(r); }
+        const r = rec ? { l: m.l, pass, mixer: m.mixer, ffn: m.ffn, hin: h.data } : null, K = r && this._keep ? (r.T = { hin: h }) : null;
+        const hn = rmsnorm(h, b.g1); if (r) r.hn = hn.data; if (K) K.hn = hn;
+        h = add(h, this.mixer(b, hn, B, S, r)); if (r) r.hmid = h.data; if (K) K.hmid = h;
+        const hn2 = rmsnorm(h, b.g2); if (r) r.hn2 = hn2.data; if (K) K.hn2 = hn2;
+        h = add(h, this.ffn(b, hn2, r, !!rec)); if (r) { r.hout = h.data; rec.push(r); } if (K) K.hout = h;
         if (b.tapNorm) {
           const hn3 = rmsnorm(toks(h), b.tapNorm); out.taps[m.tap - 1] = matmul(hn3, this.out);
           const cz = addRow(matmul(hn3, b.conf), b.confb); out.conf[m.tap - 1] = cz;
@@ -307,8 +310,9 @@
       }
       const add1 = scaleBy(matmul(leaf(inj, [N, d + 1]), b.Wc), sigmoid(b.gate));
       const full = Rr ? padRegisters(add1, B, T, Rr) : add1;
-      if (rec) rec.push({ correct: k + 1, l: b.m.l, draft: inj, gate: 1 / (1 + Math.exp(-b.gate.data[0])), added: add1.data });
-      return add(h, full);
+      const res = add(h, full);
+      if (rec) rec.push(Object.assign({ correct: k + 1, l: b.m.l, draft: inj, gate: 1 / (1 + Math.exp(-b.gate.data[0])), added: add1.data }, this._keep ? { T: { out: res } } : {}));
+      return res;
     }
   }
   // the loop's learned pass embedding: row `pass` of a (2, d) parameter, as a (1, d) tensor
@@ -497,6 +501,22 @@
     G.record(() => null);
     const T = ids.length, out = this.forward(Int32Array.from(ids), 1, T, { trace: true, passes: o.passes || 1, select: o.select });
     G.record(() => null);
+    return out;
+  };
+  /* The backward pass for one character: the trace above, keeping every tensor, then the loss -ln P(target) of the
+     final head at position t alone (none of the taps, MTP or side losses), and grad.js's backward pass. Each record's
+     T holds the tensors, each with .grad = dL/d(tensor) over every row; out.pgrad maps each parameter to its full
+     slope (summed over every position where the weight is used). Parameter .grad is cleared afterwards. */
+  Model.prototype.traceGrad = function (ids, t, target, o = {}) {
+    this.params.forEach(p => (p.grad = null));
+    G.record(() => null);
+    const T = ids.length, out = this.forward(Int32Array.from(ids), 1, T, { trace: true, keep: true, passes: o.passes || 1, select: o.select });
+    // v84: t may be a list of [position, target] rows; the loss is then their mean (train on a whole text)
+    const tgt = new Int32Array(T), mask = new Uint8Array(T), rows = Array.isArray(t) ? t : [[t, target]]; rows.forEach(([r, y]) => { tgt[r] = y; mask[r] = 1; });
+    const loss = G.crossEntropy(out.logits, tgt, mask);
+    G.backward(loss);
+    out.loss = loss.data[0]; out.t = t; out.target = target; out.pgrad = new Map(this.params.map(p => [p, p.grad || new Float32Array(p.size)]));
+    this.params.forEach(p => (p.grad = null)); this._keep = false;
     return out;
   };
 

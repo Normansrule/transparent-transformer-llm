@@ -29,6 +29,16 @@
     traces.set(k, t); if (traces.size > 6) traces.delete(traces.keys().next().value);
     return t;
   }
+  /* v84: the twin can be trained live from "Every unit". Its weights then change in place, so every section that reads
+     model("c100_0") sees the new weights; changed() drops the cached traces and tells the sections to redraw. */
+  let liveSteps = 0;
+  function changed(steps) {
+    liveSteps = steps; traces.clear();
+    let chip = $("cx-live-chip");
+    if (!chip && steps > 0) { chip = doc.createElement("a"); chip.id = "cx-live-chip"; chip.className = "live-chip"; chip.href = "#ua-live-box"; $("cx-nav").after(chip); }
+    if (chip) { chip.hidden = steps === 0; chip.textContent = `Twin trained live: ${steps} step${steps === 1 ? "" : "s"}`; }
+    root.dispatchEvent(new CustomEvent("cx-weights", { detail: { steps } }));
+  }
   const sig = v => 1 / (1 + Math.exp(-v));
   function softmaxRow(L, o, V) { let m = -Infinity; for (let v = 0; v < V; v++) m = Math.max(m, L[o + v]); const p = new Float64Array(V); let z = 0; for (let v = 0; v < V; v++) { p[v] = Math.exp(L[o + v] - m); z += p[v]; } for (let v = 0; v < V; v++) p[v] /= z; return p; }
   function topk(p, k) { return Array.from(p, (v, i) => [v, i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, k); }
@@ -107,5 +117,5 @@
     MO.scroll("section.cx-sec > :is(.grid2, .chart-box, .dash, .tbl-wrap, .eqbox, .cards, .sliders, figure, .lk-stage, .lk-ctl)");
   }
   doc.readyState === "loading" ? doc.addEventListener("DOMContentLoaded", arrive) : setTimeout(arrive, 0);
-  root.CX = { data, REC, C, S, D, css, col, KIND, reduce, f, esc, showChar, heat, mix, model, trace, sig, softmaxRow, topk, fit, chart, heatmap, strip, $ };
+  root.CX = { data, REC, C, S, D, css, col, KIND, reduce, f, esc, showChar, heat, mix, model, trace, changed, liveSteps: () => liveSteps, sig, softmaxRow, topk, fit, chart, heatmap, strip, $ };
 })(window);

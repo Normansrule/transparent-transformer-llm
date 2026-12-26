@@ -274,6 +274,7 @@
   function start() { size(); cam.s = W < 700 ? 0.6 : 0.9; cam.x = WORLD.x0 + 20 + W / (2 * cam.s); cam.y = 30; run(); buildList(); legend(); hero(); }
   new ResizeObserver(() => { size(); draw(); }).observe(stage);
   window.addEventListener("cx-theme", () => { draw(); });
+  window.addEventListener("cx-weights", () => { run(); });                     // v84: the twin was trained live
   start();
   window.CXMAP = { focus: id => { const n = byId.get(id); if (n) { cam.s = 0.9; cam.x = n.x + n.w / 2; showPanel(n); draw(); } }, nodes, valuesOf };
 })();

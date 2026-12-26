@@ -64,16 +64,25 @@
     };
   }
 
-  /* One search. kind "minimax" or "alphabeta"; o.order (default "model"); o.depth (default the tree's). Returns the
+  /* One search. kind "minimax", "alphabeta" or "expectimax" (the writer still maximises; at the other player's turns the
+     model draws the next character from its b likeliest, renormalised, i.e. top-k sampling with k = b, and the node is
+     worth the probability-weighted average of its children; Michie, 1966; AIMA 5.5). Expectimax cannot cut a branch:
+     any unseen child could still move the average. o.order (alpha-beta only); o.order (default "model"); o.depth (default the tree's). Returns the
      root value, the best line (principal variation: the moves both players would really make), counts and events. */
   function search(tree, kind = "alphabeta", o = {}) {
-    const d = o.depth || tree.d, ord = orderer(o.order || "model", tree, d), ab = kind === "alphabeta";
+    const d = o.depth || tree.d, ex = kind === "expectimax", ord = ex ? (n => n.kids) : orderer(o.order || "model", tree, d), ab = kind === "alphabeta";
     const events = [], best = new Map();
     let visited = 0, leaves = 0, cuts = 0, pruned = 0, prunedNodes = 0, calls = 0;
     function rec(n, a, b) {
       visited++; events.push({ t: "enter", id: n.id, a, b });
       if (isLeaf(n, d)) { leaves++; events.push({ t: "leaf", id: n.id, v: n.path }); return n.path; }
       calls++;                                                            // this node needs the model's next-character spread
+      if (ex && !n.max) {                                                 // a chance node: the model draws the character itself
+        const ks = n.kids; let z = 0, v = 0; for (const k of ks) z += Math.exp(k.lp);
+        best.set(n.id, ks[0].id);                                         // the likeliest draw, for the line shown
+        for (const k of ks) { const x = rec(k, a, b); v += Math.exp(k.lp) / z * x; events.push({ t: "up", id: n.id, v, kid: k.id, partial: k !== ks[ks.length - 1] }); }
+        events.push({ t: "done", id: n.id, v }); return v;
+      }
       const ks = ord(n); let v = n.max ? -Infinity : Infinity;
       for (let i = 0; i < ks.length; i++) {
         const x = rec(ks[i], a, b);

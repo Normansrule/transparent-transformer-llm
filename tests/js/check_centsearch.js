@@ -12,6 +12,7 @@ const b = +(process.argv[2] || 3), d = +(process.argv[3] || 4), tree = S.build(n
 const runs = [];
 for (let k = 1; k <= d; k++) {
   const mm = S.search(tree, "minimax", { depth: k }); runs.push({ kind: "minimax", order: "model", depth: k, value: mm.value, leaves: mm.leaves, visited: mm.visited, cuts: mm.cuts, pv: mm.pv });
+  const ex = S.search(tree, "expectimax", { depth: k }); runs.push({ kind: "expectimax", order: "model", depth: k, value: ex.value, leaves: ex.leaves, visited: ex.visited, cuts: ex.cuts, pv: ex.pv });
   for (const o of S.ORDERS) { const r = S.search(tree, "alphabeta", { depth: k, order: o }); runs.push({ kind: "alphabeta", order: o, depth: k, value: r.value, leaves: r.leaves, visited: r.visited, cuts: r.cuts, pruned: r.pruned, pv: r.pv }); }
 }
 const tw = C.clone(C.unpack(R.weights.c100_0)), pr = S.prune(tw, 0.3, "global"), zeros = tw.named.filter(p => S.PRUNABLE.test(p.name)).reduce((a, p) => a + p.data.filter(v => v === 0).length, 0);

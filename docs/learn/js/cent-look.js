@@ -42,10 +42,11 @@
       let shape;
       if (leaf) shape = el("rect", { x: x - r, y: y - r, width: 2 * r, height: 2 * r, rx: 3, class: "lk-n leaf" }, gN);
       else if (n.max) shape = el("path", { d: `M${x} ${y - r * 1.15} L${x + r * 1.15} ${y + r * 0.85} L${x - r * 1.15} ${y + r * 0.85}Z`, class: "lk-n max" }, gN);
+      else if (st.alg === "expectimax") shape = el("circle", { cx: x, cy: y, r: r * 1.05, class: "lk-n chance" }, gN);
       else shape = el("path", { d: `M${x - r * 1.15} ${y - r * 0.85} L${x + r * 1.15} ${y - r * 0.85} L${x} ${y + r * 1.15}Z`, class: "lk-n min" }, gN);
       geo.node.set(n.id, shape);
       const tt = el("title", {}, shape); let q = n, cs = ""; while (q && q.parent >= 0) { cs = X.showChar(D.chars[q.ch]) + cs; q = st.tree.nodes[q.parent]; }
-      tt.textContent = (n.parent < 0 ? "start" : `“${cs}”`) + (leaf ? `: ln P = ${f(n.path, 3)}` : n.max ? ", the writer moves" : ", the saboteur moves");
+      tt.textContent = (n.parent < 0 ? "start" : `“${cs}”`) + (leaf ? `: ln P = ${f(n.path, 3)}` : n.max ? ", the writer moves" : st.alg === "expectimax" ? ", the model draws" : ", the saboteur moves");
       if (geo.span(n.depth) >= 38) { const v = el("text", { x, y: leaf ? y + r + 14 : y - r - 6, class: "lk-v", "text-anchor": "middle" }, gT); geo.val.set(n.id, v); }
       if (!leaf) n.kids.forEach(walk);
     })(st.tree.root);
@@ -68,7 +69,7 @@
       const e = geo.edge.get(ev.id); if (e) e.classList.add("on");
       windowDraw(ev);
     } else if (ev.t === "leaf") { live.leaves++; shape.style.fill = heatOf(ev.v); setVal(ev.id, ev.v); if (MO && MO.on()) MO.reveal(shape, { y: 0, scale: 0.4, fade: 120 }); }
-    else if (ev.t === "up") { setVal(ev.id, ev.v); windowDraw(ev); }
+    else if (ev.t === "up") { if (ev.partial) { const t = geo.val.get(ev.id); if (t) t.textContent = "Σ " + f(ev.v, 2); } else setVal(ev.id, ev.v); windowDraw(ev); }
     else if (ev.t === "cut") {
       live.cuts++;
       ev.skip.forEach(k => { live.pruned += CS.leavesUnder(st.tree.nodes[k], st.d); (function mark(m) { const s = geo.node.get(m.id), e = geo.edge.get(m.id); if (s) s.classList.add("cut"); if (e) e.classList.add("cut"); if (m.depth < st.d) m.kids.forEach(mark); })(st.tree.nodes[k]); });
@@ -102,13 +103,14 @@
     const card = (k, v, of, cls) => `<div class="lk-c ${cls}"><b>${v.toLocaleString("en")}</b><span>${k}${of ? ` <i>of ${of.toLocaleString("en")}</i>` : ""}</span></div>`;
     $("lk-counts").innerHTML = card("lines scored", live.leaves, tot.leaves, "c-leaf") + card("nodes visited", live.visited, tot.nodes, "c-node") +
       card("model calls", live.calls, null, "c-call") + card("cut-offs", live.cuts, null, "c-cut") + card("lines skipped", live.pruned, null, "c-skip") +
-      `<p class="note">${done ? `Done: ${R.kind === "alphabeta" ? "alpha-beta" : "minimax"} scored ${R.leaves.toLocaleString("en")} of ${tot.leaves.toLocaleString("en")} lines. The best case for this tree is ${R.best.toLocaleString("en")}.` : `${(st.i).toLocaleString("en")} of ${R.events.length.toLocaleString("en")} steps.`}</p>`;
+      `<p class="note">${done ? `Done: ${({ alphabeta: "alpha-beta", minimax: "minimax", expectimax: "expectimax" })[R.kind]} scored ${R.leaves.toLocaleString("en")} of ${tot.leaves.toLocaleString("en")} lines. The best case for this tree is ${R.best.toLocaleString("en")}.` : `${(st.i).toLocaleString("en")} of ${R.events.length.toLocaleString("en")} steps.`}</p>`;
   }
   function windowDraw(ev) {
     const svg = $("lk-win"); svg.innerHTML = ""; const lo = geo.lo, hi = geo.hi, pad = (hi - lo) * 0.08 || 1, a0 = lo - pad, a1 = hi + pad;
     const X0 = 14, X1 = 306, sx = v => X0 + (X1 - X0) * (Math.max(a0, Math.min(a1, v)) - a0) / (a1 - a0);
     el("line", { x1: X0, x2: X1, y1: 38, y2: 38, class: "lk-axis" }, svg);
     [a0, (a0 + a1) / 2, a1].forEach(v => { const t = el("text", { x: sx(v), y: 58, class: "lk-tick", "text-anchor": "middle" }, svg); t.textContent = f(v, 1); });
+    if (st.alg === "expectimax" && ev) { const t = el("text", { x: 160, y: 22, class: "lk-tick", "text-anchor": "middle" }, svg); t.textContent = "expectimax keeps no α–β window: it averages"; if (ev.v !== undefined && isFinite(ev.v)) el("circle", { cx: sx(ev.v), cy: 38, r: 5, class: "lk-dot" }, svg); return; }
     if (!ev || ev.a === undefined) { const t = el("text", { x: 160, y: 22, class: "lk-tick", "text-anchor": "middle" }, svg); t.textContent = st.res && st.i >= st.res.events.length ? `value of the game: ${f(st.res.value, 3)}` : "α = −∞, β = +∞ at the start"; if (st.res && st.i >= st.res.events.length) el("circle", { cx: sx(st.res.value), cy: 38, r: 6, class: "lk-dot" }, svg); return; }
     const a = ev.a, b = ev.b, xa = isFinite(a) ? sx(a) : X0, xb = isFinite(b) ? sx(b) : X1;
     el("rect", { x: Math.min(xa, xb), y: 30, width: Math.abs(xb - xa), height: 16, rx: 4, class: xa <= xb ? "lk-band" : "lk-band shut" }, svg);
@@ -120,18 +122,23 @@
     const box = $("lk-line"), R = st.res;
     if (!final) { box.innerHTML = `<p class="note">Press <b>Play the search</b>. The writer's moves are gold, the saboteur's violet; at the end the line both would really play lights up.</p>`; return; }
     const chars = R.pv.map(id => st.tree.nodes[id]);
+    if (R.kind === "expectimax") {
+      box.innerHTML = `<h4>The writer's plan, if the model draws its likeliest</h4><p class="lk-pv">${esc(st.prompt)}${chars.map(n => `<span class="${n.depth % 2 ? "max" : "draw"}">${show(n.ch)}</span>`).join("")}</p>` +
+        `<p class="note">Expected score E[ln P] = ${f(R.value, 3)}: the average over the model's own draws (its ${st.tree.b} likeliest characters, renormalised). Minimax, against a saboteur, guarantees ${f(CS.search(st.tree, "minimax", { depth: st.d }).value, 3)}.</p>`;
+      return;
+    }
     box.innerHTML = `<h4>The line both players would choose</h4><p class="lk-pv">${esc(st.prompt)}${chars.map(n => `<span class="${n.depth % 2 ? "max" : "min"}">${show(n.ch)}</span>`).join("")}</p>` +
       `<p class="note">Its score is ln P = ${f(R.value, 3)}, so the model gives these ${st.d} characters together a chance of ${Math.exp(R.value) >= 0.01 ? (100 * Math.exp(R.value)).toPrecision(3) + "%" : "about 1 in " + Math.round(1 / Math.exp(R.value)).toLocaleString("en")}.</p>`;
   }
 
   // ------------------------------------------------------------------------------------------------- the charts
-  const OCOL = { minimax: "--ink-2", guess: "--k-tap", model: "--k-sliding", alpha: "--k-linear", worst: "--k-verifier", perfect: "--k-global" };
-  const ONAME = { minimax: "Minimax", guess: "α-β, guesses first", model: "α-β, likeliest first", alpha: "α-β, A to Z", worst: "α-β, worst first", perfect: "α-β, perfect order" };
+  const OCOL = { expectimax: "--k-moe", minimax: "--ink-2", guess: "--k-tap", model: "--k-sliding", alpha: "--k-linear", worst: "--k-verifier", perfect: "--k-global" };
+  const ONAME = { expectimax: "Expectimax (no cuts)", minimax: "Minimax", guess: "α-β, guesses first", model: "α-β, likeliest first", alpha: "α-β, A to Z", worst: "α-β, worst first", perfect: "α-β, perfect order" };
   function race() {
-    const rows = [["minimax", CS.search(st.tree, "minimax", { depth: st.d }).leaves]].concat(CS.ORDERS.map(o => [o, CS.search(st.tree, "alphabeta", { depth: st.d, order: o }).leaves]));
+    const rows = [["expectimax", CS.search(st.tree, "expectimax", { depth: st.d }).leaves], ["minimax", CS.search(st.tree, "minimax", { depth: st.d }).leaves]].concat(CS.ORDERS.map(o => [o, CS.search(st.tree, "alphabeta", { depth: st.d, order: o }).leaves]));
     const best = CS.bestCase(st.tree.b, st.d), max = Math.max(...rows.map(r => r[1]));
     const draw = p => {
-      const { g, W, H } = X.fit($("lk-race"), 250); g.clearRect(0, 0, W, H); const L = 150, Rr = 46, rowH = (H - 16) / rows.length;
+      const { g, W, H } = X.fit($("lk-race"), 280); g.clearRect(0, 0, W, H); const L = 150, Rr = 46, rowH = (H - 16) / rows.length;
       g.font = "12px " + css("--sans"); g.textBaseline = "middle";
       rows.forEach(([k, v], i) => { const y = 8 + i * rowH, w = (W - L - Rr) * v / max * p;
         g.fillStyle = css("--ink-2"); g.textAlign = "right"; g.fillText(ONAME[k], L - 8, y + rowH / 2);
@@ -171,7 +178,7 @@
   $("lk-order").addEventListener("change", () => { st.order = $("lk-order").value; draw(); });
   document.querySelectorAll("#look [data-alg]").forEach(b => b.addEventListener("click", () => {
     st.alg = b.dataset.alg; document.querySelectorAll("#look [data-alg]").forEach(x => x.setAttribute("aria-checked", String(x === b)));
-    $("lk-order").disabled = st.alg === "minimax"; draw();
+    $("lk-order").disabled = st.alg !== "alphabeta"; draw();
   }));
   $("lk-play").addEventListener("click", play);
   $("lk-step").addEventListener("click", () => { stop(); if (st.i >= st.res.events.length) reset(); stepOnce(); });

@@ -35,7 +35,7 @@
 
   // ------------------------------------------------------------------------------------------ the attention close-up
   function attention() {
-    const selL = $("at-layer"), selH = $("at-head"), t = X.trace(X.data.question, 1), m = t.m, recs = t.out.rec.filter(r => r.hout);
+    const selL = $("at-layer"), selH = $("at-head"); let t = X.trace(X.data.question, 1), m = t.m, recs = t.out.rec.filter(r => r.hout);
     selL.innerHTML = recs.map(r => `<option value="${r.l}">${r.l} · ${r.mixer === "linear" ? "Gated DeltaNet" : r.mixer}</option>`).join(""); selL.value = "5";
     selH.innerHTML = Array.from({ length: tw.Hq }, (_, h) => `<option value="${h}">${h + 1} (shares key-value head ${Math.floor(h / (tw.Hq / tw.Hkv)) + 1})</option>`).join("");
     const S = t.S, R = t.R, chars = Array.from(X.data.question.slice(-tw.T)), lab = j => (j < R ? "r" + (j + 1) : X.showChar(chars[j - R]));
@@ -67,6 +67,7 @@
     }
     selL.onchange = draw; selH.onchange = draw; draw();
     window.addEventListener("cx-theme", draw);
+    window.addEventListener("cx-weights", () => { t = X.trace(X.data.question, 1); m = t.m; recs = t.out.rec.filter(r => r.hout); draw(); });   // v84: trained live
   }
 
   // ------------------------------------------------------------------------------------------ live writing

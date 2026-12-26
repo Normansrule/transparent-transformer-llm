@@ -44,12 +44,19 @@ const sp0 = REC.c100.spec[0];
 C.G.record(() => null);
 
 // 3. numbers for the page
-const KINDS = REC.kinds, kinds = Object.keys(KINDS).filter(k => k !== "c100" && REC.runs.some((r: any) => r.kind === k));
+const KINDS = REC.kinds, kinds = Object.keys(KINDS).filter(k => k !== "c100" && !KINDS[k].wide && REC.runs.some((r: any) => r.kind === k));
 const seedsOf = (k: string) => REC.runs.filter((r: any) => r.kind === k);
 const arena = kinds.map(k => { const rs = seedsOf(k), m = (f: (r: any) => number) => rs.reduce((a: number, r: any) => a + f(r), 0) / rs.length;
   return { kind: k, name: KINDS[k].name, seeds: rs.length, loss: m(r => r.eval.loss), lossLo: Math.min(...rs.map((r: any) => r.eval.loss)), lossHi: Math.max(...rs.map((r: any) => r.eval.loss)), acc: m(r => r.eval.acc), fp8: m(r => r.evalFP8.loss), params: rs[0].params, sec: m(r => r.seconds),
     curve: rs[0].curve.map((c: any, i: number) => ({ s: c.s, val: m(r => r.curve[i].val) })), taps: rs[0].eval.taps.length ? rs[0].eval.taps.map((_: any, i: number) => m(r => r.eval.taps[i].loss)) : [] }; }).sort((a, b) => a.loss - b.loss);
 const full = arena.find(a => a.kind === "full")!, plain = arena.find(a => a.kind === "plain")!;
+// the wide arena: the same changes at width 32, to see whether a module's effect grows with size
+const wstat = (k: string) => { const rs = seedsOf(k); if (!rs.length) return null; const ls = rs.map((r: any) => r.eval.loss);
+  return { loss: ls.reduce((a: number, b: number) => a + b, 0) / ls.length, lo: Math.min(...ls), hi: Math.max(...ls), params: rs[0].params, sec: rs.reduce((a: number, r: any) => a + r.seconds, 0) / rs.length, seeds: rs.length, acc: rs.reduce((a: number, r: any) => a + r.eval.acc, 0) / rs.length }; };
+const wfull = wstat("w_full");
+const wide = !wfull ? [] : Object.keys(KINDS).filter(k => KINDS[k].wide && seedsOf(k).length).map(k => { const base = KINDS[k].wide, a = arena.find(x => x.kind === base)!, w = wstat(k)!;
+  return { kind: base, name: KINDS[base].name, n: { loss: a.loss, lo: a.lossLo, hi: a.lossHi, params: a.params }, w, e16: a.loss - full.loss, e32: w.loss - wfull.loss,
+    sure16: base === "full" ? 0 : a.lossLo > full.lossHi ? 1 : a.lossHi < full.lossLo ? -1 : 0, sure32: base === "full" ? 0 : w.lo > wfull.hi ? 1 : w.hi < wfull.lo ? -1 : 0 }; });
 const dist = Object.keys(REC.distillRun.modes).filter(mode => REC.distill.some((r: any) => r.mode === mode)).map(mode => { const rs = REC.distill.filter((r: any) => r.mode === mode), m = (f: (r: any) => number) => rs.reduce((a: number, r: any) => a + f(r), 0) / rs.length;
   return { mode, alpha: REC.distillRun.modes[mode], loss: m(r => r.eval.loss), acc: m(r => r.eval.acc), agree: m(r => r.agree.agree), kl: m(r => r.agree.kl), fp8: m(r => r.evalFP8.loss), params: rs[0].params, teacherParams: rs[0].teacherParams, seeds: rs.length,
     curve: rs[0].curve.map((c: any, i: number) => ({ s: c.s, val: m(r => r.curve[i].val), agree: m(r => r.curve[i].agree) })) }; });
@@ -68,6 +75,8 @@ const lookDepth = [1, 2, 3, 4, 5].map(d => { const mm = CS.search(lookTree, "min
   if (row.perfect !== row.best) throw new Error(`centurion: perfect order scored ${row.perfect} leaves at depth ${d}, Knuth and Moore say ${row.best}`);
   return row; });
 const lk = lookDepth[LOOK.d - 1], lkMM = CS.search(lookTree, "minimax", { depth: LOOK.d }), lkAB = CS.search(lookTree, "alphabeta", { depth: LOOK.d, order: "guess" });
+const lkEx = CS.search(lookTree, "expectimax", { depth: LOOK.d });
+if (!(lkEx.value >= lkMM.value) || lkEx.leaves !== lk.minimax) throw new Error("centurion: expectimax must score every line and never fall below minimax");
 const lkLine = D.dec(lkAB.pv.map((i: number) => lookTree.nodes[i].ch));
 const PRUNE = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9];
 const pruneRows = ["global", "matrix", "random"].map(how => ({ how, pts: PRUNE.map(fr => { const m = C.clone(twin), r = CS.prune(m, fr, how), ev = m.evaluate(D, { n: 16 }); return { fr, loss: ev.loss, acc: ev.acc, zeroed: r.zeroed, total: r.total }; }) }));
@@ -87,7 +96,65 @@ const specRows = [
   ["Query heads / KV heads", "56 / 8 (7 per group)", "7 per group; 8 tensor-parallel ranks hold 1 KV head each", true],
 ];
 const T = REC.question.length;
-const data = { look: { prompt: LOOK.prompt, b: LOOK.b, d: LOOK.d, model: LOOK.model, tree: CS.plain(lookTree), depth: lookDepth, prune: pruneRows }, question: REC.question, chars: REC.chars, giant: GI, twinCfg: twin.cfg, twinParams, arena, dist, kinds: KINDS, run: REC.run, distillRun: REC.distillRun,
+// 5. every unit: the starter network (trained here, 2-4-5-3 on iris petals) and the twin's units, rechecked against its trace
+new Function("window", "globalThis", load("web/public/js/units.js"))(w, w);
+const UN = w.UNITS, ST = UN.STARTER;
+const irisRows = load("data/iris.csv").trim().split("\n").slice(1).map((l: string) => { const a = l.split(","); return { x: [+a[2], +a[3]], y: +a[4], split: a[5].trim() }; });
+const stDS = UN.dataset(irisRows), stP = UN.init(ST.seed), stLog = UN.train(stP, stDS, { at: [1, 10, 30, 60, 100, 200, 300, 500, 750, 1000, 1500, 2000, 2500, ST.epochs] });
+const stEnd = stLog[stLog.length - 1];
+if (stEnd.test < 0.9) throw new Error(`centurion: the starter network gets only ${stEnd.test} of the held-out flowers`);
+// v83: race the activations, same seed and steps, on the default shape and on a deeper one
+const RACE_SHAPES = [ST.sizes, [2, 6, 6, 6, 3]], raceAt = Array.from({ length: ST.epochs / 30 }, (_, q) => 30 * (q + 1));
+// v85: six activations (GELU and SiLU added), and the deep shape raced again from He weights
+const raceOne = (sz: number[], init: string) => { const R = UN.race(stDS, sz, { at: [1, ...raceAt], init }); const o: any = {};
+  for (const a of Object.keys(R)) { const L = R[a].log, e = L[L.length - 1]; o[a] = { c: L.map((r: any) => ({ e: r.e, loss: r.loss })), P: R[a].P, loss: e.loss, train: e.train, test: e.test, dead: UN.activeShare(R[a].P, stDS.train.X).flat().filter((v: number) => v === 0).length, min: Math.min(...L.map((r: any) => r.loss)) }; }
+  return { sizes: sz, R: o }; };
+const races = [raceOne(RACE_SHAPES[0], "glorot"), raceOne(RACE_SHAPES[1], "glorot"), raceOne(RACE_SHAPES[1], "he")];
+// the default race must give back the default network exactly (same seed, same sigmoid)
+if (Math.abs(races[0].R.sigmoid.loss - stLog[stLog.length - 1].loss) > 1e-12) throw new Error("centurion: the sigmoid racer differs from the starter");
+const rc = races.map(q => q.R);
+// the prose below states these, so check them at build time
+const ACTN = Object.keys(UN.HIDDEN), ANAME = (a: string) => UN.HIDDEN[a].name, rcBest = (R: any) => ACTN.reduce((m: string, a: string) => (R[a].loss < R[m].loss ? a : m), ACTN[0]);
+const heBest = rcBest(rc[2]), heTop = ACTN.every(a => rc[2][heBest].test >= rc[2][a].test);
+if (ACTN.length !== 6 || !ACTN.every(a => rc[0][a].test === rc[0].tanh.test)) throw new Error("centurion: the default race no longer ties on held-out flowers");
+if (!(rc[1].relu.loss > rc[1].relu.min + 0.01) || !(rc[1].tanh.loss < rc[1].sigmoid.loss) || !(rc[1].leaky.loss < rc[1].sigmoid.loss) || !(rc[1].gelu.loss < rc[1].sigmoid.loss) || !(rc[1].silu.loss < rc[1].sigmoid.loss)
+  || !(rc[2].relu.loss < rc[1].relu.loss - 0.05) || !(rc[2].relu.loss < rc[2].relu.min + 0.005)) throw new Error("centurion: the deep race changed; rewrite its sentence");
+const starter = Object.assign({}, ST, { rows: irisRows, P: stP, log: stLog, nW: stP.W.flat(2).length, nB: stP.b.flat().length });
+const unIds = Array.from(D.enc(REC.question)), unS = UN.stages(twin, trq, unIds, unIds.length - 1, { chars: (i: number) => D.chars[i] }), unWorst = UN.check(unS);
+if (unWorst > 1e-4) throw new Error(`centurion: the unit view's sums differ from the trace by ${unWorst}`);
+const unCount = unS.reduce((a: number, x: any) => a + x.n, 0), unSteps = unS.length, unBiased = unS.filter((x: any) => x.bias).length;
+// the backward pass (v82): the slope of -ln P("?") after "...Angeles" for every unit, checked by the chain rule around
+// every norm, the feed-forward gates and the routers against grad.js's tape; one step of plain gradient descent must help
+const bkT = unIds.length - 2, bkTgt = unIds[bkT + 1], bkTg = twin.traceGrad(unIds, bkT, bkTgt), bkS = UN.stages(twin, bkTg, unIds, bkT, { chars: (i: number) => D.chars[i] });
+const bkInfo = UN.slopes(twin, bkTg, bkS), bkWorst = UN.checkSlopes(twin, bkTg, bkS);
+if (bkWorst > 1e-6) throw new Error(`centurion: the unit slopes break the chain rule by ${bkWorst}`);
+const bkStream = bkS.filter((x: any) => x.id.endsWith(".add2")).map((x: any) => Math.sqrt(x.gout.reduce((a: number, v: number) => a + v * v, 0) / x.n));
+const bkEta = 0.1, bkSave = twin.named.map((q: any) => Float32Array.from(q.data));
+twin.named.forEach((q: any) => { const gq = bkTg.pgrad.get(q); for (let i = 0; i < q.size; i++) q.data[i] -= bkEta * gq[i]; });
+const bkAfter = (() => { const o = twin.trace(unIds), V = twin.cfg.V, lg = Array.from(o.logits.data.slice(bkT * V, bkT * V + V)) as number[], mx = Math.max(...lg), z = lg.reduce((a, v) => a + Math.exp(v - mx), 0); return Math.exp(lg[bkTgt] - mx) / z; })();
+twin.named.forEach((q: any, i: number) => q.data.set(bkSave[i]));
+if (!(bkAfter > bkInfo.p)) throw new Error("centurion: one step of gradient descent did not raise P of the answer");
+// v84: train it live. Five kept steps of plain gradient descent on the whole question (every next character), with the
+// loss on the question and on held-out windows after each; then the weights are put back for the rest of the build
+const liveN = 8, liveEta = 0.1, liveK = 5, liveRows = unIds.slice(0, -1).map((v: number, i: number) => [i, unIds[i + 1]]);
+const liveSave = twin.named.map((q: any) => Float32Array.from(q.data)), liveLog: any[] = [];
+const liveText = () => { const o = twin.trace(unIds), V = twin.cfg.V; let L = 0; for (let t = 0; t + 1 < unIds.length; t++) { const lg = Array.from(o.logits.data.slice(t * V, t * V + V)) as number[], mx = Math.max(...lg), z = lg.reduce((a, v) => a + Math.exp(v - mx), 0); L -= lg[unIds[t + 1]] - mx - Math.log(z); } return L / (unIds.length - 1); };
+liveLog.push({ n: 0, text: liveText(), held: twin.evaluate(D, { n: liveN }).loss });
+for (let k = 1; k <= liveK; k++) { const g = twin.traceGrad(unIds, liveRows, null); twin.named.forEach((q: any) => { const gq = g.pgrad.get(q); for (let i = 0; i < q.size; i++) q.data[i] -= liveEta * gq[i]; }); liveLog.push({ n: k, text: liveText(), held: twin.evaluate(D, { n: liveN }).loss }); }
+twin.named.forEach((q: any, i: number) => q.data.set(liveSave[i]));
+// v85: twenty steps on the question with Adam (Kingma and Ba 2015) at eta 0.01, then the weights are put back
+const adamRun = (() => { const A = { t: 0, m: new Map(), v: new Map() }; let first = 0;
+  for (let k = 0; k < 20; k++) { const g = twin.traceGrad(unIds, liveRows, null); if (!k) first = g.loss; A.t++; const c1 = 1 - 0.9 ** A.t, c2 = 1 - 0.999 ** A.t;
+    twin.named.forEach((q: any) => { const a = g.pgrad.get(q); if (!A.m.has(q)) { A.m.set(q, new Float32Array(q.size)); A.v.set(q, new Float32Array(q.size)); } const M: any = A.m.get(q), V: any = A.v.get(q);
+      for (let i = 0; i < q.size; i++) { M[i] = 0.9 * M[i] + 0.1 * a[i]; V[i] = 0.999 * V[i] + 0.001 * a[i] * a[i]; q.data[i] -= 0.01 * (M[i] / c1) / (Math.sqrt(V[i] / c2) + 1e-8); } }); }
+  const r = { first, text: liveText(), held: twin.evaluate(D, { n: liveN }).loss }; twin.named.forEach((q: any, i: number) => q.data.set(liveSave[i])); return r; })();
+if (!(adamRun.text < 0.01 && adamRun.held > 2 * liveLog[0].held)) throw new Error("centurion: the Adam run no longer memorises the question and forgets the rest; rewrite its sentence");
+if (!liveLog.every((r: any, i: number) => i === 0 || r.text < liveLog[i - 1].text)) throw new Error("centurion: a live step on the question did not lower its loss");
+const live0 = liveLog[0], live1 = liveLog[liveK], liveUp = live1.held > live0.held;
+const bkUnits = bkS.filter((x: any) => x.gout).reduce((a: number, x: any) => a + x.n, 0), bkZero = bkS.filter((x: any) => x.gout && x.gout.every((v: number) => v === 0)).length;
+const stBx = stDS.sc.apply([4.5, 1.5]), stBk = UN.backprop(stP, stBx, 1), stP2 = UN.clone(stP); UN.step(stP2, { gW: stBk.gW, gb: stBk.gb }, ST.lr); const stBk2 = UN.backprop(stP2, stBx, 1);
+const sci = (v: number) => { const [a, e] = v.toExponential(1).split("e"); return `${a} × 10${String(+e).replace(/[-0-9]/g, c => "⁻⁰¹²³⁴⁵⁶⁷⁸⁹"["-0123456789".indexOf(c)])}`; };
+const data = { liveN, starter: { sizes: ST.sizes, acts: ST.acts, lr: ST.lr, epochs: ST.epochs, seed: ST.seed, features: ST.features, classes: ST.classes, rows: irisRows, P: stP, log: stLog, race: rc[0] }, look: { prompt: LOOK.prompt, b: LOOK.b, d: LOOK.d, model: LOOK.model, tree: CS.plain(lookTree), depth: lookDepth, prune: pruneRows }, question: REC.question, chars: REC.chars, giant: GI, twinCfg: twin.cfg, twinParams, arena, wide, dist, kinds: KINDS, run: REC.run, distillRun: REC.distillRun,
   c100: Object.assign({}, REC.c100, { curve: twinRun.curve, log: twinRun.log, steps: twinRun.steps, seconds: twinRun.seconds, eval32: twinRun.eval, events: twinRun.events, load: twinRun.load }),
   counts: { total: gc.total, active: gc.active, loopExtra: gc.loopExtra, kvTok: gk.perTokenGlobal, kvGlobal: gk.globalBytes, kvSliding: gk.slidingBytes, kvLinear: gk.linearBytes, allGlobal: gk.allGlobalBytes, flopsW: gf.weights, flopsA: gf.attention, trainFlops: gt.flops, days: gt.days } };
 const eqBlock = String.raw`\begin{aligned} h_{\text{mid}} &= h + \mathrm{Gate}\big(\mathrm{Attn}(\mathrm{RMSNorm}(h))\big) \\ h_{\text{out}} &= h_{\text{mid}} + \mathrm{FFN}\big(\mathrm{RMSNorm}(h_{\text{mid}})\big) \end{aligned}`;
@@ -102,6 +169,7 @@ const eqLoop = String.raw`\underbrace{\hat p = f_\theta(x)}_{\text{forward}} \;\
 
 const eqMinimax = String.raw`V(n) = \begin{cases} \ln P(c_1 \dots c_d \mid x) = \sum_{t=1}^{d} \ln p(c_t \mid x, c_{<t}) & n \text{ a finished line} \\ \max_{k} V(k) & \text{the writer moves (MAX)} \\ \min_{k} V(k) & \text{the saboteur moves (MIN)} \end{cases}`;
 const eqAB = String.raw`\text{writer: stop when } v \ge \beta, \qquad \text{saboteur: stop when } v \le \alpha, \qquad \text{best case: } b^{\lceil d/2 \rceil} + b^{\lfloor d/2 \rfloor} - 1 \text{ lines scored instead of } b^{d}`;
+const eqExp = String.raw`V(n) = \sum_{k} q_k\, V(k), \qquad q_k = \frac{p(c_k \mid \text{text so far})}{\sum_{j \in \text{top-}b} p(c_j \mid \text{text so far})} \qquad \text{at the model's turns}`;
 const eqPrune = String.raw`w_{ij} \leftarrow \begin{cases} 0 & |w_{ij}| < \theta_q \\ w_{ij} & \text{otherwise} \end{cases} \qquad \theta_q = \text{the } q\text{-quantile of } |w| \text{ (over all layer matrices, or per matrix)}`;
 const twinCfg = twin.cfg, probeN = 84;
 ---
@@ -134,7 +202,7 @@ const twinCfg = twin.cfg, probeN = 84;
     <Fragment set:html={byteMark()} />
   </a>
   <nav aria-label="Sections of this page" id="cx-nav">
-    <a href="#overview">Two sizes</a><a href="#map">The map</a><a href="#block">Block &amp; attention</a><a href="#small">Talk to it</a><a href="#correct">Error correction</a>
+    <a href="#overview">Two sizes</a><a href="#units">Every unit</a><a href="#map">The map</a><a href="#block">Block &amp; attention</a><a href="#small">Talk to it</a><a href="#correct">Error correction</a>
     <a href="#arena">Which is best?</a><a href="#distill">Distillation</a><a href="#look">Look ahead</a><a href="#inside">Look inside</a><a href="#learn">Machine learning</a><a href="#scale">Full size</a><a href="#check">Spec check</a>
   </nav>
   <button class="theme" id="sh-theme" type="button" aria-label="Switch colour theme">
@@ -156,7 +224,7 @@ const twinCfg = twin.cfg, probeN = 84;
         <div class="stat" role="listitem"><b>{GI.E} + 1</b><span>experts, {GI.topk} chosen</span></div>
         <div class="stat" role="listitem"><b>{n(twinParams)}</b><span>weights in the twin</span></div>
       </div>
-      <div class="row"><a class="btn primary" href="#map">Explore the full model</a><a class="btn" href="#small">Talk to the small one</a><a class="btn" href="#arena">Which design is best?</a></div>
+      <div class="row"><a class="btn primary" href="#units">See every unit</a><a class="btn" href="#map">Explore the full model</a><a class="btn" href="#small">Talk to the small one</a><a class="btn" href="#arena">Which design is best?</a></div>
     </div>
     <figure class="cx-orbit">
       <canvas id="cx-hero" role="img" aria-label="The hundred layers of Centurion as a ring of columns coloured by kind, with a pulse of light carrying one token through them."></canvas>
@@ -187,6 +255,105 @@ const twinCfg = twin.cfg, probeN = 84;
       <div class="card"><h3>Plain transformer, 20 layers</h3><div class="big">{f3(plain.loss)}</div><p>Global attention and a dense feed-forward layer everywhere, nothing else. Same data, same steps.</p></div>
       <div class="card"><h3>Distilled student, 4 layers</h3><div class="big">{f3(dist.find(x => x.mode === "mix")!.loss)}</div><p>{n(dist[0].params)} weights, taught by the 100-layer twin. It picks the teacher's next character {pc(dist.find(x => x.mode === "mix")!.agree)} of the time.</p></div>
     </div>
+  </section>
+
+  <section class="cx-sec" id="units" style="--sec: var(--k-correct)" aria-labelledby="un-h">
+    <h2 id="un-h">Every unit, from four to forty thousand</h2>
+    <p>Start where the course started: a network small enough to draw whole. Two inputs, the length and width of an iris petal, feed {ST.sizes[1]} units, then {ST.sizes[2]}, then {ST.sizes[3]} scores, one per species. Each unit is drawn in three parts: its score z (the weighted sum of its inputs plus its bias), its activation (the box, with the curve and where z lands on it), and its output. Line width is the size of the weight; <span class="pos">orange</span> lines are positive, <span class="neg">blue</span> negative. It has {n(starter.nW)} weights and {starter.nB} biases, trained here by gradient descent for {n(ST.epochs)} steps: right on {pc(stEnd.train)} of the {stDS.train.X.length} training flowers and {pc(stEnd.test)} of the {stDS.test.X.length} it never saw.</p>
+    <div class="un-build">
+      <p class="note"><b>Build your own.</b> One to three hidden layers of 2 to 8 units, each with its own activation; the output stays softmax. Any change starts again from fresh random weights (the same seed) and retrains while you watch.</p>
+      <div id="un-arch" class="un-arch" role="group" aria-label="Hidden layers of the starter network"></div>
+      <div class="row"><label for="un-lr">Learning rate</label><select id="un-lr"><option>0.05</option><option>0.1</option><option>0.5</option><option>1</option><option>2</option></select>
+        <label for="un-init">Starting weights</label><select id="un-init"><option value="glorot">Glorot (for sigmoid and tanh)</option><option value="he">He (for ReLU)</option></select></div>
+      <p class="status" id="un-arch-note" aria-live="polite"></p>
+    </div>
+    <div class="un-top">
+      <figure class="un-fig"><svg id="un-svg" role="group" aria-label="The starter network. Tab to any unit, Enter shows its numbers."></svg><figcaption id="un-pred" aria-live="polite"></figcaption></figure>
+      <aside class="node-panel" id="un-node" tabindex="0" aria-live="polite" aria-label="The selected unit of the starter network"></aside>
+    </div>
+    <div class="grid2 un-ctl">
+      <div>
+        <p class="note">Pick a flower: drag on the map (the colour is the network's answer, hollow dots are held-out flowers), use the arrow keys on it, or the sliders.</p>
+        <canvas id="un-map" class="chart" tabindex="0" role="img" aria-label="Petal length against width; background shows the species the network picks; arrow keys move your flower"></canvas>
+        <div class="sliders">
+          <div class="ctl"><label for="un-len">Petal length (cm)</label><input type="range" id="un-len" min="0.8" max="7.2" step="0.1" value="4.5"><output id="un-len-o">4.5</output></div>
+          <div class="ctl"><label for="un-wid">Petal width (cm)</label><input type="range" id="un-wid" min="0" max="2.7" step="0.1" value="1.5"><output id="un-wid-o">1.5</output></div>
+        </div>
+      </div>
+      <div>
+        <div class="row"><button class="btn" type="button" id="un-play">Watch it flow</button><button class="btn primary" type="button" id="un-train">Train it from scratch</button><button class="btn" type="button" id="un-reset">Back to random weights</button></div>
+        <p class="status" id="un-status" aria-live="polite"></p>
+        <div class="row"><button class="btn" type="button" id="un-grad" aria-pressed="false">Backward pass</button><label for="un-target">Right answer</label><select id="un-target"></select><button class="btn" type="button" id="un-bplay">Play it backward</button><button class="btn" type="button" id="un-step">Take one step</button></div>
+        <p class="status" id="un-gstat" aria-live="polite"></p>
+        <figure class="chart-box"><figcaption>Training loss (mean cross-entropy)</figcaption><canvas class="chart" id="un-loss"></canvas></figure>
+      </div>
+    </div>
+    <p><b>The backward pass.</b> Training needs one more number per unit: its slope, how much the loss would change if that unit's value moved a little (the backward pass, backpropagation, Rumelhart, Hinton and Williams 1986). Press <b>Backward pass</b> on the starter: for the flower you picked and the answer you say is right, each circle shows its slope instead of its value, each line's width is its weight's slope (its input times the slope of the z it feeds), and every panel works the chain rule out in numbers. Here, for a petal length of 4.5 cm and a width of 1.5 cm called versicolor, the loss is {stBk.loss.toFixed(4)}; one step at learning rate {ST.lr} on that flower alone takes it to {stBk2.loss.toFixed(4)}.</p>
+    <h3>Race the activations</h3>
+    <p>The activation is the bend that lets a network draw anything but a straight line. The sigmoid squeezes z into 0 to 1 and its slope a(1 − a) is never above 0.25, so a slope passing back through many sigmoids shrinks; tanh is a sigmoid stretched to −1 to 1 with slope 1 − a² (up to 1; LeCun and others, <i>Efficient BackProp</i>, 1998); the rectified linear unit (ReLU) keeps z above 0 and zeroes the rest, so its slope is exactly 1 or 0 (Nair and Hinton 2010; Glorot, Bordes and Bengio 2011); leaky ReLU lets 0.01 of a negative z through (Maas, Hannun and Ng 2013), so a unit that is off still gets some slope. Two smooth cousins of ReLU close the list: the Gaussian error linear unit (GELU, Hendrycks and Gimpel 2016, here in their tanh form) weights z by how likely a standard normal value is to be below it, and the sigmoid linear unit (SiLU, z σ(z); Elfwing, Uchibe and Doya 2018, called swish by Ramachandran, Zoph and Le 2017) is the one inside every feed-forward block of the 100-layer twin below. Both dip a little below 0 and have a slope everywhere, so no unit goes dead. Every racer starts from the same weights: Glorot (made for sigmoid and tanh) unless you pick He et al. 2015 (wider, made for ReLU) in <b>Starting weights</b>.</p>
+    <p>On the 2-4-5-3 shape, {ST.epochs.toLocaleString("en")} steps at learning rate {ST.lr} from Glorot weights, the final training loss is {f3(rc[0].sigmoid.loss)} with sigmoid, {f3(rc[0].tanh.loss)} with tanh, {f3(rc[0].relu.loss)} with ReLU, {f3(rc[0].leaky.loss)} with leaky ReLU, {f3(rc[0].gelu.loss)} with GELU and {f3(rc[0].silu.loss)} with SiLU, and all six get {pc(rc[0].tanh.test)} of the held-out flowers: on two petal measurements the choice hardly matters. Three hidden layers of 6 (2-6-6-6-3) split them: leaky ReLU reaches {f3(rc[1].leaky.loss)}, tanh {f3(rc[1].tanh.loss)}, GELU {f3(rc[1].gelu.loss)} and SiLU {f3(rc[1].silu.loss)}, sigmoid stays at {f3(rc[1].sigmoid.loss)}, and ReLU gets down to {f3(rc[1].relu.min)} then climbs back to {f3(rc[1].relu.loss)} with {rc[1].relu.dead} unit{rc[1].relu.dead === 1 ? "" : "s"} off for every training flower.</p>
+    <p>The start matters as much as the bend. The same deep shape from He weights: ReLU no longer climbs back and ends at {f3(rc[2].relu.loss)}, and the lowest loss of all is {ANAME(heBest)}'s {f3(rc[2][heBest].loss)}, against {f3(rc[2].sigmoid.loss)} for sigmoid. {heTop ? `It also gets ${pc(rc[2][heBest].test)} of the 30 held-out flowers, as good as any.` : `Lower training loss is not the whole story: ${ANAME(heBest)} gets ${pc(rc[2][heBest].test)} of the 30 held-out flowers, fewer than the best, where one flower is 3.3 points.`} Try it: set the shape and starting weights above and race.</p>
+    <div class="row"><button class="btn primary" type="button" id="un-race">Race the six activations</button></div>
+    <p class="status" id="un-race-s" aria-live="polite"></p>
+    <div class="grid2">
+      <figure class="chart-box"><figcaption>Training loss, one line per activation (log scale)</figcaption><canvas class="chart" id="un-race-c" role="img" aria-label="Training loss over the steps for sigmoid, tanh, ReLU and leaky ReLU; the table gives the final numbers"></canvas></figure>
+      <div class="un-race-w"><table class="tbl un-race-t" id="un-race-t"><caption class="sr-only">Final loss and accuracy per activation</caption></table></div>
+    </div>
+    <h3>The same drawing, all 100 layers</h3>
+    <p>Now the 100-layer twin in exactly that grammar: {n(unSteps)} steps and {n(unCount)} units for one character, every one a real number from the twin reading the text below. Zoom out and each unit is a coloured bar, so the whole model fits on the screen; zoom in for the circles, activation boxes and weights (the three strongest inputs of each unit, or every weight). Click any unit for its inputs, weights, bias, z, activation, output and where its output goes. Unlike the starter, the twin's linear maps have no biases (as in LLaMA); only {unBiased} of its steps carry a learned offset (the delta rule's time step, the loop's pass embedding, the router's balancing bias and the three kinds of small heads), and each unit's panel says which. The view recomputes every feed-forward unit from the weights and checks the sums against the model's own trace (largest difference {unWorst.toExponential(1)}).</p>
+    <div class="row" style="margin:.6rem 0">
+      <label for="ua-text">Text through the twin</label>
+      <input type="text" id="ua-text" value={REC.question} maxlength={twin.cfg.T} style="flex:1;min-width:240px" spellcheck="false">
+      <button class="btn" id="ua-run" type="button">Run it</button>
+      <label for="ua-jump">Jump to</label><select id="ua-jump"></select>
+    </div>
+    <div class="tokpick" id="ua-tok" role="group" aria-label="Pick the character whose units the view shows"></div>
+    <div id="ua-back" class="un-back" hidden>
+      <div class="row">
+        <label for="ua-target">Answer to push up</label><select id="ua-target"></select>
+        <button class="btn" type="button" id="ua-bplay">Play it backward</button>
+        <label for="ua-eta">Learning rate η</label><select id="ua-eta"><option value="0.001">0.001</option><option value="0.01" selected>0.01</option><option value="0.1">0.1</option></select>
+        <label for="ua-on">Train on</label><select id="ua-on"><option value="char">this answer only</option><option value="text">every next character of the text</option></select>
+        <button class="btn primary" type="button" id="ua-step">Take one step</button>
+      </div>
+      <p class="status" id="ua-gstat" aria-live="polite"></p>
+      <div class="ua-live" id="ua-live-box">
+        <div class="row">
+          <label class="check"><input type="checkbox" id="ua-live"> Keep the changes (train live)</label>
+          <label for="ua-opt">Update rule</label><select id="ua-opt"><option value="gd">plain gradient descent</option><option value="adam">Adam</option></select>
+          <button class="btn" type="button" id="ua-20">Train 20 steps</button>
+          <button class="btn" type="button" id="ua-undo" disabled>Undo the last step</button>
+          <button class="btn" type="button" id="ua-revert" disabled>Back to the trained weights</button>
+        </div>
+        <p class="status" id="ua-lstat" aria-live="polite"></p>
+        <figure class="chart-box" id="ua-lfig" hidden><figcaption>Your live steps: loss on this text, and on {n(liveN)} held-out windows of text the step never sees</figcaption><canvas class="chart" id="ua-lchart" role="img" aria-label="Loss on the text and on held-out text after each live step; the status line above gives the numbers"></canvas></figure>
+      </div>
+    </div>
+    <div class="map-shell">
+      <div class="map-stage" id="ua-stage">
+        <div class="map-tools">
+          <button class="btn" type="button" id="ua-fly">Tour</button>
+          <button class="btn" type="button" id="ua-fit">Whole model</button>
+          <button class="btn" type="button" id="ua-in" aria-label="Zoom in">+</button>
+          <button class="btn" type="button" id="ua-out" aria-label="Zoom out">−</button>
+          <button class="btn" type="button" id="ua-all" aria-pressed="false">Every weight</button>
+          <button class="btn" type="button" id="ua-pass" aria-pressed="false">Second loop pass</button>
+          <button class="btn" type="button" id="ua-grad" aria-pressed="false">Backward pass</button>
+        </div>
+        <canvas id="ua-map" tabindex="0" role="application" aria-roledescription="unit map" aria-label="Every unit of the 100-layer twin. Arrow keys move between units and steps, plus and minus zoom, 0 shows the whole model."></canvas>
+        <p class="map-help" id="ua-where" aria-live="polite">Drag · scroll or pinch to zoom · click a unit</p>
+      </div>
+      <aside class="node-panel" id="ua-node" tabindex="0" aria-live="polite" aria-label="The selected unit"></aside>
+    </div>
+    <h3>Run it backward</h3>
+    <p>The twin gets the same treatment, every unit at once ({n(bkUnits)} of them; the {n(unCount - bkUnits)} input characters are fixed, so they get none). Press <b>Backward pass</b> on the map, pick a character and the answer it should have given; the page runs the twin's own backward pass (the tape of grad.js) for the loss −ln P of that answer at that position alone, and gives every unit its slope. Reading “{REC.question.slice(0, -1)}”, the twin gives the “?” that follows a chance of {pc(bkInfo.p)}, a loss of {bkInfo.loss.toFixed(4)}. The slope on the stream is {sci(bkStream[bkStream.length - 1])} after layer 100 and {sci(bkStream[0])} after layer 1, {bkStream[0] > bkStream[bkStream.length - 1] ? `${(bkStream[0] / bkStream[bkStream.length - 1]).toFixed(1)} times larger at the bottom: the residual adds pass it straight down and every layer adds its own part on the way.` : `${(bkStream[bkStream.length - 1] / bkStream[0]).toFixed(1)} times smaller at the bottom.`} The {bkZero} side heads (confidence, halting, verifier) get exactly 0, because this loss does not use them. One step of plain gradient descent at η = {bkEta} on every weight raises that chance to {pc(bkAfter)}. The build checks the chain rule around every norm, feed-forward gate and router against the tape (largest difference {bkWorst.toExponential(1)}), and the tests check the tape against finite differences.</p>
+    <div id="ua-back2" class="un-back" hidden>
+      <figure class="chart-box"><figcaption>How big the slope is on the stream after each layer (log scale)</figcaption><canvas class="chart" id="ua-gchart"></canvas></figure>
+      <p class="note" id="ua-gnote"></p>
+    </div>
+    <h3>Train it live</h3>
+    <p>Tick <b>Keep the changes</b> above the map and each step stays in the twin. There is only one copy of the twin on this page, so from then on the map, the attention close-up, <a href="#small">Talk to it</a>, <a href="#look">Look ahead</a> and the <a href="#learn">machine learning</a> section all use the new weights, and a chip at the top says how many steps it has had. <b>Train 20 steps</b> takes twenty kept steps in a row, each on fresh slopes, with plain gradient descent or Adam (Kingma and Ba 2015, which scales every weight's step by running averages of its own slope and squared slope, so a step of η = 0.01 moves each weight by about 0.01 whatever its slope); <b>Undo the last step</b> goes back one step or one run of twenty (up to 8), and <b>Back to the trained weights</b> restores every weight exactly. After each kept step the page measures the loss on the text you trained on and on {liveN} windows of held-out text (from the twin's validation split) that no step ever sees.</p>
+    <p>Here is what that shows, rerun at every build: five steps at η = {liveEta} on every next character of “{REC.question}” take the loss on that text from {f3(live0.text)} to {f3(live1.text)}, while the held-out loss goes from {f3(live0.held)} to {f3(live1.held)}{liveUp ? ": the twin gets better at the one sentence it was shown and a little worse at everything else, the start of what is called catastrophic forgetting (McCloskey and Cohen 1989; French 1999). Real fine-tuning fights it with small learning rates, many different examples per step, and mixing old data back in" : ": at this size the five steps did not hurt the rest of the text"}. <b>Train 20 steps</b> with Adam at η = 0.01 makes it plain: the question's loss goes from {f3(adamRun.first)} to {adamRun.text.toFixed(4)}, so the twin has learned it by heart, and the held-out loss jumps from {f3(live0.held)} to {f3(adamRun.held)}, {(adamRun.held / live0.held).toFixed(1)} times worse at everything else.</p>
   </section>
 
   <section class="cx-sec" id="map" style="--sec: var(--k-sliding)" aria-labelledby="map-h">
@@ -319,6 +486,16 @@ const twinCfg = twin.cfg, probeN = 84;
       <figure class="chart-box"><figcaption>Learning curves of the rows you picked</figcaption><canvas class="chart" id="ar-curves"></canvas></figure>
     </div>
     <p id="ar-verdict"></p>
+    {wide.length > 1 && <>
+    <h3>Does it change when the model is bigger?</h3>
+    <p>A module that does nothing at width {twin.cfg.d} might pay off with more room. So the same {wide.length} designs were trained again at width {KINDS.w_full.cfg.d} ({n(wide[0].w.params)} weights for every module together, against {n(wide[0].n.params)}), from the same {wfull!.seeds} seeds, steps and text. Each row's effect is its loss minus the loss of every module together at the same width: below zero means removing it helped.</p>
+    <div class="tbl-wrap"><table class="tbl" id="ar-wide-t"><caption class="sr-only">The same designs at two widths</caption><thead><tr><th scope="col">Design</th><th scope="col">Loss, width {twin.cfg.d}</th><th scope="col">Loss, width {KINDS.w_full.cfg.d}</th><th scope="col">Effect at {twin.cfg.d}</th><th scope="col">Effect at {KINDS.w_full.cfg.d}</th></tr></thead><tbody>
+      {wide.map(x => <tr class={x.kind === "full" ? "sel" : ""}><td>{x.name}</td><td>{f3(x.n.loss)} <span class="note">({f3(x.n.lo)}–{f3(x.n.hi)})</span></td><td>{f3(x.w.loss)} <span class="note">({f3(x.w.lo)}–{f3(x.w.hi)})</span></td>
+        <td class={x.sure16 > 0 ? "bad" : x.sure16 < 0 ? "ok" : ""}>{x.kind === "full" ? "·" : (Math.abs(x.e16) < 0.0005 ? "0.000" : (x.e16 > 0 ? "+" : "") + f3(x.e16))}</td><td class={x.sure32 > 0 ? "bad" : x.sure32 < 0 ? "ok" : ""}>{x.kind === "full" ? "·" : (Math.abs(x.e32) < 0.0005 ? "0.000" : (x.e32 > 0 ? "+" : "") + f3(x.e32))}</td></tr>)}
+    </tbody></table></div>
+    <figure class="chart-box"><figcaption>Each design's loss at width {twin.cfg.d} (hollow) and width {KINDS.w_full.cfg.d} (filled); lines span the seeds</figcaption><canvas class="chart" id="ar-wide"></canvas></figure>
+    <p id="ar-wide-v"></p>
+    </>}
   </section>
 
   <section class="cx-sec" id="distill" style="--sec: var(--k-moe)" aria-labelledby="ds-h">
@@ -361,12 +538,12 @@ const twinCfg = twin.cfg, probeN = 84;
       <div class="ctl"><label for="lk-speed">Replay speed</label><input type="range" id="lk-speed" min="1" max="10" value="5"></div>
     </div>
     <div class="row lk-btns">
-      <div class="seg" role="radiogroup" aria-label="Algorithm"><button type="button" class="btn" role="radio" aria-checked="false" data-alg="minimax">Minimax</button><button type="button" class="btn" role="radio" aria-checked="true" data-alg="alphabeta">Alpha-beta</button></div>
+      <div class="seg" role="radiogroup" aria-label="Algorithm"><button type="button" class="btn" role="radio" aria-checked="false" data-alg="minimax">Minimax</button><button type="button" class="btn" role="radio" aria-checked="true" data-alg="alphabeta">Alpha-beta</button><button type="button" class="btn" role="radio" aria-checked="false" data-alg="expectimax">Expectimax</button></div>
       <button class="btn primary" id="lk-play" type="button">Play the search</button><button class="btn" id="lk-step" type="button">Step</button><button class="btn" id="lk-end" type="button">Jump to the end</button>
     </div>
     <p class="status" id="lk-status" aria-live="polite">Built at build time with Centurion-20. Change a setting to grow a new tree with the model in your browser.</p>
     <div class="lk-stage">
-      <figure class="lk-tree-box"><figcaption>The game tree: <span class="lk-key"><svg viewBox="0 0 14 12" aria-hidden="true"><path d="M7 1 13 11H1z" class="lk-k-max"/></svg>writer (MAX)</span> <span class="lk-key"><svg viewBox="0 0 14 12" aria-hidden="true"><path d="M1 1h12L7 11z" class="lk-k-min"/></svg>saboteur (MIN)</span> <span class="lk-key"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="1" y="1" width="10" height="10" rx="2" class="lk-k-leaf"/></svg>finished line</span> <span class="lk-key"><svg viewBox="0 0 16 12" aria-hidden="true"><path d="M1 6h14" class="lk-k-cut"/></svg>skipped</span></figcaption>
+      <figure class="lk-tree-box"><figcaption>The game tree: <span class="lk-key"><svg viewBox="0 0 14 12" aria-hidden="true"><path d="M7 1 13 11H1z" class="lk-k-max"/></svg>writer (MAX)</span> <span class="lk-key"><svg viewBox="0 0 14 12" aria-hidden="true"><path d="M1 1h12L7 11z" class="lk-k-min"/></svg>saboteur (MIN)</span> <span class="lk-key"><svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="5" class="lk-k-chance"/></svg>the model draws (expectimax)</span> <span class="lk-key"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="1" y="1" width="10" height="10" rx="2" class="lk-k-leaf"/></svg>finished line</span> <span class="lk-key"><svg viewBox="0 0 16 12" aria-hidden="true"><path d="M1 6h14" class="lk-k-cut"/></svg>skipped</span></figcaption>
         <div class="lk-scroll" tabindex="0" role="group" aria-label="Game tree, scrolls sideways"><svg id="lk-tree" role="img" aria-label="Game tree of the search"></svg></div>
       </figure>
       <div class="lk-side">
@@ -379,6 +556,9 @@ const twinCfg = twin.cfg, probeN = 84;
       <figure class="chart-box"><figcaption>Lines scored by each search on this tree (dashed: Knuth and Moore's best case)</figcaption><canvas class="chart" id="lk-race"></canvas></figure>
       <figure class="chart-box"><figcaption>Lines scored as you look further ahead (log scale)</figcaption><canvas class="chart" id="lk-depth"></canvas></figure>
     </div>
+    <h3>Expectimax: when the other player is the model itself</h3>
+    <p>A real model does not play against you; it samples. Expectimax (Michie, 1966) swaps the saboteur for a chance node: the model draws the next character from its {LOOK.b} likeliest, renormalised (top-k sampling with k = {LOOK.b}), and the node is worth the probability-weighted average of what follows. The writer still picks the best move. Here the writer can expect ln P = {f3(lkEx.value)}, against {f3(lkMM.value)} when a saboteur picks the worst. Expectimax cannot skip anything: any unseen branch could still move the average, so it scores all {n(lk.minimax)} lines.</p>
+    <div class="eqbox" tabindex="0" role="group" aria-label="Equation" set:html={tex(eqExp, true)} />
     <p>Each skipped node also skips a run of the model: alpha-beta with guesses first asked the model for {n(lk.guessCalls)} next-character spreads where minimax asked for {n(lk.calls)}. Every search on this page is checked: the build stops if any order gives a different value from minimax, or if the perfect order misses Knuth and Moore's count.</p>
 
     <h3>Pruning the network itself</h3>
@@ -505,6 +685,7 @@ const twinCfg = twin.cfg, probeN = 84;
 <script is:inline defer src="js/motion.js"></script>
 <script is:inline defer src="js/mathui.js"></script>
 <script is:inline defer src="../corpus.js"></script>
+<script is:inline defer src="js/units.js"></script>
 <script is:inline defer src="js/cent-core.js"></script>
 <script is:inline defer src="js/cent-map.js"></script>
 <script is:inline defer src="js/cent-live.js"></script>
@@ -512,5 +693,6 @@ const twinCfg = twin.cfg, probeN = 84;
 <script is:inline defer src="js/cent-ml.js"></script>
 <script is:inline defer src="js/centsearch.js"></script>
 <script is:inline defer src="js/cent-look.js"></script>
+<script is:inline defer src="js/cent-units.js"></script>
 </body>
 </html>
